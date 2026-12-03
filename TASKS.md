@@ -4,6 +4,8 @@
 - [Owner] Apply transport and ledger writer, window, separate vs combined C6+F transaction.
 - [Done in #108] `VERIFY_C6_CHECKPOINT.sql` for STOP_RESUME.md §2.
 - [Done 2026-11-30, stage 1] Isolated Lovable lab run of the fence on `query_database`: late attempt refused, retry applied once, final state as expected (evidence/lovable-lab-2026-11-30/RESULT.md).
+- [Partial 2026-12-03] Codex 6149056094 batch on Lovable lab: C6 checkpoint verified, real lost reply proven (commit after client timeout), F applied once. Open: refusal of a late original and lock-waiting over Lovable need a separate isolated target or an owner-approved reset (drill in RESULT.md §7); fence still at attempt 2 in cac0a567.
+- [Open, release blocker, separate] `bun audit` fails on 411d20c (run 46867405047, job 143412298859: cross-spawn, glob, minimatch, terser, ws). Keep the check; fix outside the lab work.
 - [Open] Lock-waiting variant over the real transport (the connector serialised the calls); a real dropped connection; Lovable retry behaviour itself.
 - [Before apply] Repeat the ledger precheck and PRECHECK_courier_custody_states.sql read-only, with the owner's approval.
 

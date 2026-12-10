@@ -1,3 +1,41 @@
+## SEC-DEP-20261210-B — owner-approved matching engine update (candidate)
+
+The owner explicitly approved the proposal to refresh the existing compatibility exception in draft PR #110. Exact scope: glob 14.0.9, minimatch 11.0.12, and the required nonrecursive-glob-match 1.1.0; the four existing compatibility additions are retained. The new patch SHA-256 is 2680539772a5bce1f37f2e1e778c4a525014604586e1e9c201358a605738a22e. The former patch is preserved as historical evidence. No audit or release-age exception is granted.
+
+Isolated [preparation run 48544460310](https://github.com/naderalhaje097070-sudo/simple-store-aid/actions/runs/48544460310) validated the narrow lock on Bun 1.4.0 and 1.2.14, the official minimatch archive integrity, and all 37 installed file hashes with exactly the four compatibility files changed. Full audit returned an empty object and exit 0. Native lock generation introduced unrelated Workbox/Ajv hoisting; the candidate preserves that graph and carries only the three reviewed package rows from the generated lock plus the approved header changes. The isolated run is preparation evidence, not a substitute for the exact PR head check inventory or merge decision.
+
+**Next:** review and verify every required check on the PR head before any integration merge. Keep #108/#109 on their existing branches pending reconciliation with the resulting base. No application source, migration ledger, production database or deployment change in this batch.
+
+## C6/C7 checkpoint — SEC-DEP-20261210 DOMPurify batch on #110, 2026-12-10
+
+- **Audit on `0a802be`** (run 48532898631): cross-spawn, ws and terser are cleared. Remaining: dompurify (high, moderate), glob (two moderate, one new), minimatch (high, moderate).
+- **New commits on #110:** DOMPurify 3.4.17 → 3.5.1, a routine in-range patch (jspdf `^3.3.1`). The layer, the floor and the sanitizer pin are updated, and candidate63 is repinned. The existing 10 + 4 browser sanitizer cases pass locally on 3.5.0 and 3.5.1.
+- **Codex decision:** #110 stays Draft, with no merge until the full audit is clean. The glob/minimatch carry-forward (PROPOSAL.md, now with CI evidence and coverage) remains undecided and is not implemented.
+
+---
+
+## C6/C7 checkpoint — SEC-DEP-20261210 in-range audit patch (Draft PR into integration), 2026-12-10
+
+- **The gate is red independently of the PR content.** Integrated G0 run 47063952705 on the #108 head `d25cf77` fails only `audit`, with six advisories. Their lock rows are unchanged and identical on integration `1d352c9` and main `1c5276f`. `audit` is required for every PR into integration under `MERGE_DELEGATION.md`, so #108, #109 and later PRs cannot merge until the lock is patched. Quality, B1 and release-finance passed on that run.
+- **Branch `claude/compassionate-feynman-v654ed`, from `1d352c9`.**
+  - `bun.lock` is patched in three rows only: cross-spawn 7.0.6 → 7.1.2 (critical), ws 8.21.0 → 8.23.1 (high) and terser 5.48.0 → 5.51.4 (moderate). `package.json` is unchanged.
+  - New admission layer `tests/sec-dep-20261210/` with 25 controls. C6-MAIN keeps its 24 controls on its fixed inputs.
+  - New floors in `dependency-security.test.ts`, and the candidate63 manifest is repinned.
+  - Record: `changes/sec-dep-20261210/INTAKE.md`.
+- **Still red after this change, by design:** glob (moderate) and minimatch (high and moderate). They are pinned by the owner-specific 20261102 exception. The proposal to carry it forward to minimatch 11.0.12 and glob 14.0.9, with the same four interop lines, is in `changes/sec-dep-20261210/PROPOSAL.md` and awaits a decision by Codex and the owner.
+- **Local checks:** identity, graph and release-gate checks, and the floor test with a negative control, all pass.
+- **Not run locally:** install, typecheck, lint, build, audit and the suites. The lock's mirror hosts are blocked, and a public-registry scratch install was refused by the permission system. CI on the PR head is the evidence.
+- **Pilot path (Claude's ordering):**
+  1. Restore the integration merge gate: `audit` (this change, plus the proposal), and settle Strix in the delegation through #107.
+  2. Land #109 and #108 into integration on green heads.
+  3. Provider evidence: a restorable production export route and an approved, isolated recovery target (#97).
+  4. A production-shaped rehearsal of the exact C6 → C7 apply order and drain window. The lab's 37/37 and 26/26 results are reused, not rerun.
+  5. Owner decisions: the integration → main merge, the apply window, the production apply and Publish.
+  6. Post-apply verification, then a limited Pilot.
+- **Not done:** no main merge, production access, deployment, migration or financial change.
+
+---
+
 ## C6/C7 checkpoint — C7 final review-only bundle (Draft PR into integration), 2026-11-26
 
 - Branch `claude/c6-c7-final-bundle` from integration `1d352c9`. New files only: `docs/reviews/c7-final/` and `tests/c6-upgrade/c7_final_selftest.sh`. No migration, `docs/reviews/c6-apply/` file or existing acceptance test changed. Legacy sale/collection grants untouched.

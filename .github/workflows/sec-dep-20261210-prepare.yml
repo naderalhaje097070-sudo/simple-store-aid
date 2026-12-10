@@ -107,8 +107,42 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/sec-candidate"
+          cp bun.lock "$RUNNER_TEMP/sec-evidence/baseline-bun.lock"
           bun install --lockfile-only --ignore-scripts
+          cp bun.lock "$RUNNER_TEMP/sec-evidence/bun-generated.lock"
+          python - <<'PY'
+          import os,pathlib,re
+          out=pathlib.Path(os.environ['RUNNER_TEMP'])/'sec-evidence'
+          before=(out/'baseline-bun.lock').read_text()
+          generated=(out/'bun-generated.lock').read_text()
+          keys={'glob','minimatch','@isaacs/nonrecursive-glob-match'}
+          def rows(lock):
+              result={}
+              for line in lock.splitlines(keepends=True):
+                  found=re.match(r'^    "([^"]+)": \[',line)
+                  if found and found[1] in keys:
+                      assert found[1] not in result
+                      result[found[1]]=line
+              assert set(result)==keys
+              return result
+          old,new=rows(before),rows(generated)
+          for key in sorted(keys):
+              assert old[key] != new[key] and before.count(old[key]) == 1
+              before=before.replace(old[key],new[key])
+          for x,y in [
+              ('"glob": "14.0.2",','"glob": "14.0.9",'),
+              ('"minimatch": "11.0.1",','"minimatch": "11.0.12",'),
+              ('"minimatch@11.0.1": "patches/minimatch@11.0.1.patch"','"minimatch@11.0.12": "patches/minimatch@11.0.12.patch"'),
+          ]:
+              assert before.count(x)==1
+              before=before.replace(x,y)
+          pathlib.Path('bun.lock').write_text(before)
+          PY
           cp bun.lock "$RUNNER_TEMP/sec-evidence/bun.lock"
+          mkdir "$RUNNER_TEMP/sec-consumer-140"
+          cp -a package.json bun.lock bunfig.toml patches vendor "$RUNNER_TEMP/sec-consumer-140/"
+          (cd "$RUNNER_TEMP/sec-consumer-140" && bun install --frozen-lockfile --ignore-scripts)
+          cmp bun.lock "$RUNNER_TEMP/sec-consumer-140/bun.lock"
           set +e
           bun audit --json > "$RUNNER_TEMP/sec-evidence/audit.json"
           code=$?

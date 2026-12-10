@@ -135,3 +135,11 @@ The owner explicitly approved the proposal to refresh the existing compatibility
 Isolated [preparation run 48544460310](https://github.com/naderalhaje097070-sudo/simple-store-aid/actions/runs/48544460310) validated the narrow lock on Bun 1.4.0 and 1.2.14, the official minimatch archive integrity, and all 37 installed file hashes with exactly the four compatibility files changed. Full audit returned an empty object and exit 0. Native lock generation introduced unrelated Workbox/Ajv hoisting; the candidate preserves that graph and carries only the three reviewed package rows from the generated lock plus the approved header changes. The isolated run is preparation evidence, not a substitute for the exact PR head check inventory or merge decision.
 
 **Next:** review and verify every required check on the PR head before any integration merge. Keep #108/#109 on their existing branches pending reconciliation with the resulting base. No application source, migration ledger, production database or deployment change in this batch.
+
+### First integrated CI correction
+
+On PR head 24350d25, audit passed and the new graph and installed-engine controls passed.
+The existing preprocessing-cap fixture now raises an explicit RangeError in minimatch 11.0.12;
+it had previously asserted a capped result. The revised contract asserts that same fixture is
+rejected, verifies ordinary patterns within the cap still match, and separately checks distinct
+preprocessed literals. The new ordinary-matching test was reformatted to meet the lint rule.

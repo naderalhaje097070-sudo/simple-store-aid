@@ -42,7 +42,8 @@ const patchedPackageMajors = new Map([
   // G0-BABEL-01: all copies must stay on the stable patched Babel 7.x line.
   ["@babel/core", new Map([[7, [7, 29, 6]]])],
   // G0-DOMPURIFY-01: cover every optional or nested stable 3.x sanitizer copy.
-  ["dompurify", new Map([[3, [3, 4, 17]]])],
+  // SEC-DEP-20261210: GHSA-hrxw-jjj6-2g2j (high) and GHSA-qm7q-q8h9-jg8q are fixed in 3.5.0.
+  ["dompurify", new Map([[3, [3, 5, 0]]])],
   // G0-QS-01: preserve the reviewed stable 6.x parser/serializer security floor.
   ["qs", new Map([[6, [6, 16, 0]]])],
   // G0-HONO-01: all copies must stay on the reviewed, patched stable 4.x line.

@@ -1,18 +1,21 @@
-"""SEC-DEP-20261210: admit three in-range advisory patches into integration.
+"""SEC-DEP-20261210: admit four in-range advisory patches into integration.
 
 Layered on the earlier admissions, which stay unchanged and keep proving their own deltas:
   20261102:    50530716 -> 2e4c8cc  (tests/sec-dep-20261102)
   20261116:    2e4c8cc  -> b32d591  (tests/sec-dep-20261116, hono)
   C6-MAIN:     b32d591  -> BASE     (tests/sec-dep-c6-main, main's Lovable sync)
 This verifier admits exactly one further delta, BASE -> working tree:
-  package.json: byte-identical to BASE (no override, no new dependency).
-  bun.lock:     BASE's lock, byte-exact, with only the three rows below replaced. Each new row keeps the
-                old row's dependency, bin and peer metadata; only the version, the registry field and
-                the npm integrity change. Every dependent range already admits the new version.
+  package.json: BASE with only the existing dompurify override and resolution 3.4.17 -> 3.5.1 (two lines).
+  bun.lock:     BASE's lock, byte-exact, with only the lines below replaced: four package rows and the
+                dompurify override line. Each new row keeps the old row's dependency, bin and peer
+                metadata; only the version, the registry field and the npm integrity change. Every
+                dependent range already admits the new version.
 Advisories reported by `bun audit` on BASE (Integrated G0 run 47063952705, job 144106053211):
   cross-spawn GHSA-ghv9-86vm-4v8m (critical, >=7.0.0 <7.1.0)
   ws          GHSA-37g9-w4hg-h9qr (high,     >=8.0.0 <8.23.0)
   terser      GHSA-6jpm-p5cq-9q44 (moderate, >=5.0.0 <5.51.3)
+  dompurify   GHSA-hrxw-jjj6-2g2j (high, <3.5.0), GHSA-qm7q-q8h9-jg8q (moderate, <3.4.18)
+              (reported by the audit on #110 head 0a802be, run 48532898631, job 149104616387)
 glob and minimatch are pinned by the owner-specific SEC-DEP-20261102 exception and are not changed here.
 """
 import hashlib
@@ -48,16 +51,23 @@ LINES = [
      '    "terser": ["terser@5.51.4", "", { "dependencies": { "@jridgewell/source-map": "^0.3.3", "acorn": "^8.15.0", "commander": "^2.20.0", "source-map-support": "~0.5.20" }, "bin": { "terser": "bin/terser" } }, "sha512-VPi1CkDvCWLGUVIToctNBG+NdHbSXwOPjHJnQ3pdB0XknaldnI76wSkAFOGxV2ZdkzOP5d6gpQ5c58XvDghRvw=="],'),
     ('    "ws": ["ws@8.21.0", "' + _MIRROR + 'ws/-/ws-8.21.0.tgz", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": ">=5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, "sha512-Vsp28b7DRcimFQvrqu2Wek3z1iYxDCWqHYB8Qsnk/S4RfaCQzPGPyBNuVjJV3cd6UiKtUtp6sNM77gWvzcCH+g=="],',
      '    "ws": ["ws@8.23.1", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": ">=5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, "sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA=="],'),
+    ('    "dompurify": "3.4.17",', '    "dompurify": "3.5.1",'),
+    ('    "dompurify": ["dompurify@3.4.17", "", { "optionalDependencies": { "@types/trusted-types": "^2.0.7" } }, "sha512-B/pSlYVHQ58kqISD/yDjuJ1yfzI34m1gF4lAod2bwSRhiN4K5Cl3H8Af7hqB2PmTL911tdEudnnXn5FnhRoz0w=="],',
+     '    "dompurify": ["dompurify@3.5.1", "", { "optionalDependencies": { "@types/trusted-types": "^2.0.7" } }, "sha512-9fRTM0QJhaSDzR2y4Ym59AW3J3wvNIsQrFQmDilCsExEA/Daks2t5UXh75tE38PB7v8S2/3+JP1UT89Zo9YvEg=="],'),
 ]
+# package.json: the existing dompurify pin, in both overrides and resolutions, and nothing else.
+PKG_LINE = ('    "dompurify": "3.4.17",', '    "dompurify": "3.5.1",')
+PKG_GROUPS = ('overrides', 'resolutions')
 # name -> (old version, new version, first patched version from the advisory)
 CHANGED = {'cross-spawn': ('7.0.6', '7.1.2', '7.1.0'), 'terser': ('5.48.0', '5.51.4', '5.51.3'),
-           'ws': ('8.21.0', '8.23.1', '8.23.0')}
+           'ws': ('8.21.0', '8.23.1', '8.23.0'), 'dompurify': ('3.4.17', '3.5.1', '3.5.0')}
 # The locked ranges of every dependent, read from BASE; each must admit the new version.
-DEPENDENT_RANGES = {'cross-spawn': ['^7.0.5', '^7.0.6'], 'terser': ['^5.16.0', '^5.17.4'], 'ws': ['^8.18.3']}
+DEPENDENT_RANGES = {'cross-spawn': ['^7.0.5', '^7.0.6'], 'terser': ['^5.16.0', '^5.17.4'], 'ws': ['^8.18.3'],
+                    'dompurify': ['^3.3.1']}  # dompurify: jspdf 4.2.1 optionalDependencies
 # npm publish times (registry "time" field, read 2026-12-10) for the bunfig 24h minimumReleaseAge review.
 PUBLISHED = {'cross-spawn@7.1.2': '2026-11-29T03:57:00.653Z', 'terser@5.51.4': '2026-11-20T18:14:23.263Z',
-             'ws@8.23.1': '2026-11-27T18:19:04.388Z'}
-UNCHANGED = ['package.json', 'bunfig.toml', 'patches/minimatch@11.0.1.patch',
+             'ws@8.23.1': '2026-11-27T18:19:04.388Z', 'dompurify@3.5.1': '2026-12-02T11:06:40.950Z'}
+UNCHANGED = ['bunfig.toml', 'patches/minimatch@11.0.1.patch',
              'vendor/rollup-plugin-node-resolve-16.0.3-b7.tgz']
 ENTRIES = 1070
 
@@ -89,13 +99,20 @@ def _caret(rng, version):
 def verify(base_package, base_lock, after_package, after_lock):
     require(blob(base_package) == BLOBS['package.json'], 'Wrong exact package.json baseline')
     require(blob(base_lock) == BLOBS['bun.lock'], 'Wrong exact bun.lock baseline')
-    require(after_package == base_package, 'package.json must stay byte-identical to BASE')
+    old, new = PKG_LINE
+    require(base_package.count(old) == 2, 'Baseline dompurify pin is not exactly the two override lines')
+    require(after_package == base_package.replace(old, new), 'package.json differs from the two-line dompurify delta')
+    want = json.loads(base_package)
+    for group in PKG_GROUPS:
+        require(want[group].get('dompurify') == '3.4.17', 'Baseline dompurify pin missing: ' + group)
+        want[group]['dompurify'] = '3.5.1'
+    require(json.loads(after_package) == want, 'Undeclared package contract change')
     expected = base_lock
     for a, b in LINES:
         require(expected.count(a) == 1, 'Baseline row not unique: ' + a[:60])
         expected = expected.replace(a, b)
-    require(after_lock == expected, 'Lock differs from BASE plus the three reviewed rows')
-    # Independent check on parsed rows: same path set, exactly three changed rows.
+    require(after_lock == expected, 'Lock differs from BASE plus the reviewed lines')
+    # Independent check on parsed rows: same path set, exactly the four reviewed rows changed.
     old_rows, new_rows = graph_20261102.rows(base_lock), graph_20261102.rows(after_lock)
     require(len(old_rows) == ENTRIES and len(new_rows) == ENTRIES, 'Unreviewed lock entry count')
     require(set(old_rows) == set(new_rows), 'Unreviewed added or removed lock path')

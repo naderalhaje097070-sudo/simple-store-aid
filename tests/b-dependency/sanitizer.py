@@ -32,7 +32,7 @@ async def main():
         dist = Path("node_modules/dompurify/dist/purify.js")
         await page.add_script_tag(path=str(dist))
         original = await page.evaluate(Path("tests/g0-dompurify/browser-cases.js").read_text())
-        assert original["version"] == "3.4.17"
+        assert original["version"] == "3.5.1"
         assert len(original["results"]) == 10 and all(x["pass"] for x in original["results"]), original
         current = await page.evaluate(Path("tests/b-dependency/sanitizer-cases.js").read_text())
         assert len(current) == 4 and all(x["pass"] for x in current), current

@@ -22,7 +22,7 @@ class Graph(unittest.TestCase):
     def test_actual_delta(self):
         r = graph.verify(b_pkg, b_lock, a_pkg, a_lock)
         self.assertEqual(r['entries'], 1070)
-        self.assertEqual(r['changed'], ['cross-spawn', 'terser', 'ws'])
+        self.assertEqual(r['changed'], ['cross-spawn', 'dompurify', 'terser', 'ws'])
 
     def test_history_c6_main_still_proven(self):
         self.assertEqual(len(graph.c6_history()['changed']), 13)
@@ -36,7 +36,12 @@ class Graph(unittest.TestCase):
     def test_wrong_base_lock(self): self.deny(base_lock=b_lock + ' ')
     def test_unchanged_base_is_not_this_delta(self): self.deny(lock=b_lock)
 
-    # package.json must not move
+    # package.json: only the existing dompurify pin moves, in both groups
+    def test_package_unchanged_base(self): self.deny(pkg=b_pkg)
+    def test_package_dompurify_one_group_only(self):
+        self.deny(pkg=a_pkg.replace('"dompurify": "3.5.1"', '"dompurify": "3.4.17"', 1))
+    def test_package_dompurify_other_version(self):
+        self.deny(pkg=a_pkg.replace('"dompurify": "3.5.1"', '"dompurify": "3.5.0"'))
     def test_package_override_added(self):
         p = json.loads(a_pkg); p['overrides']['ws'] = '8.23.1'
         self.deny(pkg=json.dumps(p, indent=2) + '\n')
@@ -49,6 +54,11 @@ class Graph(unittest.TestCase):
                 self.deny(lock=a_lock.replace(b, a))
 
     # Version, integrity, registry and metadata are pinned
+    def test_dompurify_still_vulnerable(self):
+        self.deny(lock=a_lock.replace('"dompurify@3.5.1"', '"dompurify@3.4.18"'))
+    def test_dompurify_header_without_row(self):
+        a, b = graph.LINES[4]
+        self.deny(lock=a_lock.replace(b, a))
     def test_other_ws_version(self): self.deny(lock=a_lock.replace('"ws@8.23.1"', '"ws@8.23.2"'))
     def test_vulnerable_version_with_new_integrity(self):
         self.deny(lock=a_lock.replace('"cross-spawn@7.1.2"', '"cross-spawn@7.0.6"'))

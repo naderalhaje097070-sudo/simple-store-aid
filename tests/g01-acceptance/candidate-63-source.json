@@ -521,7 +521,7 @@
   },
   {
    "path": ".github/workflows/integration-verification.yml",
-   "sha": "7c3d86d86bd7dc4270fef7711232ca5922bac0aa",
+   "sha": "1d409533bbe013eff3dc9a08bff241407c966151",
    "mode": "100644"
   },
   {
@@ -591,7 +591,7 @@
   },
   {
    "path": ".github/workflows/sec-dep-20261102.yml",
-   "sha": "87908f6b3ff0fdc33a5b5538edbcf679e228963f",
+   "sha": "66843d107755c76d6d0da284a42e93c5579baabb",
    "mode": "100644"
   },
   {
@@ -631,7 +631,7 @@
   },
   {
    "path": "bun.lock",
-   "sha": "ae6919d4bc1597027c6ed8e7e6b4ae5eac0a4c6b",
+   "sha": "775f1a2ddbdbcefa461534ae762f9f1ae34af069",
    "mode": "100644"
   },
   {
@@ -3235,13 +3235,23 @@
    "mode": "100644"
   },
   {
+   "path": "tests/sec-dep-20261210/graph.py",
+   "sha": "6a8c28dde274bc5db51379a3b8c99d26e18226c6",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/sec-dep-20261210/test_graph.py",
+   "sha": "efc75e5014e85c41661a7efc352dd6f876be52df",
+   "mode": "100644"
+  },
+  {
    "path": "tests/sec-dep-c6-main/graph.py",
    "sha": "6a27497c311a210c4efea8e9f954a6d039eb5d94",
    "mode": "100644"
   },
   {
    "path": "tests/sec-dep-c6-main/test_graph.py",
-   "sha": "a4a03e4afe56c7c31c8e09a086ebfb21d1fa1e78",
+   "sha": "43367ebd71046a4ae263145176c31930eb2022c8",
    "mode": "100644"
   },
   {
@@ -3266,7 +3276,7 @@
   },
   {
    "path": "tests/unit/dependency-security.test.ts",
-   "sha": "b0d276319a54bb2e110fea98614aa2a1cf41f1b0",
+   "sha": "f378fb6e63a321e94f562f5e33c6cc637cb801da",
    "mode": "100644"
   },
   {

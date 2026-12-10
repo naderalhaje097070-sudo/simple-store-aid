@@ -23,6 +23,13 @@ const patchedPackages = [
   { name: "proxy-addr", minimum: [2, 0, 8] },
   { name: "shell-quote", minimum: [1, 11, 0] },
   { name: "source-map-js", minimum: [1, 2, 2] },
+  // SEC-DEP-20261210: advisories reported by the integrated audit on 2026-12-03.
+  // GHSA-ghv9-86vm-4v8m (critical) is fixed in cross-spawn 7.1.0.
+  { name: "cross-spawn", minimum: [7, 1, 0] },
+  // GHSA-37g9-w4hg-h9qr (high) is fixed in ws 8.23.0.
+  { name: "ws", minimum: [8, 23, 0] },
+  // GHSA-6jpm-p5cq-9q44 (moderate) is fixed in terser 5.51.3.
+  { name: "terser", minimum: [5, 51, 3] },
 ];
 
 const patchedPackageMajors = new Map([

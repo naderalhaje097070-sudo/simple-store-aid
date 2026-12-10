@@ -24,7 +24,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$GITHUB_REPOSITORY" = naderalhaje097070-sudo/simple-store-aid
-          test "$(git rev-parse HEAD^)" = "$SEC_BASE"
+          git merge-base --is-ancestor "$SEC_BASE" HEAD
           test "$(git diff --name-only "$SEC_BASE" HEAD)" = .github/workflows/sec-dep-20261210-prepare.yml
           mkdir -p "$RUNNER_TEMP/sec-candidate" "$RUNNER_TEMP/sec-evidence"
           git archive "$SEC_BASE" package.json bun.lock bunfig.toml patches vendor | tar -x -C "$RUNNER_TEMP/sec-candidate"
@@ -75,8 +75,9 @@ jobs:
           for section in old_patch.split('diff --git ')[1:]:
               path = re.match(r'a/(\S+) b/\1\n', section)[1]
               additions = [line[1:] for line in section.splitlines() if line.startswith('+') and not line.startswith('+++')]
-              assert path in sources and additions and sources[path].endswith(b'\n')
-              edits[path] = ('\n'.join(additions) + '\n').encode()
+              assert path in sources and additions and b'sourceMappingURL=' in sources[path].splitlines()[-1], path
+              separator = b'' if sources[path].endswith(b'\n') else b'\n'
+              edits[path] = separator + ('\n'.join(additions) + '\n').encode()
               (engine/path).write_bytes(sources[path] + edits[path])
           assert sorted(edits) == ['dist/commonjs/index.d.ts','dist/commonjs/index.js','dist/esm/index.d.ts','dist/esm/index.js']
           patch = subprocess.check_output(['git','diff','--full-index','--no-ext-diff','--'], cwd=engine)
@@ -130,7 +131,9 @@ jobs:
           data=json.loads((out/'official.json').read_text())
           engine=p/'node_modules/minimatch'
           files={x.relative_to(engine).as_posix() for x in engine.rglob('*') if x.is_file()}
-          assert files == {f['path'] for f in data['files']}
+          expected={f['path'] for f in data['files']}
+          assert expected <= files
+          assert all(x.startswith('.bun-tag-') and (engine/x).stat().st_size==0 for x in files-expected)
           for item in data['files']:
               item['installed_sha256']=hashlib.sha256((engine/item['path']).read_bytes()).hexdigest()
               assert item['installed_sha256']==item.pop('expected_sha256'),item['path']

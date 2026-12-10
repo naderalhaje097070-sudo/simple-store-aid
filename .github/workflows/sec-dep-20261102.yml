@@ -57,9 +57,19 @@ jobs:
           git show b32d59165941f8b09555fa646c206dc41a6fc192:package.json > "$h16/package.json"
           git show b32d59165941f8b09555fa646c206dc41a6fc192:bun.lock > "$h16/bun.lock"
           python tests/sec-dep-20261116/test_graph.py "$h16"
-          # SEC-DEP-C6-MAIN: b32d591 -> head, with its controls.
-          python tests/sec-dep-c6-main/graph.py
-          python tests/sec-dep-c6-main/test_graph.py
+          # SEC-DEP-C6-MAIN on the exact b32d591 -> 183dc50 delta it reviewed.
+          hc6="$RUNNER_TEMP/sec-c6-main-history"; mkdir -p "$hc6"
+          git show 183dc50d5d3a4f9b42a883f4b3acd28503866aeb:package.json > "$hc6/package.json"
+          git show 183dc50d5d3a4f9b42a883f4b3acd28503866aeb:bun.lock > "$hc6/bun.lock"
+          python tests/sec-dep-c6-main/test_graph.py "$hc6"
+          # Prove the preceding approved dependency delta on its immutable inputs.
+          h10="$RUNNER_TEMP/sec-20261210-history"; mkdir -p "$h10"
+          git show 6527c41a8f2240313f44082c913bb212c9451c93:package.json > "$h10/package.json"
+          git show 6527c41a8f2240313f44082c913bb212c9451c93:bun.lock > "$h10/bun.lock"
+          python tests/sec-dep-20261210/graph.py "$h10"
+          python tests/sec-dep-20261210/test_graph.py "$h10"
+          python tests/sec-dep-20261210-glob/graph.py "$h10"
+          python tests/sec-dep-20261210-glob/test_graph.py "$h10"
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.2.14"
@@ -70,7 +80,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/sec-20261102-evidence"
           python tests/sec-dep-20261102/installed.py > "$RUNNER_TEMP/sec-20261102-evidence/installed.json"
           python tests/sec-dep-20261102/test_installed.py
-          python tests/sec-dep-c6-main/graph.py --installed
+          python tests/sec-dep-20261210-glob/graph.py "$RUNNER_TEMP/sec-20261210-history" --installed
           bun test tests/unit/dependency-security.test.ts
           python tests/g01-acceptance/capture.py identity
       - name: Actual full installed consumer and bounded security contracts

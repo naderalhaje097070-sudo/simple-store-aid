@@ -1,3 +1,28 @@
+## SEC-DEP-20261210-B — owner-approved matching engine update (candidate)
+
+The owner explicitly approved the proposal to refresh the existing compatibility exception in draft PR #110. Exact scope: glob 14.0.9, minimatch 11.0.12, and the required nonrecursive-glob-match 1.1.0; the four existing compatibility additions are retained. The new patch SHA-256 is 2680539772a5bce1f37f2e1e778c4a525014604586e1e9c201358a605738a22e. The former patch is preserved as historical evidence. No audit or release-age exception is granted.
+
+Isolated [preparation run 48544460310](https://github.com/naderalhaje097070-sudo/simple-store-aid/actions/runs/48544460310) validated the narrow lock on Bun 1.4.0 and 1.2.14, the official minimatch archive integrity, and all 37 installed file hashes with exactly the four compatibility files changed. Full audit returned an empty object and exit 0. Native lock generation introduced unrelated Workbox/Ajv hoisting; the candidate preserves that graph and carries only the three reviewed package rows from the generated lock plus the approved header changes. The isolated run is preparation evidence, not a substitute for the exact PR head check inventory or merge decision.
+
+**Next:** review and verify every required check on the PR head before any integration merge. Keep #108/#109 on their existing branches pending reconciliation with the resulting base. No application source, migration ledger, production database or deployment change in this batch.
+
+## Checkpoint — #110 second batch, 2026-12-10
+
+- [Pushed on #110] DOMPurify 3.5.1. Read the full CI inventory on the new head; expected: `audit` reports only glob and minimatch.
+- [Decision pending] PROPOSAL.md: glob 14.0.9 and minimatch 11.0.12 cover all four remaining advisories. Not implemented.
+
+---
+
+## C6/C7 checkpoint — integration gate restoration, 2026-12-10
+
+- [Draft PR into integration] SEC-DEP-20261210: in-range lock patch for cross-spawn, ws and terser, with a layered admission, floors and a candidate63 repin. CI on the head is the acceptance evidence. `audit` is expected to still report glob and minimatch.
+- [Decision: Codex, then the owner if it is an exception extension] `changes/sec-dep-20261210/PROPOSAL.md`: minimatch 11.0.12, glob 14.0.9 and @isaacs/nonrecursive-glob-match 1.1.0, with the same four interop lines. Implement it on the same PR once decided.
+- [Governance, Codex/owner] #107: replace the Strix condition in `MERGE_DELEGATION.md`. Until then, condition 4 cannot be met literally.
+- [After the gate is green] Rebase or regenerate the candidate63 manifest for #109 and #108 on the new base, then verify the heads.
+- [Owner/provider] Production export route and recovery target (#97); apply method and window; main merge; apply; Publish.
+
+---
+
 ## C6/C7 checkpoint — C2 legacy check, 2026-11-26
 
 - [Docs PR into integration] Record `c2-quantity.yml` as a stage-pinned legacy check with its release coverage. Never repin its manifest to pass.

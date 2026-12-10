@@ -8,10 +8,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import graph  # noqa: E402
 
 root = Path(__file__).resolve().parents[2]
+# Optional prepared directory (as in the 20261102 and 20261116 harnesses): after a later admitted delta,
+# CI proves this delta from fixed inputs, i.e. the package.json and bun.lock of the head it reviewed.
+prepared = Path(sys.argv.pop(1)) if len(sys.argv) > 1 else None
 data = graph.inputs()
 h_pkg, h_lock = data[(graph.HEAD16, 'package.json')], data[(graph.HEAD16, 'bun.lock')]
 m_lock = data[(graph.MAIN, 'bun.lock')]
-a_pkg, a_lock = graph.read(root / 'package.json'), graph.read(root / 'bun.lock')
+a_pkg, a_lock = graph.read((prepared or root) / 'package.json'), graph.read((prepared or root) / 'bun.lock')
 ROW = '"@lovable.dev/vite-tanstack-config": ["@lovable.dev/vite-tanstack-config@2.26.5"'
 
 

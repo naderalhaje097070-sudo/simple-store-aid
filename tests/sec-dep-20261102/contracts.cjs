@@ -43,11 +43,11 @@ function packageRoot(name) {
 test("fixed installed versions retain callable and named minimatch imports", () => {
   assert.equal(
     JSON.parse(fs.readFileSync(path.join(packageRoot("minimatch"), "package.json"))).version,
-    "11.0.1",
+    "11.0.12",
   );
   assert.equal(
     JSON.parse(fs.readFileSync(path.join(packageRoot("glob"), "package.json"))).version,
-    "14.0.2",
+    "14.0.9",
   );
   assert.equal(typeof minimatch, "function");
   assert.equal(minimatch.minimatch, minimatch);
@@ -139,18 +139,40 @@ test("actual complete Workbox getFileDetails module retains file size and hash",
   assert.equal(result.warning, "");
 });
 
-test("fixed minimatch enforces the configured preprocessing cap and quadratic cutoff", () => {
+test("fixed minimatch rejects preprocessing beyond the configured cap", () => {
   const pattern = Array.from({ length: 5 }, (_, i) => `**/../x${i}/y${i}/`).join("") + "file.js";
-  const capped = new minimatch.Minimatch(pattern, { optimizationLevel: 2, braceExpandMax: 8 });
-  assert.ok(capped.globParts.length <= 8);
+  assert.throws(
+    () => new minimatch.Minimatch(pattern, { optimizationLevel: 2, braceExpandMax: 8 }),
+    { name: "RangeError", message: "optimizationLevel 2: too many patterns from '**/..'" },
+  );
+  const ordinary = new minimatch.Minimatch("src/{alpha,beta}/index.js", {
+    optimizationLevel: 2,
+    braceExpandMax: 8,
+  });
+  assert.ok(ordinary.globParts.length <= 8);
+  assert.equal(ordinary.match("src/beta/index.js"), true);
+});
+
+test("minimatch preserves distinct literals without invoking the legacy comparison hook", () => {
   const single = new minimatch.Minimatch("literal");
   let comparisons = 0;
   single.partsMatch = () => {
     comparisons++;
     return false;
   };
-  single.secondPhasePreProcess(Array.from({ length: 1001 }, (_, i) => ["literal" + i]));
+  // Keep the historical observation; the current preprocessing algorithm no longer calls partsMatch.
+  const inputs = Array.from({ length: 1001 }, (_, i) => ["literal" + i]);
+  assert.deepEqual(single.secondPhasePreProcess(inputs), inputs);
   assert.equal(comparisons, 0);
+});
+
+test("minimatch keeps ordinary alternatives with duplicate patterns", () => {
+  const matcher = new minimatch.Minimatch("src/{alpha,alpha,beta}/index.js", {
+    optimizationLevel: 2,
+  });
+  assert.equal(matcher.match("src/alpha/index.js"), true);
+  assert.equal(matcher.match("src/beta/index.js"), true);
+  assert.equal(matcher.match("src/gamma/index.js"), false);
 });
 
 test("fixed glob stops real dummy-tree work after cancellation", async () => {

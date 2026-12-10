@@ -1,3 +1,12 @@
+## 2026-12-10 — SEC-DEP-20261210: patch only the in-range advisories; propose the exception carry-forward
+
+Owner direction relayed in the Claude session: Claude Code leads planning and implementation, and Codex reviews and decides merge readiness. No merge, deployment, production or financial-contract change.
+- **Decided (routine, `MERGE_DELEGATION.md` "admitted dependency patches"):** patch cross-spawn, ws and terser within their existing dependent ranges, with no `package.json` change. Use the #93/#96 layering method.
+- **Not decided here:** moving minimatch and glob. Those versions and the patch hash are named in the owner's specific 2026-11-02 exception. The proposal goes to Codex, and to the owner if Codex classes it as an exception extension.
+- **Rejected:** waiving or suppressing the advisories, and dropping the global minimatch override.
+
+---
+
 ## 2026-11-22 — Item 3.4 disposition of the shared B50 test probe
 
 Retain the already reviewed Candidate63 sale-selection hook in the composed lifecycle test. On integration `a31e207` the candidate probe blob is `1889d7944e4c403bd19856be393b0ff27f89966a`. The frozen B50 snapshot retains blob `7e42521ffcbe47adab56941f216980d95b803f1f` at `59c8a0c`. Specializing the candidate hook to the base legacy RPC and its identity payload mapping reproduces the frozen file exactly. Historical verification applies to its fixed tree. Candidate63 verifies the current test code and the historical manifests under separate pins.

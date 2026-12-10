@@ -1,3 +1,25 @@
+## C6/C7 checkpoint — SEC-DEP-20261210 in-range audit patch (Draft PR into integration), 2026-12-10
+
+- **The gate is red independently of the PR content.** Integrated G0 run 47063952705 on the #108 head `d25cf77` fails only `audit`, with six advisories. Their lock rows are unchanged and identical on integration `1d352c9` and main `1c5276f`. `audit` is required for every PR into integration under `MERGE_DELEGATION.md`, so #108, #109 and later PRs cannot merge until the lock is patched. Quality, B1 and release-finance passed on that run.
+- **Branch `claude/compassionate-feynman-v654ed`, from `1d352c9`.**
+  - `bun.lock` is patched in three rows only: cross-spawn 7.0.6 → 7.1.2 (critical), ws 8.21.0 → 8.23.1 (high) and terser 5.48.0 → 5.51.4 (moderate). `package.json` is unchanged.
+  - New admission layer `tests/sec-dep-20261210/` with 25 controls. C6-MAIN keeps its 24 controls on its fixed inputs.
+  - New floors in `dependency-security.test.ts`, and the candidate63 manifest is repinned.
+  - Record: `changes/sec-dep-20261210/INTAKE.md`.
+- **Still red after this change, by design:** glob (moderate) and minimatch (high and moderate). They are pinned by the owner-specific 20261102 exception. The proposal to carry it forward to minimatch 11.0.12 and glob 14.0.9, with the same four interop lines, is in `changes/sec-dep-20261210/PROPOSAL.md` and awaits a decision by Codex and the owner.
+- **Local checks:** identity, graph and release-gate checks, and the floor test with a negative control, all pass.
+- **Not run locally:** install, typecheck, lint, build, audit and the suites. The lock's mirror hosts are blocked, and a public-registry scratch install was refused by the permission system. CI on the PR head is the evidence.
+- **Pilot path (Claude's ordering):**
+  1. Restore the integration merge gate: `audit` (this change, plus the proposal), and settle Strix in the delegation through #107.
+  2. Land #109 and #108 into integration on green heads.
+  3. Provider evidence: a restorable production export route and an approved, isolated recovery target (#97).
+  4. A production-shaped rehearsal of the exact C6 → C7 apply order and drain window. The lab's 37/37 and 26/26 results are reused, not rerun.
+  5. Owner decisions: the integration → main merge, the apply window, the production apply and Publish.
+  6. Post-apply verification, then a limited Pilot.
+- **Not done:** no main merge, production access, deployment, migration or financial change.
+
+---
+
 ## C6/C7 checkpoint — C2 legacy check disposition (docs only), 2026-11-26
 
 - `c2-quantity.yml` fails before any database step because `tests/c2-quantity/inventory.py` pins the C2 stage source (388 files, 51 migrations). Verified on run 44784221322; measured on `68893e2`: 37/388 and 3/11 pinned files differ, 63 migrations.

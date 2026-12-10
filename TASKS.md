@@ -1,3 +1,13 @@
+## C6/C7 checkpoint — integration gate restoration, 2026-12-10
+
+- [Draft PR into integration] SEC-DEP-20261210: in-range lock patch for cross-spawn, ws and terser, with a layered admission, floors and a candidate63 repin. CI on the head is the acceptance evidence. `audit` is expected to still report glob and minimatch.
+- [Decision: Codex, then the owner if it is an exception extension] `changes/sec-dep-20261210/PROPOSAL.md`: minimatch 11.0.12, glob 14.0.9 and @isaacs/nonrecursive-glob-match 1.1.0, with the same four interop lines. Implement it on the same PR once decided.
+- [Governance, Codex/owner] #107: replace the Strix condition in `MERGE_DELEGATION.md`. Until then, condition 4 cannot be met literally.
+- [After the gate is green] Rebase or regenerate the candidate63 manifest for #109 and #108 on the new base, then verify the heads.
+- [Owner/provider] Production export route and recovery target (#97); apply method and window; main merge; apply; Publish.
+
+---
+
 ## C6/C7 checkpoint — C2 legacy check, 2026-11-26
 
 - [Docs PR into integration] Record `c2-quantity.yml` as a stage-pinned legacy check with its release coverage. Never repin its manifest to pass.

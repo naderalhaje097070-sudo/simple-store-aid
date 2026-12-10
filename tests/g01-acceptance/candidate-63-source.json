@@ -631,7 +631,7 @@
   },
   {
    "path": "bun.lock",
-   "sha": "775f1a2ddbdbcefa461534ae762f9f1ae34af069",
+   "sha": "85ed1ecf832eaf08e46a628f953f5a2eea4020db",
    "mode": "100644"
   },
   {
@@ -721,7 +721,7 @@
   },
   {
    "path": "package.json",
-   "sha": "65c6df77389d0c6d36610b604c37d79424193dec",
+   "sha": "72cb85f6bee9200801d1e17463e2d37e755cb62b",
    "mode": "100644"
   },
   {
@@ -2081,7 +2081,7 @@
   },
   {
    "path": "tests/b-dependency/sanitizer.py",
-   "sha": "c32c377fe5e08ab099568638f078254b3931f99a",
+   "sha": "73af499488315fdef038527b5da5b729bb16af48",
    "mode": "100644"
   },
   {
@@ -3236,12 +3236,12 @@
   },
   {
    "path": "tests/sec-dep-20261210/graph.py",
-   "sha": "6a8c28dde274bc5db51379a3b8c99d26e18226c6",
+   "sha": "08c783706b0cbd905abf0df0cc7a66fb3df1b987",
    "mode": "100644"
   },
   {
    "path": "tests/sec-dep-20261210/test_graph.py",
-   "sha": "efc75e5014e85c41661a7efc352dd6f876be52df",
+   "sha": "a99e5ad908de018c3973cfda176d35bcfb927a63",
    "mode": "100644"
   },
   {
@@ -3276,7 +3276,7 @@
   },
   {
    "path": "tests/unit/dependency-security.test.ts",
-   "sha": "f378fb6e63a321e94f562f5e33c6cc637cb801da",
+   "sha": "114015c6e1d6780e978d08e8a366e29759df3fef",
    "mode": "100644"
   },
   {

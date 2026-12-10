@@ -5,8 +5,8 @@ from pathlib import Path
 import stat
 
 ROOT = Path(__file__).resolve().parents[2]
-PATCH = 'patches/minimatch@11.0.1.patch'
-PATCH_SHA = '1c2e49a5e9608bdf3b904c9f3ee62b02cc8677e46167ec9d70f117cd3dc07015'
+PATCH = 'patches/minimatch@11.0.12.patch'
+PATCH_SHA = '2680539772a5bce1f37f2e1e778c4a525014604586e1e9c201358a605738a22e'
 
 
 def verify(root=ROOT):
@@ -15,7 +15,7 @@ def verify(root=ROOT):
     assert patch.exists() and stat.S_ISREG(patch.lstat().st_mode), 'Nonregular patch'
     assert hashlib.sha256(patch.read_bytes()).hexdigest()==PATCH_SHA, 'Owner-approved patch mutated'
     data=json.loads((root/'tests/sec-dep-20261102/engine.json').read_text())
-    assert data['schema_version']==1 and data['version']=='11.0.1' and data['patch_sha256']==PATCH_SHA
+    assert data['schema_version']==1 and data['version']=='11.0.12' and data['patch_sha256']==PATCH_SHA
     files=data['files'];assert len(files)==37 and sum(x['changed'] for x in files)==4
     engine=root/'node_modules/minimatch';expected=set()
     for entry in files:
@@ -32,8 +32,8 @@ def verify(root=ROOT):
     extra=observed-expected
     assert all(name.startswith('.bun-tag-') and (engine/name).stat().st_size==0 for name in extra), 'Unexpected engine files'
     package=json.loads((engine/'package.json').read_text())
-    assert package['name']=='minimatch' and package['version']=='11.0.1'
-    return {'fixed_engine':'minimatch11.0.1','official_files':37,'interop_files':4,'unmodified_files':33,'exact_installed_file_hashes':True,'patch_sha256':PATCH_SHA}
+    assert package['name']=='minimatch' and package['version']=='11.0.12'
+    return {'fixed_engine':'minimatch11.0.12','official_files':37,'interop_files':4,'unmodified_files':33,'exact_installed_file_hashes':True,'patch_sha256':PATCH_SHA}
 
 
 if __name__ == '__main__': print(json.dumps(verify(),indent=2))

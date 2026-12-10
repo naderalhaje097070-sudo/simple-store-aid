@@ -163,8 +163,9 @@ def main():
     for name in ['package.json', 'bun.lock']:
         require(blob(show(C6_HEAD, name)) == BLOBS[name], 'BASE input differs from the C6-MAIN head: ' + name)
     history = c6_history()
+    prepared = Path(sys.argv[1]) if len(sys.argv) > 1 and not sys.argv[1].startswith('--') else ROOT
     receipt = verify(show(BASE, 'package.json'), show(BASE, 'bun.lock'),
-                     read(ROOT / 'package.json'), read(ROOT / 'bun.lock'))
+                     read(prepared / 'package.json'), read(prepared / 'bun.lock'))
     for name in UNCHANGED:
         require((ROOT / name).read_bytes() == show(BASE, name, binary=True), 'Reviewed file changed: ' + name)
     receipt['unchanged'] = UNCHANGED

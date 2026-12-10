@@ -43,11 +43,11 @@ function packageRoot(name) {
 test("fixed installed versions retain callable and named minimatch imports", () => {
   assert.equal(
     JSON.parse(fs.readFileSync(path.join(packageRoot("minimatch"), "package.json"))).version,
-    "11.0.1",
+    "11.0.12",
   );
   assert.equal(
     JSON.parse(fs.readFileSync(path.join(packageRoot("glob"), "package.json"))).version,
-    "14.0.2",
+    "14.0.9",
   );
   assert.equal(typeof minimatch, "function");
   assert.equal(minimatch.minimatch, minimatch);
@@ -149,8 +149,16 @@ test("fixed minimatch enforces the configured preprocessing cap and quadratic cu
     comparisons++;
     return false;
   };
+  // Keep the historical observation; the current preprocessing algorithm no longer calls partsMatch.
   single.secondPhasePreProcess(Array.from({ length: 1001 }, (_, i) => ["literal" + i]));
   assert.equal(comparisons, 0);
+});
+
+test("minimatch keeps ordinary alternatives with duplicate patterns", () => {
+  const matcher = new minimatch.Minimatch("src/{alpha,alpha,beta}/index.js", { optimizationLevel: 2 });
+  assert.equal(matcher.match("src/alpha/index.js"), true);
+  assert.equal(matcher.match("src/beta/index.js"), true);
+  assert.equal(matcher.match("src/gamma/index.js"), false);
 });
 
 test("fixed glob stops real dummy-tree work after cancellation", async () => {

@@ -9,7 +9,8 @@ import graph  # noqa: E402
 
 root = Path(__file__).resolve().parents[2]
 b_pkg, b_lock = graph.show(graph.BASE, 'package.json'), graph.show(graph.BASE, 'bun.lock')
-a_pkg, a_lock = graph.read(root / 'package.json'), graph.read(root / 'bun.lock')
+prepared = Path(sys.argv.pop(1)) if len(sys.argv) > 1 else root
+a_pkg, a_lock = graph.read(prepared / 'package.json'), graph.read(prepared / 'bun.lock')
 WS_NEW = graph.LINES[2][1]
 
 

@@ -80,9 +80,14 @@ jobs:
           git show 183dc50d5d3a4f9b42a883f4b3acd28503866aeb:package.json > "$hc6/package.json"
           git show 183dc50d5d3a4f9b42a883f4b3acd28503866aeb:bun.lock > "$hc6/bun.lock"
           python tests/sec-dep-c6-main/test_graph.py "$hc6"
-          # SEC-DEP-20261210: three in-range advisory rows, 1d352c9 -> head, installed versions, controls.
-          python tests/sec-dep-20261210/graph.py --installed
-          python tests/sec-dep-20261210/test_graph.py
+          # Prove the preceding approved dependency delta on its immutable inputs.
+          h10="$RUNNER_TEMP/sec-20261210-history"; mkdir -p "$h10"
+          git show 6527c41a8f2240313f44082c913bb212c9451c93:package.json > "$h10/package.json"
+          git show 6527c41a8f2240313f44082c913bb212c9451c93:bun.lock > "$h10/bun.lock"
+          python tests/sec-dep-20261210/graph.py "$h10"
+          python tests/sec-dep-20261210/test_graph.py "$h10"
+          python tests/sec-dep-20261210-glob/graph.py "$h10" --installed
+          python tests/sec-dep-20261210-glob/test_graph.py "$h10"
           python tests/sec-dep-20261102/installed.py
           python tests/sec-dep-20261102/test_installed.py
           node --test tests/sec-dep-20261102/contracts.cjs

@@ -1,6 +1,6 @@
 # Proposal for decision: carry the SEC-DEP-20261102 minimatch/glob exception forward to patched versions
 
-**Status:** proposed, not implemented. **Decision owner:** Codex, for review and readiness. The owner decides
+**Status:** owner approved the bounded implementation and verification in draft #110. See the preparation evidence and CI on the resulting candidate. **Decision owner:** Codex, for review and readiness. The owner decides
 if Codex judges this to be a new security exception under `MERGE_DELEGATION.md` ("security exceptions" are
 not delegated). Recommendation: treat it as an extension of the existing exception, which needs the owner's
 one-line approval, because the authorization names exact versions and an exact patch hash.

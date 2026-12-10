@@ -34,8 +34,8 @@ const patchedPackages = [
 
 const patchedPackageMajors = new Map([
   // SEC-DEP-20261102: exact owner-authorized matching engines and interop patch.
-  ["glob", new Map([[14, [14, 0, 2]]])],
-  ["minimatch", new Map([[11, [11, 0, 1]]])],
+  ["glob", new Map([[14, [14, 0, 6]]])],
+  ["minimatch", new Map([[11, [11, 0, 8]]])],
   // SEC-DEP-20261029: old1.x is affected; SDK1.32 explicitly permits patched2.x.
   // SEC-DEP-HONO-01: GHSA-qv5m-9pm6-hqp3 and GHSA-jpvv-r467-5p4w are fixed in 2.1.6.
   ["@hono/node-server", new Map([[2, [2, 1, 6]]])],
@@ -118,19 +118,19 @@ test("esbuild exception has no vulnerable or mismatched locked copy", () => {
 test("owner-authorized glob and minimatch exception stays exact with its interop patch", () => {
   const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
   for (const group of ["overrides", "resolutions"]) {
-    expect(pkg[group].glob).toBe("14.0.2");
-    expect(pkg[group].minimatch).toBe("11.0.1");
+    expect(pkg[group].glob).toBe("14.0.9");
+    expect(pkg[group].minimatch).toBe("11.0.12");
   }
   expect(pkg.patchedDependencies).toEqual({
-    "minimatch@11.0.1": "patches/minimatch@11.0.1.patch",
+    "minimatch@11.0.12": "patches/minimatch@11.0.12.patch",
   });
-  const patch = readFileSync(new URL("../../patches/minimatch@11.0.1.patch", import.meta.url));
+  const patch = readFileSync(new URL("../../patches/minimatch@11.0.12.patch", import.meta.url));
   expect(createHash("sha256").update(patch).digest("hex")).toBe(
-    "1c2e49a5e9608bdf3b904c9f3ee62b02cc8677e46167ec9d70f117cd3dc07015",
+    "2680539772a5bce1f37f2e1e778c4a525014604586e1e9c201358a605738a22e",
   );
   for (const [name, expected] of [
-    ["glob", "14.0.2"],
-    ["minimatch", "11.0.1"],
+    ["glob", "14.0.9"],
+    ["minimatch", "11.0.12"],
   ]) {
     const copies = [...lock.matchAll(new RegExp(String.raw`\[\s*"${name}@([^"]+)"`, "g"))].map(
       (match) => match[1],

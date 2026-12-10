@@ -1,3 +1,11 @@
+## C6/C7 checkpoint — SEC-DEP-20261210 DOMPurify batch on #110, 2026-12-10
+
+- **Audit on `0a802be`** (run 48532898631): cross-spawn, ws and terser are cleared. Remaining: dompurify (high, moderate), glob (two moderate, one new), minimatch (high, moderate).
+- **New commits on #110:** DOMPurify 3.4.17 → 3.5.1, a routine in-range patch (jspdf `^3.3.1`). The layer, the floor and the sanitizer pin are updated, and candidate63 is repinned. The existing 10 + 4 browser sanitizer cases pass locally on 3.5.0 and 3.5.1.
+- **Codex decision:** #110 stays Draft, with no merge until the full audit is clean. The glob/minimatch carry-forward (PROPOSAL.md, now with CI evidence and coverage) remains undecided and is not implemented.
+
+---
+
 ## C6/C7 checkpoint — SEC-DEP-20261210 in-range audit patch (Draft PR into integration), 2026-12-10
 
 - **The gate is red independently of the PR content.** Integrated G0 run 47063952705 on the #108 head `d25cf77` fails only `audit`, with six advisories. Their lock rows are unchanged and identical on integration `1d352c9` and main `1c5276f`. `audit` is required for every PR into integration under `MERGE_DELEGATION.md`, so #108, #109 and later PRs cannot merge until the lock is patched. Quality, B1 and release-finance passed on that run.

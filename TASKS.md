@@ -1,3 +1,10 @@
+## Checkpoint — #110 second batch, 2026-12-10
+
+- [Pushed on #110] DOMPurify 3.5.1. Read the full CI inventory on the new head; expected: `audit` reports only glob and minimatch.
+- [Decision pending] PROPOSAL.md: glob 14.0.9 and minimatch 11.0.12 cover all four remaining advisories. Not implemented.
+
+---
+
 ## C6/C7 checkpoint — integration gate restoration, 2026-12-10
 
 - [Draft PR into integration] SEC-DEP-20261210: in-range lock patch for cross-spawn, ws and terser, with a layered admission, floors and a candidate63 repin. CI on the head is the acceptance evidence. `audit` is expected to still report glob and minimatch.

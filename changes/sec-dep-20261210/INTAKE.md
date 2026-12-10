@@ -40,6 +40,36 @@ advisories are new against unchanged rows, so every open PR into integration (#1
 - **Not in scope:** glob and minimatch. They are pinned by the owner-specific SEC-DEP-20261102 exception
   (`changes/sec-dep-20261102/OWNER_AUTHORIZATION.md`). Moving them requires a new decision; see `PROPOSAL.md`.
 
+## Second batch: DOMPurify (same PR, separate commits)
+- **Evidence.** The audit on #110 head `0a802be` (run 48532898631, job 149104616387) reports
+  dompurify 3.4.17:
+  - GHSA-hrxw-jjj6-2g2j: high, `<3.5.0`;
+  - GHSA-qm7q-q8h9-jg8q: moderate, `<3.4.18`.
+  The same run reports a second glob advisory, GHSA-c6wh-w8c3-cv3g (`<=14.0.5`). That one is in the proposal.
+- **Change.** The existing `dompurify` override and resolution move 3.4.17 → 3.5.1. The lock changes in the
+  override line and the row only.
+  - Row metadata is unchanged.
+  - npm published 3.5.1 on `2026-12-02T11:06Z`.
+  - The only dependent, jspdf 4.2.1, declares the optional range `^3.3.1`.
+  - The application does not call DOMPurify directly: no `src/` import, and invoice PDFs use
+    html2canvas → `addImage`.
+- **Why routine.** The override is a security floor that is already in place. The new version is inside the
+  dependent's range, and no owner-specific exception names DOMPurify. G0-DOMPURIFY-01 (2026-10-15) authorized
+  an earlier bounded bump. The 2026-11-16 delegation covers admitted dependency patches.
+- **Compatibility evidence (local).**
+  - The package file set and `exports` map are identical between 3.4.17 and 3.5.1.
+  - The repository's existing browser cases were replayed in the preinstalled Chromium, with every request
+    outside the local page blocked. They passed 10/10 (`tests/g0-dompurify/browser-cases.js`) and 4/4
+    (`tests/b-dependency/sanitizer-cases.js`) on each of the official 3.4.17, 3.5.0 and 3.5.1 `dist/purify.js`.
+  - The tarball dist was used, because no install was possible.
+- **Controls.**
+  - The `sanitizer.py` installed-version pin moves 3.4.17 → 3.5.1, and both case sets remain required.
+  - The dompurify floor moves 3.4.17 → 3.5.0, which is stronger.
+  - The admission layer pins the two-line package delta. It has 30 controls.
+- **Not covered on the PR.** `b-dep-verify.yml`, which runs `sanitizer.py` on the installed package, runs only
+  on push to integration and on PRs into main. No new advisory payload test was written; the fix is evidenced
+  by the audit and the upstream fix range.
+
 ## Dependency admission (layered, no earlier control weakened)
 - **20261102, 20261116:** unchanged. They still run on their fixed historical inputs.
 - **C6-MAIN:** `graph.py` is unchanged. `test_graph.py` gains the optional prepared-directory argument, the
@@ -79,9 +109,13 @@ see below.
   - `graph.py --installed`, typecheck, lint, unit suite, build, `audit`, release-finance and the browser
     suites. These are proven only by CI on the PR head.
 
+## Actual CI on head `0a802be` (first batch)
+- `audit` failed with exactly the six advisories listed in PROPOSAL.md. cross-spawn, ws and terser are gone.
+- `quality`, `compatibility`, `integrated-quality` and the release-finance suites are recorded on #110.
+
 ## Expected CI result
-The in-range rows remove the critical and the ws high advisory. `audit` is still expected to fail, on exactly
-glob (moderate) and minimatch (high, moderate), until the decision in `PROPOSAL.md` is made and implemented.
+With DOMPurify included, `audit` is still expected to fail, on exactly glob (two moderate) and minimatch (high,
+moderate), until the decision in `PROPOSAL.md` is made and implemented.
 The PR is therefore not mergeable under the delegation on this head alone.
 
 ## Risks

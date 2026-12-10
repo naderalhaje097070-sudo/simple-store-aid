@@ -1,0 +1,146 @@
+name: SEC 20261210 candidate preparation
+on:
+  push:
+    branches: [codex/sec-dep-20261210-preparation]
+    paths: [.github/workflows/sec-dep-20261210-prepare.yml]
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SEC_BASE: 6527c41a8f2240313f44082c913bb212c9451c93
+      DO_NOT_TRACK: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.0"
+      - name: Prepare approved dependency versions from exact source
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = naderalhaje097070-sudo/simple-store-aid
+          test "$(git rev-parse HEAD^)" = "$SEC_BASE"
+          test "$(git diff --name-only "$SEC_BASE" HEAD)" = .github/workflows/sec-dep-20261210-prepare.yml
+          mkdir -p "$RUNNER_TEMP/sec-candidate" "$RUNNER_TEMP/sec-evidence"
+          git archive "$SEC_BASE" package.json bun.lock bunfig.toml patches vendor | tar -x -C "$RUNNER_TEMP/sec-candidate"
+          python - <<'PY'
+          import base64, datetime, hashlib, io, json, os, pathlib, re, subprocess, tarfile, urllib.parse, urllib.request
+          tmp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          candidate, evidence, engine = (tmp / n for n in ('sec-candidate', 'sec-evidence', 'sec-minimatch'))
+          engine.mkdir()
+          versions = {'glob': '14.0.9', 'minimatch': '11.0.12', '@isaacs/nonrecursive-glob-match': '1.1.0'}
+          registry = 'https://registry.npmjs.org/'
+          def get(url):
+              with urllib.request.urlopen(url, timeout=35) as response:
+                  return response.read()
+          records = {}
+          for name, version in versions.items():
+              encoded = urllib.parse.quote(name, safe='@')
+              package = json.loads(get(registry + encoded))
+              entry = package['versions'][version]
+              published = datetime.datetime.fromisoformat(package['time'][version].replace('Z', '+00:00'))
+              assert datetime.datetime.now(datetime.timezone.utc) - published >= datetime.timedelta(hours=24)
+              records[name] = {k: entry[k] for k in ('version','name','dist')}
+              for key in ('dependencies','peerDependencies','bin','optionalDependencies'):
+                  if key in entry:
+                      records[name][key] = entry[key]
+              records[name]['published'] = published.isoformat()
+          meta = records['minimatch']['dist']
+          assert meta['tarball'] == registry + 'minimatch/-/minimatch-11.0.12.tgz'
+          raw = get(meta['tarball'])
+          assert 'sha512-' + base64.b64encode(hashlib.sha512(raw).digest()).decode() == meta['integrity']
+          sources = {}
+          with tarfile.open(fileobj=io.BytesIO(raw), mode='r:gz') as tar:
+              for item in tar:
+                  if item.isdir():
+                      continue
+                  parts = pathlib.PurePosixPath(item.name).parts
+                  assert item.isfile() and parts[0] == 'package' and '..' not in parts and len(parts)>1
+                  name = '/'.join(parts[1:])
+                  assert name not in sources
+                  sources[name] = tar.extractfile(item).read()
+                  target = engine / name
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  target.write_bytes(sources[name])
+          assert len(sources) == 37
+          subprocess.run(['git', 'init', '-q'], cwd=engine, check=True)
+          subprocess.run(['git', 'add', '--all'], cwd=engine, check=True)
+          old_patch = (candidate/'patches/minimatch@11.0.1.patch').read_text()
+          edits = {}
+          for section in old_patch.split('diff --git ')[1:]:
+              path = re.match(r'a/(\S+) b/\1\n', section)[1]
+              additions = [line[1:] for line in section.splitlines() if line.startswith('+') and not line.startswith('+++')]
+              assert path in sources and additions and sources[path].endswith(b'\n')
+              edits[path] = ('\n'.join(additions) + '\n').encode()
+              (engine/path).write_bytes(sources[path] + edits[path])
+          assert sorted(edits) == ['dist/commonjs/index.d.ts','dist/commonjs/index.js','dist/esm/index.d.ts','dist/esm/index.js']
+          patch = subprocess.check_output(['git','diff','--full-index','--no-ext-diff','--'], cwd=engine)
+          assert patch and sum(line.startswith(b'diff --git ') for line in patch.splitlines()) == 4
+          (candidate/'patches/minimatch@11.0.12.patch').write_bytes(patch)
+          (evidence/'minimatch@11.0.12.patch').write_bytes(patch)
+          manifest = candidate/'package.json'
+          package = manifest.read_text()
+          for name in ('glob','minimatch'):
+              old_version = {'glob':'14.0.2','minimatch':'11.0.1'}[name]
+              old = f'"{name}": "{old_version}"'
+              assert package.count(old) == 2
+              package = package.replace(old, f'"{name}": "{versions[name]}"')
+          assert package.count('"minimatch@11.0.1": "patches/minimatch@11.0.1.patch"') == 1
+          package = package.replace('"minimatch@11.0.1": "patches/minimatch@11.0.1.patch"', '"minimatch@11.0.12": "patches/minimatch@11.0.12.patch"')
+          manifest.write_text(package)
+          (evidence/'package.json').write_text(package)
+          (evidence/'registry.json').write_text(json.dumps(records,indent=2)+'\n')
+          (evidence/'official.json').write_text(json.dumps({
+              'schema_version':1,'version':'11.0.12','patch_sha256':hashlib.sha256(patch).hexdigest(),
+              'files':[{'path':name,'official_sha256':hashlib.sha256(data).hexdigest(),
+                        'expected_sha256':hashlib.sha256(data+edits.get(name,b'')).hexdigest(),
+                        'changed':name in edits} for name,data in sorted(sources.items())]
+          },indent=2)+'\n')
+          PY
+      - name: Generate and audit the official Bun lock
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/sec-candidate"
+          bun install --lockfile-only --ignore-scripts
+          cp bun.lock "$RUNNER_TEMP/sec-evidence/bun.lock"
+          set +e
+          bun audit --json > "$RUNNER_TEMP/sec-evidence/audit.json"
+          code=$?
+          set -e
+          printf '%s\n' "$code" > "$RUNNER_TEMP/sec-evidence/audit.exit"
+          test "$code" = 0
+          python -c 'import json,sys; assert json.load(open(sys.argv[1])) == {}' "$RUNNER_TEMP/sec-evidence/audit.json"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.2.14"
+      - name: Verify frozen installed engine bytes
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/sec-candidate"
+          test ! -e node_modules
+          bun install --frozen-lockfile --ignore-scripts
+          python - <<'PY'
+          import hashlib,json,os,pathlib
+          root=pathlib.Path(os.environ['RUNNER_TEMP']); p=root/'sec-candidate'; out=root/'sec-evidence'
+          data=json.loads((out/'official.json').read_text())
+          engine=p/'node_modules/minimatch'
+          files={x.relative_to(engine).as_posix() for x in engine.rglob('*') if x.is_file()}
+          assert files == {f['path'] for f in data['files']}
+          for item in data['files']:
+              item['installed_sha256']=hashlib.sha256((engine/item['path']).read_bytes()).hexdigest()
+              assert item['installed_sha256']==item.pop('expected_sha256'),item['path']
+          assert len(data['files'])==37 and sum(x['changed'] for x in data['files'])==4
+          (out/'engine.json').write_text(json.dumps(data,indent=2)+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sec-20261210-candidate-evidence
+          path: ${{ runner.temp }}/sec-evidence/
+          if-no-files-found: error
+          retention-days: 7

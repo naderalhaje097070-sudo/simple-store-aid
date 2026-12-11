@@ -1,3 +1,22 @@
+## PLAN TO COMPLETION (Pilot) — current, 2026-12-11
+
+Owner direction (2026-12-11, in his own words to the Claude chats): follow a clear plan to the end without coming back to him; close the known Lovable gap first («سكرها»); no production apply, Publish or main merge before that. This list supersedes older ONE NEXT notes below. Each step names who can execute it.
+
+| # | Step | Executor | State / evidence | Done when |
+|---|---|---|---|---|
+| 1 | Integration gate unblocked | Claude | #110 `8e52b92` (audit `{}`), #107 `9dbd17f` (Strix replaced by exact-head independent security review) | Done |
+| 2 | #109 courier refusal messages | Claude | Merged `7d7d421`: 13/13, owner review receipt 7629300596, Codex code review clean | Done |
+| 3 | #108 C7 final review bundle into integration | Claude | Head `c693c2e` on `7d7d421`, owner receipt 7629300940 (review record only) | 13/13 on its exact head, then merged |
+| 4 | Close the Lovable late-original gap | Owner's Claude chat (Lovable connector), lab `cac0a567` only | **Done 2026-12-11 17:55–18:00 UTC:** G1 `STALE_REQUEST attempt 2`, G2 waiter observed then `STALE_REQUEST attempt 3`, ledger and VERIFY unchanged. Evidence: `docs/reviews/c7-final/evidence/lovable-lab-late-original/RESULT.md` (two helper deviations recorded) | Done |
+| 5 | Trusted release gate starts | Owner (Actions settings or run page in GitHub UI) | `Release gate (trusted)` ends `startup_failure` with 0 jobs on #111 (`9dbd17f`, `7d7d421`); same on #77. The reason is only visible in the GitHub UI or settings, not through the agent proxy | The gate runs on the release PR; the main ruleset requires no checks today, so this is a control, not a technical merge blocker |
+| 6 | Release candidate green | Claude | Draft #111 integration → main: 36/36 on `9dbd17f`. On `2b0148b`: 43/44; `suite (journey, upgrade)` timed out twice (attempts 1 and 2) in the expense stage (`desktop_expense`, then `mobile_expense`: a 20 s wait for the expense toast, no failed control, no page error), only in #111's PR context. The same SHA passed in its push run, and 40 of 42 journey runs today passed, including #109 and #108 with the same `src/`. Treated as a JOURNEY-FLAKE-01 recurrence under runner load, not a code defect. Re-check on the release head; if it fails there again, diagnose the expense-stage wait before the window | All main-only checks green on the final release head |
+| 7 | Release window | Owner decision, then executed per `docs/reviews/RELEASE_WINDOW.md` (ordered checklist; procedure in `STOP_RESUME.md`) | Order: write drain → C6 then C7 final apply with the fence (`docs/reviews/c7-final/`) on production `1c38f21a` → VERIFY true → merge #111 into main → Publish in Lovable → verify. Main merge alone does not change the live site (RECOVERY-02), but any Publish before the apply breaks sale and collection | Production at 64 with VERIFY true, published, smoke checks pass |
+| 8 | Pilot | Owner | Limited stores, monitor day closes and courier settlement | Owner accepts the Pilot |
+
+Agent limits that stay in force (CLAUDE.md, MERGE_DELEGATION.md): no production access or apply, no Publish or deployment, no self-review receipts, no owner-only labels.
+
+---
+
 ## SEC-DEP-20261210-B — owner-approved matching engine update (candidate)
 
 The owner explicitly approved the proposal to refresh the existing compatibility exception in draft PR #110. Exact scope: glob 14.0.9, minimatch 11.0.12, and the required nonrecursive-glob-match 1.1.0; the four existing compatibility additions are retained. The new patch SHA-256 is 2680539772a5bce1f37f2e1e778c4a525014604586e1e9c201358a605738a22e. The former patch is preserved as historical evidence. No audit or release-age exception is granted.

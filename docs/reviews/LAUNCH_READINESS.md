@@ -15,7 +15,7 @@
 | Window checklist | `RELEASE_WINDOW.md`: every file and fingerprint checked against `STOP_RESUME.md` |
 | Governance | #107: independent exact-head security review replaces Strix |
 | Required integration checks | 13/13 on each merged head (quality, compatibility, integrated-quality, audit, release-finance 9/9) |
-| Main-only checks | 36/36 on `9dbd17f`. Re-checked on `102d854`; see §B1 |
+| Release candidate #111 (integration → main) | **36/36 check runs succeeded on the final head `102d854`**, including every main-only check and `suite (journey, upgrade)` in both the PR and push contexts |
 | Sign-up does not reveal existing accounts (UI) | #89; `AUTH_SIGNUP_RESULT` controls pass in release-finance |
 | Backup restore of the candidate | release-finance logical restore step (#98) |
 
@@ -23,7 +23,7 @@
 
 | # | Item | Owner of the next action | Notes |
 |---|---|---|---|
-| B1 | Release PR #111 fully green on its final head | Claude | `suite (journey, upgrade)` timed out in the expense stage twice on `2b0148b`, in #111's PR context only (a 20 s wait for the expense toast; no failed control). 40 of 42 journey runs that day passed, including the same SHA on push. Re-checked on `102d854`; the result is recorded in the PR. If it recurs on the final head, diagnose the expense-stage wait before the window |
+| B1 | Release PR #111 fully green on its final head | Done | **36/36 on `102d854`.** The `suite (journey, upgrade)` timeouts on `2b0148b` (twice, in #111's PR context only, a 20 s wait for the expense toast, no failed control) did not recur: it passed in both the PR and push runs on `102d854`. Diagnosed as JOURNEY-FLAKE-01 under runner load; see C5 |
 | B2 | `Release gate (trusted)` fails to start (`startup_failure`, 0 jobs) | **Owner** | Seen on #111 (`9dbd17f`, `7d7d421`) and on #77. The file is unchanged since it succeeded on #80. The reason is shown only in the GitHub UI. **Needed from the owner:** open run [48839503153](https://github.com/naderalhaje097070-sudo/simple-store-aid/actions/runs/48839503153) and copy the red error line shown above the (empty) job list, or check Settings → Actions → General (allowed actions policy, workflow permissions). The main ruleset requires no checks, so this does not block the merge, but without it the gate's governance check never runs |
 | B3 | Choose the window time and announce the stop on financial writes | **Owner** | `RELEASE_WINDOW.md` §0 |
 | B4 | Execute `RELEASE_WINDOW.md` §1–§6 (production prechecks, C6, C7 with the fence, VERIFY, main merge, Publish, live checks) | **Owner** | Agents have no production access (CLAUDE.md) |

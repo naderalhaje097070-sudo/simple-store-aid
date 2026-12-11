@@ -23,6 +23,12 @@ Isolated [preparation run 48544460310](https://github.com/naderalhaje097070-sudo
 
 ---
 
+## C6/C7 checkpoint — courier refusal messages, 2026-11-26
+
+- [Draft PR into integration] Three Arabic messages in `rpcMessage`; Codex review under `MERGE_DELEGATION.md`.
+
+---
+
 ## C6/C7 checkpoint — C7 final bundle, 2026-11-26
 
 - [Draft PR into integration] Review-only `docs/reviews/c7-final/` bundle and verification for F1/F2 with a local synthetic self-test. Review it; do not apply it anywhere without the owner's apply decision.

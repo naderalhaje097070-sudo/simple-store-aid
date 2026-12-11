@@ -36,6 +36,14 @@ Isolated [preparation run 48544460310](https://github.com/naderalhaje097070-sudo
 
 ---
 
+## C6/C7 checkpoint — courier refusal messages (Draft PR into integration), 2026-11-26
+
+- Branch `claude/courier-refusal-messages` from integration `1d352c9`. `rpcMessage` maps the three server refusal codes that were unmapped in main and integration, and is exported for the unit test. No logic change.
+- Local: `tests/unit/rpc-messages.test.ts` fails on the old mapping (generic message) and passes with the change; unit 111/111; typecheck, full lint (0 errors), prettier and build (CI env values) passed.
+- Not done: merge, main, Publish, production.
+
+---
+
 ## C6/C7 checkpoint — C7 final review-only bundle (Draft PR into integration), 2026-11-26
 
 - Branch `claude/c6-c7-final-bundle` from integration `1d352c9`. New files only: `docs/reviews/c7-final/` and `tests/c6-upgrade/c7_final_selftest.sh`. No migration, `docs/reviews/c6-apply/` file or existing acceptance test changed. Legacy sale/collection grants untouched.

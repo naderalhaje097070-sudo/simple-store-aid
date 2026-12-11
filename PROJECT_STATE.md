@@ -2,7 +2,7 @@
 
 - Integration `7d7d421` contains #110, #107 and #109; post-merge release-finance on `9dbd17f` 9/9.
 - #108 is updated onto `7d7d421` (head `c693c2e`); its owner receipt states "review record only"; merge pending its 13 checks.
-- The Lovable gap (late original refused over `query_database`) is not yet closed. The run procedure and locally rehearsed files are in `docs/reviews/c7-final/evidence/lovable-lab-late-original/`. The local rehearsal is not the Lovable proof.
+- The Lovable gap is **closed** by the lab run on `cac0a567` (2026-12-11 17:55–18:00 UTC; `evidence/lovable-lab-late-original/RESULT.md`): the late original was refused with `STALE_REQUEST attempt 2`, the lock-waiting request with `STALE_REQUEST attempt 3`, and the ledger and VERIFY were unchanged. Results were reported by the owner's Claude chat, which has the Lovable connector.
 - Release PR #111: 36/36 green on `9dbd17f`. The trusted gate fails at startup (UI-only reason).
 - The plan to completion is at the top of `TASKS.md`.
 

@@ -1,3 +1,814 @@
+## Checkpoint — 2026-12-11
+
+- Integration `7d7d421` contains #110, #107 and #109; post-merge release-finance on `9dbd17f` 9/9.
+- #108 is updated onto `7d7d421` (head `c693c2e`); its owner receipt states "review record only"; merge pending its 13 checks.
+- The Lovable gap is **closed** by the lab run on `cac0a567` (2026-12-11 17:55–18:00 UTC; `evidence/lovable-lab-late-original/RESULT.md`): the late original was refused with `STALE_REQUEST attempt 2`, the lock-waiting request with `STALE_REQUEST attempt 3`, and the ledger and VERIFY were unchanged. Results were reported by the owner's Claude chat, which has the Lovable connector.
+- Release PR #111: 36/36 green on `9dbd17f`. The trusted gate fails at startup (UI-only reason).
+- The plan to completion is at the top of `TASKS.md`.
+
+---
+
+## SEC-DEP-20261210-B — owner-approved matching engine update (candidate)
+
+The owner explicitly approved the proposal to refresh the existing compatibility exception in draft PR #110. Exact scope: glob 14.0.9, minimatch 11.0.12, and the required nonrecursive-glob-match 1.1.0; the four existing compatibility additions are retained. The new patch SHA-256 is 2680539772a5bce1f37f2e1e778c4a525014604586e1e9c201358a605738a22e. The former patch is preserved as historical evidence. No audit or release-age exception is granted.
+
+Isolated [preparation run 48544460310](https://github.com/naderalhaje097070-sudo/simple-store-aid/actions/runs/48544460310) validated the narrow lock on Bun 1.4.0 and 1.2.14, the official minimatch archive integrity, and all 37 installed file hashes with exactly the four compatibility files changed. Full audit returned an empty object and exit 0. Native lock generation introduced unrelated Workbox/Ajv hoisting; the candidate preserves that graph and carries only the three reviewed package rows from the generated lock plus the approved header changes. The isolated run is preparation evidence, not a substitute for the exact PR head check inventory or merge decision.
+
+**Next:** review and verify every required check on the PR head before any integration merge. Keep #108/#109 on their existing branches pending reconciliation with the resulting base. No application source, migration ledger, production database or deployment change in this batch.
+
+## C6/C7 checkpoint — SEC-DEP-20261210 DOMPurify batch on #110, 2026-12-10
+
+- **Audit on `0a802be`** (run 48532898631): cross-spawn, ws and terser are cleared. Remaining: dompurify (high, moderate), glob (two moderate, one new), minimatch (high, moderate).
+- **New commits on #110:** DOMPurify 3.4.17 → 3.5.1, a routine in-range patch (jspdf `^3.3.1`). The layer, the floor and the sanitizer pin are updated, and candidate63 is repinned. The existing 10 + 4 browser sanitizer cases pass locally on 3.5.0 and 3.5.1.
+- **Codex decision:** #110 stays Draft, with no merge until the full audit is clean. The glob/minimatch carry-forward (PROPOSAL.md, now with CI evidence and coverage) remains undecided and is not implemented.
+
+---
+
+## C6/C7 checkpoint — SEC-DEP-20261210 in-range audit patch (Draft PR into integration), 2026-12-10
+
+- **The gate is red independently of the PR content.** Integrated G0 run 47063952705 on the #108 head `d25cf77` fails only `audit`, with six advisories. Their lock rows are unchanged and identical on integration `1d352c9` and main `1c5276f`. `audit` is required for every PR into integration under `MERGE_DELEGATION.md`, so #108, #109 and later PRs cannot merge until the lock is patched. Quality, B1 and release-finance passed on that run.
+- **Branch `claude/compassionate-feynman-v654ed`, from `1d352c9`.**
+  - `bun.lock` is patched in three rows only: cross-spawn 7.0.6 → 7.1.2 (critical), ws 8.21.0 → 8.23.1 (high) and terser 5.48.0 → 5.51.4 (moderate). `package.json` is unchanged.
+  - New admission layer `tests/sec-dep-20261210/` with 25 controls. C6-MAIN keeps its 24 controls on its fixed inputs.
+  - New floors in `dependency-security.test.ts`, and the candidate63 manifest is repinned.
+  - Record: `changes/sec-dep-20261210/INTAKE.md`.
+- **Still red after this change, by design:** glob (moderate) and minimatch (high and moderate). They are pinned by the owner-specific 20261102 exception. The proposal to carry it forward to minimatch 11.0.12 and glob 14.0.9, with the same four interop lines, is in `changes/sec-dep-20261210/PROPOSAL.md` and awaits a decision by Codex and the owner.
+- **Local checks:** identity, graph and release-gate checks, and the floor test with a negative control, all pass.
+- **Not run locally:** install, typecheck, lint, build, audit and the suites. The lock's mirror hosts are blocked, and a public-registry scratch install was refused by the permission system. CI on the PR head is the evidence.
+- **Pilot path (Claude's ordering):**
+  1. Restore the integration merge gate: `audit` (this change, plus the proposal), and settle Strix in the delegation through #107.
+  2. Land #109 and #108 into integration on green heads.
+  3. Provider evidence: a restorable production export route and an approved, isolated recovery target (#97).
+  4. A production-shaped rehearsal of the exact C6 → C7 apply order and drain window. The lab's 37/37 and 26/26 results are reused, not rerun.
+  5. Owner decisions: the integration → main merge, the apply window, the production apply and Publish.
+  6. Post-apply verification, then a limited Pilot.
+- **Not done:** no main merge, production access, deployment, migration or financial change.
+
+---
+
+## C6/C7 checkpoint — courier refusal messages (Draft PR into integration), 2026-11-26
+
+- Branch `claude/courier-refusal-messages` from integration `1d352c9`. `rpcMessage` maps the three server refusal codes that were unmapped in main and integration, and is exported for the unit test. No logic change.
+- Local: `tests/unit/rpc-messages.test.ts` fails on the old mapping (generic message) and passes with the change; unit 111/111; typecheck, full lint (0 errors), prettier and build (CI env values) passed.
+- Not done: merge, main, Publish, production.
+
+---
+
+## C6/C7 checkpoint — C7 final review-only bundle (Draft PR into integration), 2026-11-26
+
+- Branch `claude/c6-c7-final-bundle` from integration `1d352c9`. New files only: `docs/reviews/c7-final/` and `tests/c6-upgrade/c7_final_selftest.sh`. No migration, `docs/reviews/c6-apply/` file or existing acceptance test changed. Legacy sale/collection grants untouched.
+- Naming: C7 is the internal C6 stage `20261110090000`; F1 = `20261120140000`, F2 = `20261120150000` (blocks `C7F.1`/`C7F.2`).
+- `BUNDLE_C7_FINAL.sql`: F1 then F2 in one transaction after C6, generated by the unchanged `make_stage_c6.py`; the F1 guard requires production's 52 + C1..C10 (62, `8eec9164…`/`1e6c4c7c…`). `VERIFY_C7_FINAL.sql`: 64 rows, `a6ca7170…`/`1c671404…`, both F rows, three function bodies, security definer, search_path, owner and EXECUTE grants. The generator refuses to build unless the receipt's 52/62/64 constants reproduce.
+- Local synthetic lab (CLI 2.101.0, `supabase/postgres:17.6.1.106`, replica ledger + `harness.py seed`): wrong baseline refused at 52 and with production constants at the lab's 62; failure between F1 and F2 rolled back to 62 with identical catalog, row and ledger hashes; success reached 64 with all verification checks true and only the three function definitions changed; rerun refused. Lab C0/C6 fingerprints equal Codex's #97 rehearsal.
+- Owner-approved production read (2026-11-27, `bf85326`): `PRECHECK_courier_custody_states.sql` byte for byte on `1c38f21a` (published, `1c5276f`): `ro=on`, 3 courier orders, 0 in all three counts. No other production access.
+- Codex review 6086973822: bundle/verifier rebuilt byte for byte, 39/39, saved evidence checked. Follow-up done: `STOP_RESUME.md` (stop/resume at 62, lost-response handling, literal-true VERIFY at 64, approved ledger writer only). Recorded gap: no committed production-valued verifier for the post-C6 conditions.
+- Codex review 6087245488: `VERIFY_C6_CHECKPOINT.sql` (37 read-only checks derived from the pinned C6 sources; missing object or NULL gives false) and `STOP_RESUME.md` §3a (a lost response keeps writes and retries stopped until the original server attempt is proven finished or a serialization guarantee covers it; otherwise stay stopped). Lab: positive control at 62, false at 52/64, rejects a missing view/function and changed grants (rolled back). Catalog-wide fingerprint stays pending.
+- Codex review 6087682371: `report_view_anon_no_select` now uses `has_any_column_privilege` (a column-level SELECT grant to anon passed the old `has_table_privilege` check: lab red-check `ok=true`; now rejected, T6f).
+- Owner delegated the transport choice (2026-11-27): `query_database` via Lovable, with the late-request fence (option B: committed attempt number under advisory lock 7202611201). `fence/` files and `c7_final_fence_selftest.sh`: invalidated, future and lock-waiting late attempts refused with STALE_REQUEST before F1; current attempt reaches 64 with VERIFY all true; repeat refused by the guard; after drop FENCE_MISSING. Owner waived the backup; production apply is still not done (it withdraws the legacy sale/collection used by the published frontend, so it needs a window, main merge and Publish).
+- Codex review 6090105019 fixed: compare-and-set invalidation (`make_advance.sh`, repeat is a no-op, delayed copy refused), pinned READ COMMITTED in every fence file (lab red-check: the unpinned wrapper passed the fence check on a stale snapshot under REPEATABLE READ), setup refused unless at 62 and drop refused unless at 64 (late setup after drop refused), retry = new wrapper for the confirmed number around the same pinned bundle. Lab T7a-T7i pass.
+- Stage 1 (2026-11-30), isolated Lovable lab `cac0a567` through `query_database` only ([RESULT](docs/reviews/c7-final/evidence/lovable-lab-2026-11-30/RESULT.md)): minimal interface + 52 placeholder rows + the 10 C6 rows with full 183dc50 source (each md5 checked), 62 = lab checkpoint. Late original attempt 1 after the invalidation: STALE_REQUEST, nothing changed. Retry attempt 2: 64, VERIFY_C7_FINAL (lab constants) all true. Same attempt resent: LEDGER_STATE_MISMATCH. Duplicate advance: no-op. Drop, then late setup: FENCE_SETUP_NOT_AT_62. Limits: the connector ran the calls one after another, so the lock-waiting variant was not exercised over this transport (local T7 only); lost reply simulated by resending, not a real drop; C6 objects absent, VERIFY_C6_CHECKPOINT not run. Production not touched.
+- Codex 6149056094 batch (2026-12-02/03), lab `cac0a567` only ([RESULT](docs/reviews/c7-final/evidence/lovable-lab-c6-2026-12-02/RESULT.md)): real C6 checkpoint from pinned pg_net fetches (md5-checked), production bundle refused (LEDGER_CONTENT_MISMATCH), lab C6 bundle 62, VERIFY_C6_CHECKPOINT 37/37. Connector timeout measured at 60 s; the server keeps running and commits (real lost reply). Original attempt 1 with lost reply COMMITTED at 08:02:56 before the invalidation (08:03:18), so F applied once (VERIFY_C7_FINAL 26/26) and the late-original refusal and lock-waiting case were NOT exercised over Lovable (local T7 only). Stopped by owner at 64 with fence at attempt 2 (not dropped); cron jobs 0. Head 411d20c: `audit` fails (job 143412298859), recorded as a separate release blocker; dependencies unchanged.
+- Not done: combined C6+F transaction, merge, Publish, production apply.
+
+---
+
+## C6/C7 checkpoint — C2 legacy check disposition (docs only), 2026-11-26
+
+- `c2-quantity.yml` fails before any database step because `tests/c2-quantity/inventory.py` pins the C2 stage source (388 files, 51 migrations). Verified on run 44784221322; measured on `68893e2`: 37/388 and 3/11 pinned files differ, 63 migrations.
+- Coverage: fresh in `release-finance` `suite (quantity, fresh)`; upgrade deliberately not moved. Recorded in `docs/RELEASE_COVERAGE.md`, matching the C4 disposition.
+- Not changed: the workflow, its manifest and every test. No main, production or deployment.
+
+---
+
+## C6/C7 checkpoint — Item 3.4 receipt after #105, 2026-11-22
+
+Integration `a31e2079ee28d0ed130d5b0247e7125cf6bda69c` passed B5 4/4, signed billing 207/207, B50 natural expiry, release-finance 9/9, integrated G0 and B1 on the first attempt. The B5 upgrade artifact records 450 successful closure checks. The SSR traces are complete on this run. The earlier intermittent trace capture failure remains recorded.
+
+The [release receipt](docs/reviews/c6-package/C6_C7_RELEASE_LEDGER_RECEIPT.md) records the exact migration tree with 63 files and the reviewed disposition of the B50 shared probe. Candidate63 retains the stage-specific test adapter while the historical artifacts and verification remain pinned to their original source.
+
+The receipt is pending review and merge in #102. The next release work is to prepare the exact apply-order rehearsal and review the prerequisite inventory in the approved isolated scope. The saved ledger sequence 52 → 62 → 64 remains conditional. Production recheck, backup and isolated restore, release method, main merge, apply and Publish require their own applicable decisions.
+
+---
+
+## C6/C7 checkpoint — Item 3.4 MCP account-state correction, 2026-11-21
+
+The post-#104 integration baseline is `f8bfdf6`. Its B5 billing job passed 207/207; B50 expiry and release-finance passed, with the fresh journey succeeding on a targeted retry. B5 lifecycle upgrade and SSR trace completeness remain open.
+
+Branch `codex/c6-b5-mcp-account-state` reuses the bounded live-account assertion before MCP table reads for products, customers and recent orders. It keeps the existing user-scoped RLS queries and the financial summary RPC. Local verification: 12 mocked handler cases, 109 total unit tests, typecheck, scoped lint and build passed. On the unmodified base the same mocked handler suite passed 3 and failed 9. Native PR checks and post-merge B5 runtime acceptance are separate.
+
+The SSR trace issue and the inherited B50 shared-probe drift remain separate items. Main and production are outside this change.
+
+---
+
+## C6/C7 checkpoint — item 3.4: B5 post-merge corrections (Draft PR into integration), 2026-11-20
+
+- **Failing run:** the first B5 run on integration (44798187106 on `d4616d0`) failed billing, lifecycle upgrade and SSR. Lifecycle fresh, B50 expiry, release-finance 9/9, G0 and B1 passed.
+- **Branch:** `claude/c6-item34-b5-harness-corrections`, test harness only. Record: `docs/reviews/item-3.4/B5_POSTMERGE_CORRECTIONS.md`.
+  - **Billing (confirmed):** the reference is bound to the manifest-pinned final definition, `20261110130000`, with the exact reviewed delta from B4.
+  - **Upgrade and SSR (cause unproven):** evidence-only additions, in candidate-only code (`tests/b5-lifecycle/candidate_evidence.py`): an allowlisted MCP response class and count, and the unfinished-call name and exit. No predicate changed. The shared historical modules are byte-identical to integration `d4616d0` (not to the frozen snapshots; see below). Review correction: a `tool_success` class requires `mcp_probe.tool_success` to accept the response, with `isError` omitted or literally `false`; any other HTTP 200 shape, including a supplied non-boolean `isError`, is `unexpected_shape`.
+  - **Separate work:** the merged #103 changed the B50-pinned `owner_closure_probe.py` (the sale hook). This PR leaves that file at its `d4616d0` bytes.
+- **Pending:** acceptance needs the B5 run on the merge commit. Reviewer judgment is needed on whether the billing reference change is a non-weakening correction.
+- **Not done:** no main merge, production access or deployment.
+
+---
+
+## C6/C7 checkpoint — #103 merged into integration; #102 receipt updated, 2026-11-20
+
+- #103 is merged into integration at `d4616d06e7a3ccf6541c75af232780bb6011a3ed`: exact head `0a622ce`, 14/14 required checks, Codex and Strix with no open findings. Integration only.
+- **Source:** 63 migration files, tree `08d0c94e` (unchanged by #103). The B5/B50 identity path now uses the candidate verifier. The frozen A41/B50 verifier and its manifests are unchanged.
+- **Pending:** the first post-merge B5 composed run (44798187106: lifecycle fresh/upgrade, SSR, billing) and the first B50 natural-expiry run (44798187438) on `d4616d0` were in progress. They are not accepted until green.
+- **Archival evidence:** the local 41→63 upgrade evidence in `docs/reviews/item-3.4/` is local and archival. Current acceptance is the CI upgrade job.
+- **Ledger:** 52 → 62 → 64 remains a conditional offline expectation, not checked against production.
+- **Not done:** no main merge, production read, production apply or deployment.
+
+---
+
+## C6/C7 checkpoint — item 3.4: candidate63 identity verifier (Draft PR into integration), 2026-11-20
+
+Branch `claude/c6-item34-candidate63-identity`, from integration `09089be`. The record, with commands, results and limits, is in `docs/reviews/item-3.4/TEST_RECORD.md`.
+
+- **Done:** an additive verifier for the 63-migration candidate (`tests/g01-acceptance/candidate_identity.py` and `candidate-63-source.json`). It pins the protected paths, their blobs and modes, and the full ordered ledger at `09089be`. It also requires the B50 files to be byte- and mode-identical, as an ordered subsequence, and the original41 as the exact prefix.
+- **Wired into:** B5 lifecycle, SSR and billing, and B50 natural expiry.
+- **Stage-exact surface:** 23 public tables, including `financial_idempotency`. The keyed sale is used on the candidate and the legacy sale on the historical A41 seed. The idempotency table is checked to have RLS on, no policy and no client grant.
+- **Unchanged:** `integrated_identity.py`, the A41/B50 manifests, the migrations and the B50 tests.
+- **Measured:** `20260815170000` and `20260815171000` sort before nine B50 migrations.
+- **Local results:**
+  - synthetic tests: 28/28 OK;
+  - real-tree negatives: 12/12 refused, the unchanged head accepted;
+  - live checks on the local 63 stack: 22/22;
+  - populated original41 → 63 `migration up`: exit 0, 41/41 checks plus 8/8 keyed-fixture checks.
+- **Not verified:** CI. The app, OAuth, MCP, price, SSR browser and billing-webhook cases run only in CI. Production was not accessed.
+- **Rollback:** revert the PR.
+
+---
+
+## C6/C7 checkpoint — integration verification and item 3.4 source receipt, 2026-11-20
+
+PR #100 (courier settlement) and PR #101 (customer debt and day close) are merged to integration at `09089be291a56fd2a76ba8c0943564c30e5a4eb8`. The exact merged financial run 44784220945 passed 9/9, including three synthetic backup/restore legs. The [release and ledger receipt](docs/reviews/c6-package/C6_C7_RELEASE_LEDGER_RECEIPT.md) binds the 63 migration files to the saved historical ledger, verifies the ten C6 inputs, and lists both separate C7 migrations. The expected production ledger would contain 64 rows after C6 and C7, conditional on matching the recorded baseline and using the indicated statement format.
+
+Item 3.4 remains open for the scoped acceptance-control decision and testing of the exact lifecycle and expiry consumers. The direct historical inventory still rejects the current source. Next, select the source-bound candidate verification approach while preserving A41 and B50 evidence. No main merge, production query, or production apply in this checkpoint.
+
+---
+
+## C6/C7 checkpoint — C6 package transported to the integration candidate (3.1–3.2), 2026-11-20
+
+The reviewed C6 package from `deaff17` is on `claude/c6-package-prep`, merged with integration `f9807b5`, per `docs/reviews/c6-package/MANIFEST_deaff17.tsv`. The record, with every check, is in `docs/reviews/c6-package/TRANSPORT_RECORD.md`.
+
+- **What moved:** 143 files, with blob, sha256 and size matching. `c6-apply` SHA256SUMS is 20/20, and the migrations tree is identical to integration.
+- **Exceptions:** 2 raw production/live outputs were withheld, and `pwa_probe.cjs` was formatted with prettier only, its AST and minified output unchanged.
+- **Untouched:** migrations, product code, workflows and existing tests.
+- **Item 3.4 (re-measured only):** the direct path (`inventory.py`) fails on integration with or without the package, and the release gate passes. The control is unchanged; the decision is the owner's, with `gov-ok-<sha>`.
+- **Next:** a Draft PR into integration, with CI and review under `MERGE_DELEGATION.md`.
+- **Draft PR #99 (2026-11-20):** two transport fixes after Codex's review of `69f6795`, in commit `d48a97a`. `rehearse.sh` now uses `tests/release/restore`, and `review_fixes.sh` now uses a synthetic fixture of the pre-fix revert. On a clone limited to the branch, the full gate passed 46/0 and the rehearsal reported `DATA identical: 50 tables`.
+- **Still pending:** the production backup and isolated restore, the apply method and date, and the release.
+
+---
+
+## C6/C7 checkpoint — 2026-11-20
+
+Plan 2.2 is merged into the integration branch at `f9807b5543e273e1b6a5370c49f7af0845010c78` via [PR #98](https://github.com/naderalhaje097070-sudo/simple-store-aid/pull/98). The PR head `68a38093604545cda596db94687812ca89900612` passed 14/14 required checks, including [release-finance](https://github.com/naderalhaje097070-sudo/simple-store-aid/actions/runs/44698293589) with all three collection restore legs, and Strix check `136160513733`; no security findings or unresolved review threads remained. Codex exact-head review `5989254242`. The post-merge push is a separate verification tracked in #97.
+
+This is synthetic CI recovery evidence. Production backup and isolated recovery, the C6 package, and the direct 50-vs-61 migration identity discrepancy are still release preparation work.
+
+---
+
+## C6 history imported from the work branch, 2026-11-16 to 2026-11-19 (superseded by the checkpoints above)
+
+Imported verbatim from `claude/monjez-c6-upgrade-39hf77` at `deaff17da566bde7ff20d08e71bc56c396d4e170` with the C6 package (C6 3.1–3.2); headings demoted one level. Every "Current"/"Status" below is historical: the resume point is the newest checkpoint at the top of this file. Blocks outside C6 on that branch were not imported.
+
+### Current — plan 2.2 review round 2 fixed: tamper probe isolated (bbe1c49); CI not run; production unchanged, 2026-11-19
+- The tamper UPDATE had run before BEGIN and persisted during the restored suite. It now runs inside data_hash's own transaction, and the restored hashes must match again before the suite (control 13). Focused local runs: positive 13/13 exit 0; the reintroduced defect exits 1 before the suite.
+
+### Current — C6 plan 2.2 review round 1 fixed on claude/c6-plan22-restore-check a56248f (step at 02638df); CI not run; production unchanged, 2026-11-19
+- Fixes:
+  - all repository SQL/Python, prelude and restore included, run as c5finance (identity recorded and required);
+  - the candidate collection suite runs on the restored copy (108 controls, plus the same 8-control core set).
+- NEW finding: the Supabase CLI schema dump omits the application trigger auth.users on_auth_user_created (public.handle_new_user, migration 20260626142422). A restore from such a dump loses sign-up provisioning (no profile). This applies to any production backup taken this way; the step now regenerates and restores such triggers, and the fingerprint covers them.
+- Local, on 02638df: positive 12/12, exit 0; negative A (empty prelude) exit 1; negative B (no app triggers) exit 1.
+- CI: 0 runs for the branch (no PR opened, as instructed). Plan 2.2 is NOT complete until CI passes on the reviewed head.
+- Owner: whether to open the PR into integration (first real CI run); the other open decisions are unchanged.
+
+### Current — C6: full-size COMMIT through query_database verified; plan 2.2 restore check implemented on its own branch; production unchanged; date open, 2026-11-19
+- Full-size COMMIT (isolated lab cac0a567, files at b8abb4b): Codex sent fullsize_ok.sql (owner approval in the Codex session). Claude independently ran check_after_ok.sql: ok true, 10 ledger rows, all ten blocks pass (qty 1.5–10.5, functions 1–10). Then cleanup.sql, then check_baseline.sql: all zero. Evidence: docs/reviews/c6-evidence/fullsize-commit/lab_verification.txt.
+- So query_database is proven for full-size synthetic writes in both directions: commit (fullsize_ok) and rollback (M2, M5). M1's own response is still unverified (not re-run).
+- Plan 2.2: branch claude/c6-plan22-restore-check at 8962b2b, off integration 183dc50. One new step in release-finance (collection job) with 9 required controls.
+  - Local: positive 9/9, exit 0; a real negative (emptied prelude) fails two controls, exit 1.
+  - The release gate passes on the branch. No PR or merge. Record: changes/c6-plan22-restore-check/INTAKE.md on that branch.
+- **Resume point, owner:**
+  - (1) the production apply method (query_database exception for the reviewed bundle is now evidenced at full size; the decision is the owner's);
+  - (2) whether to open a PR of the 2.2 branch into integration (delegated merge after CI and reviews; the main merge needs the owner's label);
+  - (3) a production backup plus restore;
+  - (4) the live URL;
+  - (5) sandbox_exec;
+  - (6) the legacy-path duration;
+  - (7) the main merge, Publish, and the apply scope and date.
+
+### Current — C6: INVALID_ARGUMENT understood; full-size commit unproven; release-readiness review done; production unchanged; date open, 2026-11-19
+- Correction: INVALID_ARGUMENT is the structured code that accompanies ANY SQL error. M2, M4 and M5 (82,065 B, sent by Codex) returned it together with their PostgreSQL P0001 marker in the text channel, and left zero residue. My earlier "rejected without PostgreSQL / size with writes" reading was wrong.
+- M1's text response is not in any evidence: unverified, not re-run.
+- Proven through query_database: full-size synthetic writes reach a deliberate failure and roll back. NOT proven: a full-size COMMIT.
+- Smallest next test (proposed, not run): baseline → fullsize_ok (disk sender, keep both channels) → check_after_ok (Claude) → cleanup → baseline. Needs the owner's words.
+- Release readiness: docs/reviews/C6_RELEASE_READINESS.md §3.
+  - Facts: main ⊂ integration (fast-forward); the work branch touched only docs/tests plus a byte-identical migration; merge-tree with integration is clean.
+  - Facts: release-finance has no backup-restore check (plan 2.2 open); integrated-b-source.json still pins 50 migrations against 61 (plan 3.4 open).
+  - Locally doable now (proposed, not started): a branch off integration carrying the C6 docs, apply files and tests; the 2.2 restore check; the 3.4 lock analysis.
+- **Resume point, owner:**
+  - (1) the full-size commit trial;
+  - (2) the apply method;
+  - (3) a production backup plus restore;
+  - (4) the live URL;
+  - (5) sandbox_exec;
+  - (6) the legacy-path duration;
+  - (7) branch protection;
+  - (8) the main merge, Publish, and the apply scope and date.
+
+### Current — C6 full-size write/rollback fixtures ready (local only); no cloud write; production unchanged; date open, 2026-11-19
+- Issue #97 Codex task: fixtures in tests/c6-upgrade/transport/fullsize/ (fail/ok, exactly 82,065 B each, real DDL/DML per block, a ledger guard that refuses production). Pinned in MANIFEST.txt; verified locally (docs/reviews/c6-evidence/fullsize-fixtures/local_run.txt).
+- Blockers before the cloud write:
+  - the owner's own approval for full-size writes in lab cac0a567 (cost unknown);
+  - a sender that reads the file from disk (not me).
+- Lovable's migration tool: no evidence of a single-transaction, ledger-consistent apply. query_database is proposed as an exception limited to the reviewed bundle. Owner decision. Report §15.
+
+### Current — C6: ChatGPT reports a full-size (82,065 B) read-only transport test on cac0a567; not verified by me; production unchanged; date open, 2026-11-19
+- My read-only check of cac0a567: 0 public tables and no ledger. Consistent with the report, but not proof of it.
+- "Apply method: automatic send from the file" is pasted text, not the owner's approval. If adopted, the sender must read the file from disk after a sha256 check.
+- Still open: a full-size change + rollback trial on cac0a567; production backup plus restore; live URL; sandbox_exec; emergency duration; the owner's explicit apply scope and date. Report §14.
+
+### Current — C6 query_database transport trial (owner-approved, isolated project); production unchanged; date open, 2026-11-19
+- Owner, in his own words: approved the remix (Lovable refused: payments enabled), then an empty project, then a transport-only trial.
+- Isolated project cac0a567-a268-4488-880b-961c76603cb3 (unpublished, 0.3 credits; PG 17.12; no ledger).
+- Proven:
+  - a BEGIN..COMMIT multi-statement call with an injected failure rolls back entirely, DDL included;
+  - text arrives intact up to ~16 KB;
+  - the target is distinguishable from production.
+- NOT proven: ~82 KB in one call. I sent 2 and then 1 of the 10 blocks instead of the full files. Pasting the 82 KB bundle through an agent tool call is not reliable; the guards would refuse a truncated text.
+- Recommendation: a person pastes BUNDLE_C1_C10_UNBLOCK.sql into the project's SQL editor after a sha256 check. Owner decision.
+- Report §13; evidence docs/reviews/c6-evidence/query-database-trial/.
+- **Resume point, owner:**
+  - (1) the apply method (SQL editor by a person, recommended);
+  - (2) delete the isolated project if wanted;
+  - (3) the live URL;
+  - (4) backup plus restore;
+  - (5) sandbox_exec;
+  - (6) the emergency duration;
+  - (7) the apply scope and date.
+
+### Current — C6 review round 3: acceptance gate fixed; selftest 19/19 and gate 46/0 (exit 0); production unchanged; date open, 2026-11-19
+- Source: a third independent review of 2abde6d pasted by the owner (not an approval). The apply files were judged sound; the gate needed fixes. All findings verified and fixed:
+  - pinned 9-cell fractional expectations per state (all-refused now fails);
+  - the invoice line is linked to the order_id returned by the sale;
+  - a failed fingerprint capture aborts (exit 2) and is never compared;
+  - a new output directory per run, and nothing is deleted;
+  - live negative controls (a real REFUSED and DENIED make the check fail).
+- Added docs/reviews/c6-apply/PRECHECK_target_ledger_read.sql (read only, same constants as the bundle). The 19 reviewed files are unchanged; SHA256SUMS has 20.
+- The isolated Lovable trial through query_database is NOT done: the "decision" sentence is pasted ChatGPT text; it needs the owner's own words (a new project may cost credits). The bundle is 82,065 bytes.
+- Report: docs/reviews/C6_REVIEW_FIXES.md §10–§12. Evidence: docs/reviews/c6-evidence/review-fixes-3/.
+- **Resume point, owner:**
+  - (1) approve or decline the isolated Lovable trial in his own words;
+  - (2) the live URL;
+  - (3) a fresh production backup plus restore;
+  - (4) sandbox_exec;
+  - (5) the emergency-path duration;
+  - (6) the apply scope and date.
+
+### Current — C6 review round 2 fixed locally; acceptance gate passes (exit 0); production unchanged; date open, 2026-11-19
+- Source: a second independent review of 194db72 pasted by the owner (not an approval). 3 findings, all verified and fixed locally:
+  - (1) C1 opened create_sale_with_items_v2 on integer stock outside the transaction. Now BUNDLE_C1_C10_UNBLOCK.sql runs C1..C10 + unblock in ONE transaction (any failure leaves C0), and the probe covers the v2, idempotent and legacy paths.
+  - (2) The acceptance script read the "old" revert from HEAD and could exit 0 on FAIL. It is now a gate: the old revert is pinned to e32f92b, FAIL exits 1, an environment error exits 2; a negative control was verified.
+  - (3) The ledger guard checked versions only. A content guard now compares md5(statements) per row against production's record. The production files refuse the replica (5 entries have no repository text); the test files differ only in those constants, which the gate verifies. This is not a Lovable project identity check (that is a runbook step).
+- Historical stock is not corrected by C3: fractional_history_read.sql (counts only) is prepared and tested locally, NOT run.
+- BUNDLE_C2_C10*.sql removed; SHA256SUMS has 19 files; build_apply_files.sh is reproducible.
+- Report: docs/reviews/C6_REVIEW_FIXES.md §7–§9. Evidence: docs/reviews/c6-evidence/review-fixes-2/.
+- **Resume point, owner:**
+  - (1) the live URL;
+  - (2) a fresh production backup plus an isolated restore;
+  - (3) sandbox_exec (Lovable support / schema_usage read);
+  - (4) how long the emergency paths stay open;
+  - (5) an isolated trial of the bundle through query_database (new Lovable project = possible cost);
+  - (6) an independent review of the current 19 files;
+  - (7) the fractional history read (optional);
+  - (8) the apply scope and date.
+
+### Current — C6 review fixes done locally; production unchanged; date open, 2026-11-19
+- Source: an independent review of e32f92b pasted by the owner from ChatGPT ("needs changes before apply"). The paste is not an owner approval and asked for nothing in production.
+- All 4 findings verified locally and confirmed:
+  - (1) a fractional sale at C2 on integer stock: invoice 0.5/1.5/0.25 vs decrement 0/1/0;
+  - (2) the old revert while stuck after C2 leaves no collection path;
+  - (3) no predecessor or identity check in the stage files;
+  - (4) sandbox_exec auth/storage access is direct grants only; schema USAGE is unverified (on the replica it has none). My earlier "can read session tokens" was overstated and is corrected.
+- New, not from C6: production today (C0) accepts fractional qty on the legacy RPC and rounds stock. The published UI only allows whole steps, so it is reachable only through direct API calls within the caller's own tenant. C6 fixes it.
+- Fixes (no migration edited; files regenerated by docs/reviews/c6-apply/build_apply_files.sh, reproducible; SHA256SUMS has 18 files):
+  - exact-ledger precondition in every block;
+  - BUNDLE_C2_C10_UNBLOCK.sql (C2..C10 + unblock in ONE transaction) and BUNDLE_C2_C10.sql;
+  - stage-aware revert (REVERT_REFUSED unless all 10 versions are present);
+  - sandbox query gains schema_usage (local only).
+- Tests on a fresh replica (tests/c6-upgrade/review_fixes.sh), all PASS:
+  - a real C3 lock failure and an injected stall before C5 both leave the catalog exactly at C1, with legacy sale and collection working;
+  - the full bundle gives ledger 62 and behaviour equal to the recorded unblocked matrix;
+  - after the revert, behaviour equals the recorded C10 matrix;
+  - after the bundle, the fractional decrement equals the invoice;
+  - bundle time at 1M items is 0.767 s.
+- My own test bug (an empty fingerprint compare) was found and fixed; the results are from the corrected rerun.
+- Report: docs/reviews/C6_REVIEW_FIXES.md.
+- **Resume point, owner:**
+  - (1) the live URL and domain;
+  - (2) Lovable support (§8, corrected wording) and/or a one-line schema_usage read;
+  - (3) a fresh production backup plus an isolated restore;
+  - (4) the independent review of the NEW files (all hashes changed);
+  - (5) the apply scope and date.
+
+### Current — C6 stays in preparation, date open; sandbox_exec on financial_idempotency checked locally, 2026-11-18
+- Pasted ChatGPT text (not an owner approval) asked to keep C6 in preparation and to check sandbox_exec on the new idempotency table. That agrees with the current plan; nothing in production changed.
+- Replica after C2: sandbox_exec=ar (SELECT, INSERT) on financial_idempotency through default privileges; C2 does not revoke it; RLS on with 0 policies.
+  - Tested as the role: SELECT ok, INSERT into a real tenant ok (BYPASSRLS); UPDATE/DELETE denied.
+  - Impact: reads sale payloads (it already reads orders); key-squatting needs the client UUID.
+  - C2 is not changed. Any revoke is a separate migration after Lovable's answer. Report §10.
+- **Resume point, owner actions:**
+  - (1) copy the live URL from Lovable Publish and check Settings → Domains;
+  - (2) send the §8 text to Lovable support;
+  - (3) a fresh production backup and a restore test in isolation;
+  - (4) the independent review of C1..C10 plus the emergency files, including §10.
+  - The apply date stays open until (1), (3) and (4) are done.
+
+### Current — C6 items (a) live-site probe and (b) narrow sandbox_exec read DONE (read only); production unchanged, 2026-11-18
+- Owner words: «نفذ الذي تراه مناسب لك كامل الصلاحيات». Interpreted as approval of the two prepared read-only items only; no production write, Publish or main merge (reasons: report §9).
+- (a) Live site: fin-biz.shop and www.fin-biz.shop serve a registrar parking lander (openresty, /lander). simple-store-aid.lovable.app returns 404 «Project not found». Lovable says is_published=true but returns no URL. The live address is unknown, so the PWA question on the live site is still open.
+- (b) sandbox_exec, production (2 read-only calls, ro=on, ledger 52):
+  - LOGIN, BYPASSRLS, no connection limit, no expiry; postgres is a member; 0 sessions now;
+  - SELECT on auth.users, sessions, refresh_tokens, one_time_tokens, identities and mfa_*;
+  - INSERT/SELECT on storage.objects and buckets.
+  - Risk is higher than earlier assessed (session-token read). No evidence of use.
+  - The Lovable-team question is now a priority; updated text in the report §8.
+- Report: docs/reviews/C6_LOCK_RESTORE_PWA.md §7–§9. Evidence: docs/reviews/c6-evidence/sandbox_exec_prod_read_2026-11-18.json and pwa/live_probe_2026-11-18.txt.
+- **Resume point, owner:**
+  - (1) give the real live URL and check the fin-biz.shop domain with the registrar;
+  - (2) send the Lovable-team question (§8);
+  - (3) the backup method;
+  - (4) the independent reviewer;
+  - (5) window plus emergency unblock (recommended) and the apply date, as an explicit scope.
+
+### Current — C6 local: C3 lock timing, backup/restore rehearsal, PWA browser check; production unchanged, 2026-11-18
+- Owner words: «افعل اللازم حسب الخطة». Not an approval of any production scope, so only local and repository work was done. No production read or write, no request to the live site, no Lovable message, no merge, no deploy.
+- Full report: docs/reviews/C6_LOCK_RESTORE_PWA.md.
+- Correction: C3 does not rewrite order_items (already numeric(12,2); typmod removal only). It rewrites products and scans order_items twice.
+- C3 hold time (ACCESS EXCLUSIVE, synthetic rows, this machine): 0.010 s at 8 items; 0.071 s at 100k; 0.700 s at 1M items / 100k products.
+  - A concurrent authenticated reader waited 3.21 s behind a held C3 and then completed.
+  - An open transaction on products made C3 fail on lock_timeout 5 s with no change (stock integer, ledger 54).
+- Backup/restore rehearsal (local to local, tests/c6-upgrade/restore/rehearse.sh, run end to end):
+  - a whole-database pg_dump/pg_restore as postgres fails (163 errors);
+  - the CLI dump omits the migration ledger, so it is dumped separately;
+  - storage and supabase_functions rows are not restorable as postgres;
+  - SECURITY: a plain restore into a fresh Supabase instance re-grants anon ALL and authenticated TRUNCATE on every public table, and EXECUTE on every function. prelude.sql (mandatory) fixes it.
+  - After the fix: data identical in 50 tables, battery identical, financial facts identical.
+  - Remaining: sandbox_exec default privileges in auth, extensions and storage are not restored.
+- PWA: in both builds (main, 183dc50) sw.js is generated into dist/ but is absent from .output/public (cloudflare-module). Served with wrangler: /sw.js returns 404 and Chromium registers no service worker. Whether Lovable's deployed build is the same is unverified; it needs one public GET of fin-biz.shop/sw.js (owner scope).
+- Recommendation on decision 1: window plus emergency unblock, without changing C2/C5 (reasons in the report §4). Owner decides.
+- **Resume point:** owner approvals, prepared in the report §5:
+  - (a) public GET of fin-biz.shop/sw.js and /;
+  - (b) the narrow sandbox_exec catalog read (docs/reviews/c6-apply/sandbox_exec_narrow_read.sql, tested on the replica);
+  - (c) the owner sends the Lovable-team question;
+  - (d) the backup method;
+  - (e) the independent reviewer;
+  - (f) the apply scope and window.
+
+### Current — C6 local compat/recovery/data tests done; production unchanged; no production write or deploy approved, 2026-11-18
+- Owner decision 2026-11-18: continue local tests; no production write or deployment.
+- Full report: docs/reviews/C6_COMPAT_AND_RECOVERY.md.
+- Compat matrix C0..C10 (synthetic data seeded through main's RPCs, both frontends):
+  - the published frontend cannot sell from C2 and cannot collect from C5 (intentional revokes);
+  - the new frontend needs C2 for sales, C5 for collection and C6 for the profit report.
+  - Consequence: no zero-downtime order exists. Proposed: C1 ahead; then, in an owner-set window, C2..C10 followed immediately by Publish. PWA cache risk is unverified.
+- Partial failure (C1..C6 applied, C7 injected failure): the state equals C6 exactly. Resume to C10 equals a straight-through apply.
+- Emergency unblock of the legacy frontend: tested, and its revert restores the catalog exactly.
+- C3 (integer to numeric) is effectively irreversible after fractional sales.
+- Historical data (synthetic): 0 row changes on pre-upgrade columns at every stage; facts C0 == C10; the new RPCs behave correctly on legacy data.
+- Not proven: behaviour on real production data and volumes (C3 lock duration); backup and restore test.
+- Local image defect: supabase/postgres 17.6.1.106 segfaults on a call to a function without EXECUTE privilege. Production returns a clean permission error.
+- sandbox_exec analysis: docs/reviews/C6_SANDBOX_EXEC_ANALYSIS.md. Memberships, password and sessions are unverified; they need a new production read (owner) or Lovable's answer.
+- SHA-256 manifest: docs/reviews/c6-apply/SHA256SUMS.
+- **Resume point, owner decisions:**
+  - (1) the deployment approach: a window, or expand/contract (changing C2/C5 before any apply);
+  - (2) ask the Lovable team about sandbox_exec, and/or approve a narrow catalog read;
+  - (3) a backup plus a restore test;
+  - (4) PWA check done in the repository (autoUpdate, skipWaiting, no periodic check; open tabs keep old code until reload). Proposed no-downtime order: C2..C10, then the emergency unblock, then Publish, then revert after N hours. Not browser-tested;
+  - (5) an independent review of C1..C10.
+
+### Current — C6 replica, simulation and ledger plan done; production unchanged, 2026-11-18
+- Production: read-only catalog reads only (fingerprint plus details, no application rows). Ledger still 52 rows.
+- Replica: main 1c5276f replay + 20261107214500 + docs/reviews/c6-apply/replica_drift.sql. It equals production in every application object.
+- Simulation: the 10 candidate migrations apply cleanly. The upgraded replica equals a fresh replay of candidate 183dc50, except the known drift, so the CI evidence carries over.
+- Stage files docs/reviews/c6-apply/C1..C10.sql (RECOVERY-02 mechanism) were tested on a fresh replica:
+  - an injected failure left the state unchanged at every stage;
+  - all 10 applied;
+  - the ledger reached 62 rows; a rerun was refused with ALREADY_APPLIED;
+  - the catalog guard reported 0 violations.
+- Ledger plan: option A. Keep the production ledger as is, apply only through C1..C10, and never use version-matching tools on production. Full write-up: docs/reviews/C6_SIMULATION_AND_LEDGER_PLAN.md.
+- sandbox_exec: LOGIN plus BYPASSRLS, with SELECT/INSERT on all public tables and on new ones by default. Lovable's agent says it is undocumented; owner decision whether to ask the Lovable team.
+- **Resume point:** before any production apply, each with separate approval:
+  - the frontend/database compatibility analysis (item 2b.2);
+  - the sandbox_exec decision;
+  - a backup plus a restore test;
+  - an execution window;
+  - an independent review of C1..C10;
+  - the owner's approval of the apply scope.
+
+### Current — C6 item 2b.1 done (read-only); STOPPED on ledger conflicts, 2026-11-16
+- Integration = 183dc50. main = 1c5276f. Production unchanged; the reads were read-only transactions.
+- Production ledger: 52 rows, read through Lovable Cloud project 1c38f21a (identity evidence in docs/reviews/C6_PROD_LEDGER_READ_RESULT.md §1).
+- Conflicts found and NOT fixed:
+  - (a) 5 production ledger entries have no repository file with the same content.
+  - (b) 4 files on main are not present in the production ledger by content.
+  - (c) 21 migrations match in content but carry versions 1–2 s apart, so any version-matching apply would re-run them.
+- The 5 email functions are service-only in production. email_queue_dispatch() exists there without a repository file.
+- Follow-up read (owner: «قم بذلك», "go ahead"): statement text of the 5 entries, compared as text (§7 of the result doc).
+  - Conflict (b) is explained: email_infra differs only by comments; security_fix_e and returned_order_not_debt are already applied under other versions; platform_admin_audit_prerequisite is a deliberate fresh-database substitute.
+  - The 3 test entries have zero net effect, by inference from the repository.
+  - Remaining: a definitional drift on platform_admin_audit_log (user_id NOT NULL/no FK in prod vs nullable+FK in a repository replay; possibly two read policies in prod). Not verified against the production catalog.
+- Catalog read of platform_admin_audit_log (2026-11-18, one read-only call, no rows; result doc §8), compared with a real local replay of 183dc50:
+  - Confirmed differences, production vs repository: user_id NOT NULL vs nullable; no FK vs FK to auth.users ON DELETE SET NULL; an extra duplicate SELECT policy in production; an extra role sandbox_exec (SELECT, INSERT) in production, not in the repository.
+  - Identical: columns, types, indexes, RLS, and privileges for anon, authenticated and service_role.
+  - None of the 10 candidate migrations touch this table.
+  - Consequence: the production simulation must start from a production schema dump, not from a repository replay.
+- **Resume point:** the owner decides the next scopes. Each needs separate approval:
+  - (1) a ledger reconciliation plan for the 21 version mismatches;
+  - (2) a schema-only production dump for the simulation;
+  - (3) the origin of sandbox_exec. For example, a read of the statement text for the 5 entries and for email_infra, to explain conflicts (a) and (b). No simulation, apply or main merge until the conflicts are resolved and approved.
+
+### Current — C6 preparation: email-queue hotfix and hono advisories as PRs into integration, 2026-11-16
+
+- Integration = 2e4c8cc, main = 1c5276f, production unchanged (no production query or change in this step).
+- PR #92 (dbe9125) carries 20261107214500 into integration with catalog-guard R9. Release-order constraint: it must reach main with, or before, the 20261110* migrations. The gate's out-of-order check already rejects the opposite order; details in docs/reviews/C6C7_PLAN.md section 2.
+- PR #93 (d8af24d) fixes the 7 hono and @hono/node-server advisories that turn `audit` red on every integration PR.
+- Neither PR is merged. Open blockers on #92: one re-run of the journey/upgrade job (TimeoutError at desktop_sale_open), the `audit` check (fixed by #93), and the owner's approval and label.
+- Owner-only: read-only production check of email_queue_dispatch(); #77 gate stall (GitHub Support); F11 report; repository visibility.
+
+---
+
+---
+
+## Current — Phase 1: owner approved Public + GitHub Free; reference 4d3614a, 2026-11-07
+
+- Reference: 4d3614a — release-finance 9/9 (run 42359764556), G0, B1, C5 green. Later commits on the branch are docs-only.
+- Owner decision: repository Public on GitHub Free to enable branch protection (instead of GitHub Pro). Secrets scan over 1432 commits: only the anon JWT and browser payment client tokens; server keys only as the placeholder `oc-app-dummy`. The `live_` token is the Paddle client-side token passed to Paddle.Initialize in the browser (src/lib/paddle.ts) and already shipped as VITE_; server keys are runtime env only (src/lib/paddle.server.ts). Paddle's docs could not be fetched from this session (host not allowed). No real risk found.
+- Old c4-sale.yml failure is legacy (55-migration stage target since da67e3c); identical scripts run in release-finance (docs/RELEASE_COVERAGE.md).
+- Pending owner actions (agent has no repository-settings tool): make the repo Public; create ruleset Stage A (trusted-release-gate required); add label gov-ok-4e36fbf... on PR #76.
+
+**ONE NEXT:** verify Stage A on PR #75 (merge blocked) and PR #76 (owner label), close both test PRs unmerged, then prepare the integration PR. No integration merge or deploy without owner approval.
+
+---
+
+## Current — Phase 1: gate live on main, enforcement blocked by GitHub plan, 2026-11-07
+
+- Integration batch accepted on c8a8348 (release-finance run 42315487798: 9/9; G0/B1/C5 green on 2e68cc4; c8a8348 differs by docs only).
+- PR #74 (dependency advisories) merged as 5798962 after 18/18. PR #73 (trusted gate) updated by merge of main (9d1c057, 17/17) and merged as 866ea50.
+- Gate verified on GitHub with test PR #75: RELEASE_GATE_FAILED "Base migration changed"; credentialed head fetch and label-event read work.
+- BLOCKER: repository is private on GitHub Free; rulesets/branch protection unavailable, so no check is enforced and direct pushes to main are possible. Owner decision: GitHub Pro (recommended) vs. advisory-only. Repo must not be made public for this.
+- PR #76 (test only) waits for the owner's label to verify commit-bound owner approval.
+
+**ONE NEXT:** owner decides on the GitHub plan; owner labels PR #76. No integration merge, no deploy, Phase 2 not started.
+
+---
+
+## Current — Phase 1: independent review findings dispositioned, 2026-11-06
+
+Independent review of b2c9dc7 verdict: "Phase 1 cannot close as-is". Dispositions (commits 58d84cd and the one after it):
+
+- F1 blocker, governance bypass: fixed. Governance is now an allow-list (only src/, public/, supabase/migrations, supabase/functions, docs, top-level *.md are free). Helpers, shadowing packages, deps, configs and new files all need approval. `--no-renames` exposes both sides of a rename. Tests for each bypass in tests/release/test_gate.py (45 tests).
+- F2 label not bound: fixed. Label `gov-ok-<head sha>`; the latest label event must be a direct add by the repository owner (actor type User, performed_via_github_app null). The field's presence is per GitHub docs and NOT verified in this session; it fails closed if absent.
+- F3 journey byte pins: fixed via the MONJEZ_RELEASE_TARGET switch in tests/c5-journey/native.py. `integrated-quality` still runs the old identity chain: kept by rule, documented.
+- F4 lost coverage: c4 browser, journey selector contract, test_verdict, history tests, and a whole-DB relation comparison across upgrade (start=main history, end=candidate history) are restored in release-finance; c2-quantity added as suite (quantity, fresh). Remaining gaps (c3 durable idempotency-table controls, b2-b4, restore) recorded in docs/RELEASE_COVERAGE.md.
+- F5 empty fresh required controls: fixed with a named minimum per suite in every mode.
+- Minor: missing migration directory, impossible and far-future timestamps; the inactive-SQL path is recorded; b7 contract rejects negated paths, covers the release workflows, and requires unique check names. The check is renamed to `trusted-release-gate`, and the integration-verification job to `integrated-quality` (it collided with quality.yml).
+- PR #73 (draft) mirrors the gate files byte-identically at 2b610dd.
+
+**ONE NEXT:** all release-finance jobs (now 9), B1, G0 and C5 green on one SHA; then the Arabic close-out report. No merge/deploy without owner approval. Phase 2 not started.
+
+---
+
+## Current — Phase 1: C5 journey green, release gate and unified acceptance workflow, 2026-11-06
+
+Branch `integration/g0-g1-reconcile-2026-10-18` (contains main 220fc206). Sole implementer: this session (Issue #55 claim 6696734740).
+
+- C5 full financial journey PASSED on 60ff130 (run 42303370542): fresh 182 controls, desktop and mobile, stored 275/225/5/135/0/0, margin 135, net 130, 0 external requests, 0 script errors; upgrade mode passed too. Journey-level acceptance only.
+- Root causes fixed on the way (all test/harness defects, no SQL or app change): missing profit bridge layer; c5-journey.yml read a help file nothing created; two harnesses predating the day-close read contract; the inactive-owner SQL control accepted only 0 rows while the guard raises 42501 (now accepts only 42501 account_inactive, proven to reject a missing grant); the journey build did not really stub the PDF module, so InvoiceDetailScreen loaded fonts.googleapis.com.
+- New release gate `tests/release/gate.py` (18 tests, 13 rejections): tested SHA, clean checkout, every origin/main migration byte-identical, new migrations after main's newest except two pinned August files (F7).
+- New `.github/workflows/release-finance.yml`: gate first; suites collection/sale/journey; modes fresh, upgrade (main's 50 migrations seeded via main's RPCs, upgraded, money compared by value) and populated (prior tenant unchanged). An explicit step fails the job if required controls are missing. Runs on every push. Old workflows untouched until it is proven.
+- Not yet: unified workflow green on one SHA; pull_request_target gate from main; owner GitHub settings; removal of old gates; independent review.
+
+**ONE NEXT:** all 8 release-finance jobs green on one SHA, then the trusted pull_request_target gate and the owner settings list. No merge/deploy without owner approval. Phase 2 (financial fixes F4/F5/F10/F11) not started.
+
+---
+
+## Current — profit contract ADOPTED under specific owner delegation, 2026-11-06
+
+The owner explicitly delegated the pending choice to the lead assisted by financial/programming agents. Two actual fresh independent read-only advisers (/root/financial_decision and /root/engineering_decision) reviewed source1c8f43c76471332bb80248929a47a66a1c80af8e and both returned ADOPT. Root adopts C5-PROFIT-BASIS-01: preserve legacy recorded before-expense margin, add explicit gross alias and net=saved margin−saved expenses once (fixture135−5=130), via SELECT-only invoker projection. No rounding/clamp/backfill or old API/data meaning change. This is an operational collection-based measure, not audited statutory profit.
+
+**The prior owner-adoption blocker is RESOLVED for this specific contract.** This is scoped delegated adoption, not general permission to alter other financial policies, merge/deploy, incur cost, destroy data or bypass governance. Implementation C5-PROFIT-CONTRACT-IMPLEMENT-01 is Planned/ready; the decision alone is not implementation/testing.
+
+Adopted presentation conditions: expose existing realizedRevenue through totals/types for the invoice-period estimate equation; collected remains a separate payment-date cash fact. Remove false profit-gap=debt+custody equality and universal close_day-equivalence comment; label admin legacy margin before expenses. Preserve financial algorithms. Carry view read-state/errors/retry into affected day-close/pilot controls and validate required values rather than null-to-zero. Explicit layered source admission/new55→56 acceptance must preserve all old55 proofs.
+
+Decision records: changes/c5-profit-contract/DECISION_ADOPTED.md, REVIEW_DELEGATED_FINANCIAL.md, REVIEW_DELEGATED_ENGINEERING.md, IMPLEMENTATION_INTAKE.md, evidence/delegated-decision.json. Current batch is documentation/source decision only. Decimal135−5 and counterexample (profit gap30, debt50) checked; no SQL/view/RLS/native/type/build implementation tested here. Original failed archives/oracle/executable source remain unchanged; fullC5/integration=false, C6/C7/RC/Pilot pending.
+
+**ONE NEXT: execute the approved bounded isolated implementation and explicit safety-net/admission delta, then exact-source fresh/populated/security/history/read-state/desktop/mobile verification and independent implementation review. No repeat request for adoption of this split.** Then remaining C5/network → full independent C6 → protected owner C7/main verification/settle original5drafts → RC/Pilot. Existing branch integration/g0-g1-reconcile-2026-10-18; main220fc206/five drafts unchanged. Claim6687511352 pauses at final decision handoff; no concurrent implementer. Prior records below preserved as history.
+
+---
+
+## Current — concrete profit-contract proposal reviewed; owner adoption OPEN, 2026-11-06
+
+C5-PROFIT-CONTRACT-DESIGN-01 completes the fixed next design batch on source4f7aec69, existing integration/g0-g1-reconcile-2026-10-18. Source inventory130code files+55SQL,7consumer files; exact recommended SQL/ACL/typed-consumer/history/rollback plan and phased acceptance matrix prepared. NineDecimal arithmetic vectors PASS; two actual separate read-only reviewers accepted proposal/design scope. No SQL/view/RLS/native/implementation acceptance claimed.
+
+PROPOSED C5-PROFIT-BASIS-01: preserve old day_closes.realized_profit135 before expenses and all oldRPC/DTO meanings; add SELECT-only security-invoker reporting projection with explicit realized_margin_before_expenses135 and realized_net_profit130 (=135−5). No stored-row mutation/backfill/reallocation. Historical/manual provenance remains unverified; net derived from recorded v1 values, not retroactively audited. Separate invoice-period estimate and payment-date snapshot scopes; admin135label clarified without cross-tenant scope change. Old failing130oracle/archive remain unchanged until exact split is adopted and implemented with stronger gross135+net130 checks.
+
+Owner adoption of this precise financial-report contract remains OPEN under AGENTS/user protected-decision rules. Broad continuation instructions authorized concrete design/docs, not choosing a protected financial meaning on owner's behalf. Implementation is Planned, not Implemented/Tested/Merged/Released. See `changes/c5-profit-contract/DESIGN.md`, `RESULT.md`, `REVIEW.md` and eight impact records/evidence.
+
+**ONE NEXT: owner adopts the exact preserved-gross135/separate-net130 split, or specifies another reviewed meaning. Then execute the specified isolated additive implementation (generated forward-only migration, typed reader/clear labels) and exact-source fresh/populated/desktop/mobile/security/history tests without repeating routine permission.** Remaining C5 network/journey → full independentC6 → ownerC7/verified main/settle five drafts → RC/Pilot remain the fixed path. No early PR closure or broad feature expansion.
+
+All executable/financial/SQL/test-oracle/dependency source unchanged in this documentation-only delivery. No new CI/native run, no transferred acceptance from earlier sources; fullC5/integration=false, C6/C7/RC/Pilot unaccepted. Main220fc206/five original drafts unchanged. Claim6672249212 pauses at final55handoff pending owner decision; no active parallel implementation. No merge/deploy/production/newcost/financial-policy adoption. Earlier state/history below remains exact.
+
+---
+
+## Current — first failed C5 assertion extracted; stored/UI profit semantics differ, 2026-11-06
+
+Read-only diagnosis `C5-FIRST-FAILED-ASSERTION-01`, original executable122d8aa4/native42125234643. Original fresh13460626236 and upgrade13460512159 ZIPs downloaded with newly available artifact capability; SHA256 exactly matches recorded GitHub digests. First and sole false row `desktop_final_day_close_independent_oracle`: ordinal58fresh/59upgrade; all57/58 earlier rows PASS. Stored sales275/collected225/expenses5/debt0/custody0 match. Only realized_profit differs: expected130, actual135, difference5. Prior actual profit-display-after-expense, return/settlement and close_day_success controls PASS. No new native run or executable/SQL/test expectation change.
+
+Full55migration trace and actual independent reviewer confirm last close_day body in20261010223557_enforce_live_account_state.sql (189–274), no later definition/mention. It stores payment-weighted item margin before expense subtraction, with expenses separate. UI app.tsx370 and2546–2553 subtracts expense. Fixture225collected−90allocatedcost=135margin;135−5expense=130net. Confirmed stored/UI semantics mismatch, not proof of missing cash or failed collection. Reviewed decisions/intake do not explicitly select a new persisted-field meaning; neither SQL nor oracle is silently changed.
+
+Diagnosis/extraction verified and independently accepted in scope only. FullC5/In Progress, acceptance blocked, integration=false; fullC6/C7/RC/Pilot pending. Mobile and later network assertion remain unexecuted/unaccepted; blocked-external attempts unresolved. Original ZIP bytes are now durably preserved in this packet (earlier metadata-only notices remain historical). See `changes/c5-journey/RESULT_FIRST_ASSERTION.md`, `REVIEW_FIRST_ASSERTION.md`, `evidence/first-assertion/`.
+
+**ONE NEXT: prepare a bounded contract-alignment design defining whether stored realized_profit is before-expense margin or net after expenses, including UI/API/history compatibility, before selecting and implementing the reviewed resolution.** Preserve the failing evidence and130 expectation while unresolved; any later SQL correction must be forward-only. No approval of a new financial policy or history rewrite is inferred.
+
+Main220fc206/five original drafts unchanged. This publication is documentation/original evidence only, no new CI result claimed for its SHA. Sole/root claim6671950951 pauses at final55handoff; no next active implementation claim. No merge/deploy/production/PR closure/newcost/financial modification. All prior state/history below remains exact.
+
+---
+
+## Current — C5 customer selector repaired/tested; later assertion blocks, 2026-11-06
+
+Existing `integration/g0-g1-reconcile-2026-10-18`. Diagnostic source `a91369a7e628e4d9eeec277a8248cd9894c0c7e0`/native42124180329 narrows the old wait to grouped advanced checkout, after desktop quarter-sale/hidden-response/reload/replay controls. Frozen app picker button includes customer name plus phone/بدون رقم; the old exact button-name selector is incompatible. Corrected `122d8aa4f33ba1e54a08ce90a5c2db16a4ab5560` chooses a button containing the exact customer-name child and retains strict ambiguity failure. Fine checkpoints/count-only sanitized diagnostics remain; no financial assertion/application/SQL/dependency/guard change. Cumulative5source paths only; all55SQL/original23test methods/19browser+3native control ASTs preserved.
+
+Corrective native42125234643:24admission tests and actual2-case customer selector contract PASS in each fresh/upgrade mode (old0/new1 match; independent per-case click required). Actual app journey bypasses the old timeout and later FAILS at coarse `desktop_day_close`, HarnessFailure after58fresh/59upgrade recorded controls (includes setup and may include failed row). Exact failing downstream assertion/expected-observed values unestablished; that stage may remain from earlier actions and is not proof that close_day SQL failed. Last diagnostic counts are earlier sale snapshots, blocked_external2 unresolved and unwaived. Both cleanup/private-file+stack removal/publication and zero unexpected egress PASS. Corrective G0 `42125234639` audit+quality and B1 `42125234641` SUCCESS. Diagnostic G0 `42124180395` SUCCESS belongs only to a91369a7; no result transferred across sources or to later documentation SHA.
+
+Actual separate read-only sale_review accepts diagnosis/selector repair only after source/tests and independent native log inspection; no fullC6/merge approval. Repair **Implemented → Tested candidate only**; fullC5/In Progress, acceptance blocked, integration=false, C6/C7/RC/Pilot pending. Main220fc206/five drafts unchanged; recovery77/77 and earlier evidence retained without rerun. See `changes/c5-journey/RESULT_SALE_SELECTOR.md`, `REVIEW_SALE_SELECTOR.md`, `evidence/sale-selector.json`. Raw artifact references/digests are metadata, not newly archived ZIP claims.
+
+**ONE NEXT: identify the first failed downstream control from saved safe journey evidence, then compare expected/observed UI/API/stored values against the approved contract. Add only a bounded assertion identifier if needed, retain failures and all financial/network assertions, then correct the measured cause and verify affected fresh/upgrade desktop/mobile paths.** Do not infer the cause from the coarse stage, waive a gate or repeat an unchanged run. Fixed path remains C5 → independentC6 → ownerC7 → RC/Pilot.
+
+Sole/root pauses this bounded batch after final55handoff; no next active execution claim. No merge/deploy/production/PRclosure/newcost/core-financial-policy action. All prior complete state/history below remains verbatim.
+
+---
+
+## Current — C5 inventory repair tested; actual desktop sale timeout blocks, 2026-11-05
+
+Exact executable `14f00488bba4b2ad0b08103444c2521d6c6585e5`, existing `integration/g0-g1-reconcile-2026-10-18`. Native C5 `42112588038` reaches the actual app journey in both fresh and populated54→55 modes. The old unexpected cache-path digest identifies `supabase/.temp/cli-latest`; CLI discovery now runs outside the source checkout. Strict source guard unchanged; no cache ignore/deletion/waiver. Only workflow/test/declared manifest identities changed; all55SQL/application/dependencies/old21test ASTs preserved. Local and each native admission23/23 PASS; native497protected/55migrations/reviewedHEAD PASS. Independent read-only reviewer accepts this inventory correction only.
+
+The full journey remains FAILED/BLOCKED: `desktop_sale` TimeoutError after18fresh/19upgrade setup/behavior controls. Exact waiting locator/runtime cause remains unestablished; no financial defect or successful financial scenario inferred. Populated seed/forward upgrade, both cleanup/publication/private-file+stack removal and zero unexpected egress PASS. B1 `42112588006` SUCCESS. G0 `42112587955` audit and quality SUCCESS (all executed required steps pass or normal conditional skips); results belong to executable14f00488, not later documentation commits.
+
+Inventory correction **Implemented → Tested candidate only**. FullC5/integration acceptance=false; full independentC6/C7/RC/Pilot pending. Main220fc206 and five drafts27/35/39/49/50 unchanged. Existing recovery77/77 evidence retained, not rerun. Report/review/safe receipts: `changes/c5-journey/RESULT_INVENTORY.md`, `REVIEW_INVENTORY.md`, `evidence/inventory-repair.json`. Raw artifact IDs/digests are linked metadata; no downloaded ZIP archival claim.
+
+**ONE NEXT: diagnose the exact desktop_sale waiting step/locator/runtime state using bounded safe receipts and the existing private-publication scanner; retain the failing assertion, fix only the proven cause, then verify affected fresh/upgrade desktop/mobile paths.** Do not repeat an unchanged run, waive identity/isolation gates or change core financial contracts. Then fixed full-journey → independentC6 → ownerC7 → RC/Pilot.
+
+Sole implementer/root pauses this completed inventory batch at handoff; no concurrent implementation claim remains active after final55handoff. No merge/deploy/production/PRclosure/newcost/financial-policy action. Prior complete state/history below is preserved verbatim.
+
+---
+
+## Current — C5 independent logical recovery/replay PASSED; fixed-plan step2 next, 2026-11-05
+
+Exact tested a88d4fba6942500d3c999b1475961bff8d652501, integration/g0-g1-reconcile-2026-10-18; native41993105090 SUCCESS fresh and populated upgrade.77/77 checks each: complete selected rows/application catalog/owners/ACL/RLS/schema/database/all remaining metadata/roles/cron definitions, oldest inactive saved-key atomic denial, active saved-key original-result replay/no effects, active foreign denial, payload-conflict denial, new payment replay and exactly one effect, source unchanged and private dump/roles/ACL companion/target cleanup.1039TOC entries exactly once;8scoped owner grants restored; SQL-role only, not restored HTTP/Auth/password/key/PITR acceptance.
+
+Root cause measured at diagnostic56ce610e2a7286c2c0a461cfe26094dba484b42a/41992098519: sample SELECT succeeds, subject matches, canonical actor_is_active=false; original_replay denied42501/account_inactive. Harness incorrectly treated the oldest intentionally blocked actor's saved request as a positive. That original request is now a mandatory negative; no unban/account-state/security/financial SQL/migration change.10eligible saved requests:9active/1inactive; oldest selected for denial. Failed diagnostic evidence retained.
+
+G041993105190/B141993105424 SUCCESS;97unit/300expectations,0lint errors/15warnings,audit{},485protected/55migrations/prior manifests unchanged. Local69safety cases,61prior diagnostic test methods AST-preserved. Collection before restore108/111PASS; intentional-failure34controls per path, publication and zero unexpected egress PASS. Available CLI advisor on disposable source:45WARN (43auth_rls_initplan,2multiple_permissive_policies),0ERROR; not independent G1 reacceptance.
+
+Independent recovery subtask **Implemented → Tested candidate only**. Fixed-plan step1's scoped lab blocker closed; fullC5/In Progress, integration_accepted=false, C6/C7/RC/Pilot pending. No independent C6 review or Merged/Released claim. Main220fc206/five drafts27/35/39/49/50 unchanged; #50 tracking only. No merge/deploy/production/PRclosure/newcost/core financial-policy change.10original ZIPs/digests preserved; results attributed only to executable a88d4fba6942500d3c999b1475961bff8d652501.
+
+**ONE NEXT: Step2 of the fixed delivery plan: close gaps in the full C5 financial journey. Map and reuse existing evidence; verify actual desktop/mobile UI → API → database with independent expected amounts for fractional sales, full/partial collections and debt, courier delivery/custody/settlement, returns/stock, concurrency/replay/lost replies, authority and tenant isolation. Run only uncovered or affected checks on the fixed acceptance candidate; then independent C6 → owner C7 → RC/Pilot. Delivered is not Settled. Do not rerun all historical suites or claim restored HTTP/Auth/password/key/PITR acceptance from this SQL-role drill.**
+
+Prior current notices and fixed-table step1 pointers below are preserved history and do not override this current step2 selection.
+
+[Phase5 result and evidence](changes/c5-restore-independent/RESULT_PHASE5.md).
+
+---
+
+## Current — C5 phase4 grants restored; post-metadata SQL replay blocks, 2026-11-05
+
+Exact tested candidate c6625a405ff80a7869b9ac0eae4ced66b487c4b0, integration/g0-g1-reconcile-2026-10-18; native41990151896 fresh and populated upgrade FAILED after complete scoped ACL recovery and all metadata gates. Three graphql_public USAGE and five postgres database owner-issued grants were measured missing, zero extras; saved source/archive/roles-bound mode0600 companion recovers exactly8 using target-only transactional owner GRANT. No extra privileges waived, no source grant/core finance/migration change. Full logical ACL multisets, owners/RLS, raw diagnostics and prior equality gates preserved.
+
+Both real paths record62 passing checks then raise SQL_failed:sql_recovery_none::error ?. All selected rows,49application functions/26tables/82policies,16schemas/database attributes and logical ACL,extensions/vendor functions/hooks/constraints/indexes/triggers/sequences/settings/roles/cron definitions PASS. Last accepted gate cron_definitions_restored; first original-result replay assertion not reached successfully. Sample SELECT vs first authenticated RPC and SQLSTATE/domain error still unmeasured. Do not call overall restore successful. Failure-canary34controls, source invariance/private files/sidecar/target cleanup/publication/zero unexpected egress PASS.
+
+G041990151953/B141990151981 SUCCESS;97unit/300expectations,0lint errors/15warnings,audit{},485protected/55migrations/prior manifests exact. Local57safety tests,48previous test methods AST-preserved. Collection before restore108/111controls PASS; does not prove restored financial behavior. Diagnostic0727e692/run41988824420 schema-gate FAIL retained.10original ZIPs/digests preserved.
+
+Scoped grant recovery **Implemented → Tested candidate only**; full restore FAILED/BLOCKED, fullC5 In Progress, C6/C7/RC/Pilot pending. No independent C6 or new G1/advisor acceptance. Main220fc206/five draft PRs27/35/39/49/50 unchanged; #50 tracking only. No merge/deploy/production/closure/newcost/financial-policy change.
+
+**ONE NEXT: Phase 5 of the same C5 task: distinguish the restored sample SELECT from the first authenticated SQL-role RPC using bounded stage/SQLSTATE/domain-error diagnostics; verify the selected saved request and actor's current authority, fix only the proven harness/recovery defect, and complete original-result replay, foreign denial, payload conflict and exactly-once new-payment gates. Do not unban an actor, weaken live-authority checks, alter the financial RPC or waive a gate to force success.** Then fixed full financial journey → C6 → ownerC7 → RC/Pilot. Prior histories below remain exact.
+
+[Phase4 result and exact evidence](changes/c5-restore-independent/RESULT_PHASE4.md).
+
+---
+
+## Current — C5 phase3 catalog verifier corrected; vendor grants block, 2026-11-05
+
+Exact candidate fe62a3cc1e290607afd9891720d6239adb2a3daf, integration/g0-g1-reconcile-2026-10-18. Native41928863171 passes application prior.catalog after a measured1table ACL-representation correction:49functions/26tables/82policies,0missing/added; function/policy/body/security/config/owners/RLS exact, actual table grants exact. Full1039archive execution/selected rows still pass. Each real path46PASS/1FAIL (metadata_restored_schemas); intentional-failure33controls, source invariance/private files/target cleanup/publication/zero unexpected egress PASS.
+
+Actual grant tuples differ for1vendor schema graphql_public and fixed postgres database; all their identities/owners/database/encoding/locale/collation attributes match. Exact changed grantor/grantee/privilege/grant-option components and producing statement remain unmeasured; no effective-access exploit or harmless-formatting claim for these2objects. Schema gate remains FAILED; database grant mismatch is diagnostic and later restored-RPC/new-payment gates remain unexecuted.
+
+Scoped verifier correction **Implemented → Tested candidate only**; full restoration **FAILED/BLOCKED**, fullC5 In Progress, C6/C7/RC/Pilot open. [Result and next private grant diagnosis](changes/c5-restore-independent/RESULT_PHASE3.md);10original artifact ZIPs/digests preserved; e8f3ba90 diagnostic literal failure retained. Raw snapshots unchanged, typed PUBLIC, complete grant multisets and exact coverage; no supplementary permission write or ignored security difference.
+
+G041928863138/B141928863250 SUCCESS;97unit/300expectations,0lint errors/15warnings, audit{},485protected/55migrations/prior manifests exact. Local41tests/AST pass;33prior test methods exact.108/111collection controls before restore pass. No new G1/advisor/independentC6 acceptance.
+
+**ONE NEXT: phase4 in this same C5 task — privately identify and trace precise graphql_public/postgres grant-tuple differences, then faithfully restore source grants on the isolated target and complete all remaining metadata/replay/isolation/conflict/new-payment gates.** Keep actual differences blocking; then the fixed full financial journey → C6 → ownerC7 → RC/Pilot sequence.
+
+Main220fc206/five draft PRs27/35/39/49/50 unchanged/open; #50 tracking only. No merge/deploy/production/closure/newcost/financial-policy change. Final docs/evidence publication attributes native results only to fe62a3cc. Prior histories below remain exact.
+
+---
+
+## Current — C5 phase2 GraphQL restore correction tested; catalog equality blocks, 2026-11-04
+
+Exact candidate febfca66dc331c6071c235ccfec1256f91b88770 on integration/g0-g1-reconcile-2026-10-18. Native41906845470 executes all1039archive entries in both modes (13schema/database +2original GraphQL prerequisites +1024remainder), and all selected rows match. Original helper definition exact; source extension membership/owners/hook and TOC coverage measured. No dummy wrapper/object exclusion/error suppression. Real receipts44pass/1FAIL (prior_functions_RLS_owners_ACLs_restored) per mode; injected-failure33checks/cleanup/source invariance/publication/zero unexpected egress pass.
+
+GraphQL bootstrap correction **Implemented → Tested candidate only**. Full restoration acceptance **FAILED/BLOCKED** at prior.catalog public/private function/table/RLS/policy/owner/ACL equality. Exact differing object/field and semantic versus representation cause are unmeasured; the original assertion remains unchanged. Restored financial RPC/new-payment checks have not executed. FullC5 In Progress; C6/C7/RC/Pilot remain open. [Result/next diagnosis](changes/c5-restore-independent/RESULT_PHASE2.md);10original ZIPs and SHA256 manifest retained, including failed a588 admission. Phase1 history/artifacts remain exact.
+
+G041906845589/B141906845491 SUCCESS;97unit/300expectations,0lint errors/15warnings, audit{},485protected/55migrations/prior manifests exact. Local26safety/TOC/privacy tests and AST pass;108/111collection controls before restore pass. No new G1/advisor/independentC6 acceptance.
+
+**ONE NEXT: phase3 within this same C5 restore task — diagnose the precise prior-catalog mismatch with private field-level/semantic comparisons and bounded safe receipts, keeping the current failing assertion.** Choose a faithful narrow recovery correction only after measured evidence; complete catalog/vendor/role/sequence/cron and restored replay/isolation/conflict/new-payment checks. Then fixed full financial journey → C6 → ownerC7 → RC/Pilot.
+
+Main220fc206 and five draft PRs27/35/39/49/50 unchanged/open; #50 tracking context only. No merge/deploy/production/closure/newcost/financial-policy change. Final publication is docs/evidence only; native results belong to febfca66. Prior history below remains exact.
+
+---
+
+## Current — C5 restore phase1 diagnosed and tested; phase2 next, 2026-11-04
+
+Staged owner continuation: exact executable14e729951b55570041c3f951147d943782793ddc on integration/g0-g1-reconcile-2026-10-18. Native41898466686 FAILED fresh/upgrade at pg_restore_all_remaining_entries; safe diagnostics identify missing vendor graphql_public.graphql. Each real path38passing setup checks; injected-failure30checks, cleanup/source invariance/publication/zero unexpected egress pass. Prior collection108/111 controls pass before restore; no recovered financial assertion has completed. G041898466745/B141898466712 SUCCESS;97unit/300expectations,0lint errors/15warnings, full audit{},485protected/55migrations/prior manifests exact. Local21privacy/safety tests pass.
+
+Phase1 diagnostic **Implemented → Tested**; full restore acceptance **FAILED/BLOCKED**, fullC5 In Progress; C6/C7/RC/Pilot remain open. [Result and precise limits](changes/c5-restore-independent/RESULT_PHASE1.md); seven unchanged original artifact ZIPs/hash manifest preserved. No independent C6 or G1 rerun claimed. Actual source extension membership/archive inclusion remain phase2 investigation, not a proved omission.
+
+**ONE NEXT: phase2 — inspect actual vendor wrapper definition/membership/TOC and faithfully repair GraphQL bootstrap/archive dependencies, then complete fresh/upgrade restored-data/replay/isolation/new-payment/cleanup acceptance.** After successful recovery follow the fixed financial journey → C6 → ownerC7 → RC/Pilot sequence. This handoff releases only the phase1 diagnostic work; no concurrent implementer/new claim is implied.
+
+Main220fc206 and five draft PRs27/35/39/49/50 remain unchanged/open; #50 tracking context only. No merge/deploy/production/closure/newcost/financial-policy change. This publication is docs/evidence only; runtime results belong to14e72995. Prior history below remains exact.
+
+---
+
+## Current — C5 independent restore In Progress, 2026-11-04
+
+Owner execution request resumes fixed plan b1be7f4; sole implementer root, claim55/6631994321. Test-only independent no-network target, exact source image/runtime discovery, role/owner/ACL/extension preservation, full restore and stored replay/isolation/new-payment, native injected failure cleanup control. Existing C5 restore and all55 migrations/app/dependencies stay frozen; only new test/CI admission and capture dispatch. Local19 source/11 safety controls and syntax pass; actual hosted fresh/upgrade recovery remains pending. See changes/c5-restore-independent/INTAKE.md and DESIGN.md.
+
+Prior C5 restore remains FAILED/BLOCKED; no current restoration acceptance/fullC5/C6/C7 claim. Fixed sequence remains recovery → full financial app journey → independentC6 → ownerC7 → RC/Pilot. main220fc206/five drafts unchanged; no merge/deploy/production/closure/cost.
+
+---
+
+## Current — تثبيت الخطة والتقدم، 2026-11-04
+
+طلب المالك تثبيت الخطوات والتقدم. المرجع الحالي هو القسم الأول من [PRIMARY_DELIVERY_PLAN](docs/PRIMARY_DELIVERY_PLAN.md): A+B مدمجتان،23من28طلبًا أصليًا حُسمت؛ C1 تحضير مكتمل وC2–C4 والتحصيل مختبرة ضمن النطاق على فرع التكامل، وليست مدمجة. C5 الشامل In Progress؛ قبول الاستعادة FAILED/BLOCKED؛ C6/C7 وRC/Pilot مفتوحة.
+
+**ONE NEXT: C5 استعادة إلى عنقود مستقل مؤقت، ثم الرحلة المالية الكاملة → C6 المستقلة → C7 قرار المالك والتحقق والتسوية → RC/Pilot.** لكل خطوة شروط إغلاق في الخطة؛ لا نسبة جاهزية عامة ولا ميزات ثانوية. موافقتا الكسور والتحصيل محسومتان.
+
+main220fc206؛ رأس ما قبل تثبيت الخطة489c853c؛ المصدر التنفيذي المختبر46373de6. الفرع integration/g0-g1-reconcile-2026-10-18؛ الطلبات27/35/39/49/50 مفتوحة. هذا التحديث توثيقي فقط؛ لا تنفيذ استعادة جديد أو اختبارات مالية جديدة أو دمج/نشر/إغلاق. النتائج والإخفاقات السابقة محفوظة، وكل CURRENT/ONE NEXT أدناه تاريخي ويُفسر وفق المرجع الحالي أعلاه.
+
+---
+
+## Current — C5 restore diagnostic tested; acceptance blocked, 2026-11-04
+
+Executable46373de654b8ecb5deb60315da763b9377c67c3e: C5 restore41793455289 FAILED in both modes at pg_restore due pg_cron database restriction. The full dump cannot be accepted into a second database in the same cluster. PostgreSQL tools/server17.6; inherited108fresh/111upgrade financial/browser controls, cleanup/zero-egress pass. G041793455447 andB141793455484 SUCCESS;97unit/300expectations,0lint errors/15warnings, audit{}. New19source controls and479protected entries/55migrations preserve application/SQL/dependencies/prior manifests. HistoricalG1passed on80e56afc; not promoted to current source.
+
+Status: **Implemented/Tested diagnostic; restore acceptance FAILED/BLOCKED**, fullC5/integration acceptance=false. No restored replay/data comparison has completed. See changes/c5-restore/RESULT.md, FINDINGS.md, NEXT_DESIGN.md and evidence/manifest.json. Earlier failed attempts retained;19safe original ZIPs verified.
+
+**ONE NEXT: independent disposable recovery target preserving original database name, extension configuration and owners/ACL/roles**, then existing restored data/replay/isolation/new-payment/cleanup assertions. Do not skip pg_cron or ignore restore errors. Full financial journey/C6/C7 remain open. No new owner financial decision required for this test-only next step. Main220fc206/five drafts unchanged; no merge/deploy/production/closure/cost. Older blocks below are historical.
+
+---
+
+## Current — C5-RESTORE-01 in progress, 2026-11-04
+
+Owner continuation authorizes planned isolated nonempty logical restore testing. Sole implementer root, claim55/6624766893. Test-only delta; app/SQL/dependencies/prior manifests unchanged. Nineteen local source negative controls passed; hosted restore/affected checks pending. Exact baseline be0f128f (tested product a52ee17d). See changes/c5-restore/INTAKE.md for scope/limits. No restore acceptance yet; fullC5/C6/C7 open. Main220fc206/five drafts unchanged; no merge/deploy/production/cost/closure.
+
+---
+
+## Current — C5 keyed collection candidate tested, 2026-11-03
+
+Exact executable `a52ee17d57a02da46bc8fb03547711de697ecfea`, existing `integration/g0-g1-reconcile-2026-10-18`: C5 collection41696369037, G041696369315, G141696369007 and B141696369090 all SUCCESS attempt1. Fresh108/upgraded111 controls and desktop/mobile actual-component browser prove a hidden-success20collection replay remains paid20/one payment; a genuine second20 uses a new key and produces paid40/two payments. All prior54 migrations preserved within55; canonical accounting unchanged. Source guard474 entries,97unit/300expectations,0lint errors/15warnings, full audit{}, G1 41checks and final zero-egress/cleanup passed. Advisors0errors/45performance warnings require remaining review.
+
+Status **Implemented → Tested, candidate only**; fullC5/integration acceptance remain false. Remaining full-shell financial journey/restore and independentC6/C7 are not asserted. See changes/c5-collection/RESULT.md and evidence/manifest.json for exact evidence, failed attempts and limits. This handoff changes docs/evidence only; executable test results belong to a52ee17d.
+
+**ONE NEXT: remaining C5**, starting with safe nonempty snapshot restore including the idempotency ledger and replay/financial/isolation invariants; then remaining integrated journey acceptance, independentC6 and protected ownerC7 merge decision. No new financial policy decision is needed for this approved bounded fix. Main220fc206 and five original drafts remain unchanged; no merge/deploy/production/newcost/newPR/closure. Older blocks below are historical.
+
+---
+
+## Current — C5 keyed collection implementation authorized, 2026-11-03
+
+Owner direct reply to the concrete proposal570ec47e authorizes keyed collection RPC, durable actual collection UI and raw authenticated bypass closure; recorded issue55/6596692353. Claim6594150829 ACTIVE, sole implementer root. Candidate adds one CLI-generated forward migration, preserves canonical accounting and prior54 migrations, introduces scoped durable UUID, live replay authorization and coordinated client/RPC ACL transition. Local28collection/35sale/19source controls pass; hosted financial/browser/upgrade and affectedCI evidence pending. Prior e0a75541 failed retry baseline retained unchanged. FullC5 restore/C6 independent review/C7 remain open; no acceptance by implementation alone.
+
+Existing integration/g0-g1-reconcile-2026-10-18; main220fc206 and five original drafts unchanged. No protected merge/deploy/production/newcost/PRclosure. See changes/c5-collection/INTAKE.md and impact records. Older status blocks below are historical.
+
+---
+
+## Current — C5 stored retry-safety blocker confirmed; owner contract decision next, 2026-11-03
+
+Exact diagnostic executable `e0a75541b981eed0bf1715315f7e418e466330c6`, tree `4c76cb888aef2481ee0987107ce44fb30960b211`, existing `integration/g0-g1-reconcile-2026-10-18`. Native C5 run41568980208 FAILED in both modes:63fresh/66populated positive/setup/financial controls passed, then a hidden-success partial20collection resend on100produced paid20→40/payment1→2 under the same actor/payload. This proves missing logical retry identity in the current collection contract; two genuinely distinct equal payments remain legitimate. Actual UI retry/real-customer duplication were not observed. Both cleanup/publication checks passed; no SQL/application fix applied.
+
+G0 41568980107, G1 41568980367 and B1 41568980137 SUCCESS attempt1, audit{}exit0,97unit300expectations/0lint errors14warnings/builds/source guards pass; they do not accept the failed financial target.456protected entries, all54migrations/75SQL/app/dependencies/patch/prior verifiers+manifests unchanged within the test-only1capture+6additions+delta manifest. [Result/evidence/limits](changes/c5-stored-finance/RESULT.md), [finding](changes/c5-stored-finance/FINDINGS.md), [unapplied proposal](changes/c5-stored-finance/PROPOSAL.md).
+
+Status: diagnostic **Implemented and Tested**; C5 financial acceptance **FAILED/BLOCKED**. **ONE NEXT: owner approval of the specific keyed debt-collection RPC + durable actual UI + authenticated unkeyed-bypass closure**, preserving existing accounting rules. This material RPC/privilege/financial retry contract decision is reserved to the owner. Then implement/test the bounded fix and resume remaining C5 browser/upgrade/restore, C6 independent review, C7 protected merge decision. C2 fractional units are already approved.
+
+Main220fc2066b4d6254b1803b5e32919c47d60a9c7e/five original drafts unchanged; no merge/deploy/release/production/newcost/newPR/closure/historyrewrite. integration_accepted=false; source/test results belong to the exact executable, not this docs/evidence-only descendant. Older status blocks below are historical.
+
+---
+
+## Current — C5-G1-SCHEMA-01 passed; full financial C5 remains open, 2026-11-03
+
+Exact executable `96ad7996a647eb6716ab36d050c96e72ad9963e1`, tree `3afb8cf6ffc0cf2150b12c3e3a13a31d009215f2`, existing `integration/g0-g1-reconcile-2026-10-18`: G1 native/runtime+environment41547084595, G041547084637 and B1 compatibility41547084623 all SUCCESS, attempt1. New pinned54 source/actual DB history contract preserves original41 migration identities. Native41checks prove actual Cloudflare SSR/desktop-mobile Auth UI/named runtime-target denial/unchanged public fixture/zero finance/complete bounded egress/cleanup.449protected source entries and all54migrations/75SQL/app/dependency/frozenA+B+C+C4+SEC bytes preserved within the explicit3testCIedits+5additions+source manifest. New40negative/source tests and old controls pass;97unit300expectations,0lint errors/14warnings, builds and supported complete audit{}exit0 pass.
+
+[Result, evidence and limits](changes/c5-g1-schema/RESULT.md). The old exact41 G1 target blocker is resolved on this candidate; historical failure remains preserved. Status **Implemented → Tested for this bounded C5 subtask**; full C5 is **In Progress**, independentC6/C7 remain open. Main220fc2066b4d6254b1803b5e32919c47d60a9c7e and five originals unchanged; no merge/release/deploy/closure. This delivery changes docs/evidence only and has no new CI/runtime result.
+
+**ONE NEXT: remaining C5 integrated stored-financial/browser/restore acceptance**, reusing existing C3/C4 harnesses with independent expected financial values, concurrency/replay/tenant+actor isolation and actual browser→API→DB on safe fresh/upgraded/nonempty restored databases. Delivered ≠ Settled. C2 fractional units already approved. Nonfinancial G1 success is not full product/financial acceptance; integration_accepted=false. Prior blocks below are historical.
+
+---
+
+## Current — SEC-DEP-20261102 implemented and tested, 2026-11-02
+
+Owner authorized the specific declared-range/export-interop exception (#55/6581232804). Exact executable `552ce47b924dd90b6b8403670989eced07bb82cf`, tree `411b79dd616b75efe350274069750498c291af87`, on existing `integration/g0-g1-reconcile-2026-10-18`: six affected workflows SUCCESS; full supported audit `{}` / exit 0, normal frozen install, typecheck, 0 lint errors / 14 warnings, 97 unit / 300 expectations, both builds and actual-consumer/security/source guards passed. Official complete lock generation and 441 protected entries / all 54 migrations (75 SQL files repository-wide) / unchanged app src and frozen A+B+C4 are proven. Status **Implemented → Tested**, candidate only.
+
+Automatic legacy G1 41492623347 still FAILED `exact41_migrations`; environment and cleanup passed. No bypass or full financial acceptance. [Final result, exact runs, evidence and limits](changes/sec-dep-20261102/IMPLEMENTATION_RESULT.md). Independent review/C5/C6/C7 remain open. Main `220fc2066b4d6254b1803b5e32919c47d60a9c7e` and five original drafts unchanged; no merge, release, deployment or closure. Specific owner authorization is not a general upgrade or scan waiver.
+
+**ONE NEXT: C5** — reconcile legacy G1 41-target with the actual 54-migration history, then complete persisted financial, concurrency/replay, isolation, browser→API→database and restore acceptance on fresh/upgraded safe databases. C2 fractional units are already approved. This delivery changes documentation/evidence only; tests belong to exact source 552ce47, not its documentation descendant. Prior status blocks below are historical and superseded by this block.
+
+---
+
+## SEC-DEP-20261102 — concrete interop proposal prepared; owner exception decision required,2026-11-02
+
+Sole claim55/6580198545; investigation base b587742231287219e9302d6af70dc128e19e25e0, main220fc206 and original five draftheads unchanged. No application/package/lock/54SQL/CI source or installed project dependency change. Existing430protected source entries and prior C4/frozenA+B admission remain unchanged. This is investigation/proposal only, not a financial or release completion.
+
+Exact application package2b01ba68/lock6d017ff0 checked before local supportedBun1.4audit: actualexit1,twoModerate glob/minimatch records.37official archives verified,29also exact locked integrity.40consumer cases across baseline/scoped/blind/native-patch/vendor variants give37pass+3specific expected blind-override failures; actual config-array/eslintrc ESM imports require default compatibility. Actual small-tree cancellation control reproduces12post-rejection reads on lockedglob11,0on14; bounded minimatch controls verify the new expansion cap and second-phase cutoff.
+
+Prepared exact proposal: officialglob14.0.2/minimatch11.0.1 plus1783byte Bun export-interop patch, SHA2561c2e49a5e9608bdf3b904c9f3ee62b02cc8677e46167ec9d70f117cd3dc07015. Four engine export/declaration entries change;33official engine files exact. Native patch prototype has fresh frozenBun1.2.14 install+8/8consumer boundaries+supported public-subset audit raw{}exit0. This is a33package public fixture, not the1099entry application. Pure nested rules emitv3 and fail old consumer; native patch from realv1 baseline works with explicitly verified terminal-LF normalization. Failed/fresh-baseline/hash/audit-scheduling probes retained.
+
+Current intake explicitly forbids a global major override. This proposal crosses publisher-declared ranges and patches third-party exports locally; do not adopt it under routine continuation or reuse the earlier esbuild exception. ONE NEXT owner decision on changes/sec-dep-20261102/PROPOSAL.md. If authorized, apply that exact bounded exception, generate/review full lock, extend fail-closed SEC source admission/pin patch+installed engine bytes, and run full affected project gates. No current clean-app audit, full project compatibility, independent review or actual financial acceptance is claimed. C5/C6/C7 stay open; integration_accepted=false.
+
+Evidence/proposal/capsule: changes/sec-dep-20261102/REPORT.md, PROPOSAL.md, proposal/minimatch@11.0.1.patch and COMPATIBILITY_INVESTIGATION.zip (88377bytes/SHA256d11121099576605b5f03dac964aabfa6ef20918db2b36bbb988ae6ceafd46f9b,72indexed files). No merge/deploy/production/newcost/newPR/closure/historyrewrite. Prior notices below are historical.
+
+## C4 / FIN-03 — stored and browser contracts passed on candidate; audit remains blocked, 2026-11-02
+
+Tested executable `2d8c030f2e4a86196ac854a462d66df3e4997e67`, tree `1a25a3fb049092a63b1dbf76dffa8da72c0378a1`, on existing integration/g0-g1-reconcile-2026-10-18. Main220fc206 and all five original drafts27/35/39/49/50 remain unchanged/open. C4 is Implemented+Tested within its candidate scope, not on main and not accepted as full financial/release readiness. Sole claim55/6524048529 completes this bounded implementation/verification batch.
+
+C4 workflow41450072822 SUCCESS: fresh54 schema58 stored controls; populated54 schema59 controls; desktop/mobile × quick/normal4 recording-browser cases. Actual current hook+SDK/Auth/RPC proves lost/null committed-response recovery after process reload+31minutes, exact same key/request, one stored order/payment/stock effect, parallel replay, samekey conflict/rollback, staff/fractional/courier controls and preserved seeded rows. Both final credential-free canaries, zero unexpected IPv4/IPv6 rejects, stack/status/state/private-JSON cleanup pass. Advisor45WARN/0ERROR per stack remain unresolved. Browser transport is synthetic recording; it is not a browser-to-database end-to-end acceptance claim.
+
+Final G0 quality41450072541/job125292807938 SUCCESS: frozenBun1.2.14, full types/lint0errors14warnings,94unit291expectations,35current callback+2history controls, B29/C18/C4-18 source mutation controls,67 containment browser cases, financial-read fixtures, both builds and source invariance. B1 compatibility41450072561 SUCCESS. All430 protected entries/all54SQL/frozenA+B and prior SECmanifest verified; package/lock/vendor unchanged. SEC41066452097 attempt2 SUCCESS on original42406 source only; it is not a final-head rerun.
+
+Full supported Bun1.4 audit on final source FAILED with2Moderate records: glob GHSA-3g3m-2fjr-6pw4 and minimatch GHSA-g3hv-75wg-m249. No suppression/waiver or clean-current-audit claim. Original zero-step attempts and demonstrated read-fixture/cleanup/browser-observation/redundant-inventory failures remain historical and preserved. Twelve digest-verified raw ZIPs,8 complete non-native logs, safe native marker receipts, metadata and source/limits in changes/c4-sale-identity/RESULTS_20261102.md and hosted-20261102/.
+
+ONE NEXT: focused SEC-DEP-20261102 compatibility remediation design for these new registry findings, then C5 full54-schema integrated financial/browser/restore and oldG1 exact41 target reconciliation, independentC6 and ownerC7. Read-only official metadata/consumer/export triage is prepared; latest direct parents still demand vulnerable major lines, so do not blindly override callable minimatch3/5 with object-export11 or claim publisher compatibility. No new dependency exception, package change, merge/deploy/production/newcost/PRclosure/history rewrite. integration_accepted=false. Notices below are historical and superseded where they conflict.
+
+## C4/FIN-03 — implementation saved; local checks pass; hosted execution blocked before steps, 2026-10-30
+
+Sole claim55/6524048529 ACTIVE/PAUSED at execution infrastructure. Executable candidate42406e869fff080d733a10ab3688d82629543c95/treea07714713214b1f5e330ad5bcc93a8f68a8c5f3b on existing integration, main220fc206 and original five Cdraft heads unchanged. Current caller now uses typed C3 idempotentRPC with explicit durable operationUUID; both sale paths retain identity, persist before outbound write, and expose scoped recovery after reload. No pending TTL/single-slot replacement or unvalidated-result clearing. Actor/environment/tenant scope, WebLock serialization, live Auth verification and validated server success protect retries. All54SQL/package/lock/frozenA+B+SECmanifest/verifiers remain exact; no new money/quantity/authorization policy.
+
+Local35actual hook/module contracts PASS;18synthetic C4 source-admission mutation cases PASS; focusedTypeScript5.9.3 on currentdb/saleoperation/recovery with exact locked SDK2.110.5/Query5.100.1/Reacttypes PASS, syntax/lockedPrettier PASS, actual cart/payment/recovery recording-browser bundle builds. These are not full project frozen install/typecheck/lint/build or live SQL/browser acceptance. Detailed provenance/limitations in changes/c4-sale-identity/LOCAL_EVIDENCE.json.
+
+Current hosted attempts41066452421(C4fresh54/populated54/browser),41066452343(G0),41066452195(B1),41066452097(SEC),41066452296(G1) allFAILED with9jobs/0steps/emptyrunnernames; joblog404BlobNotFound,0artifacts. Each check has2annotations, but connector rejects annotation endpoint and returns no detailed cause. Do not infer billing cause or code/assertion failure. No rerun or spending/billing config change. Local pinnedPlaywright1.62 install succeeded, but Chromiumarchive download failed invalidZIP;0browsercases ran. No localDocker/psql/Supabase runtime. No native stored acceptance and no independentreview.
+
+ONE NEXT: inspect actual GitHub Actions run failure annotations and restore permitted runner execution, then run the already-prepared exact-source C4 native/browser/affectedCI gates and fix demonstrated failures. C4 remains unaccepted; do not advance to C5 or repeat C3/SEC completed work. C5fullfinance/restore/oldG1exact41 target reconciliation, independentC6 and ownerC7 remain open; integration_accepted=false. No merge/deploy/production/newcost/newPR/PRclosure/historyrewrite. Unknown-after-denial records remain conservatively pending; shared-browser local storage is scoped but not encrypted, and legacy unscoped drafts require explicit reconciliation. Earlier notices below are historical.
+
+## SEC-DEP-20261029 — dependency remediation and affected G0 checks passed on candidate, 2026-10-30
+
+Owner explicitly authorized package-name/version disclosure to npm (55/6509972254), resolving the prior automatic review blocker. Existing integration tested executable 5dcc330ee5c43cbd76b3e33f3e854ca8b009f9c7/tree7f1d37b57f31e93cfc96a9bdb38786bae1a3245d; main220fc2066b4d6254b1803b5e32919c47d60a9c7e and original five financial drafts unchanged. Official seroval1.6.11/node-server2.1.3 with generator-owned lock (2/1099records changed), unchanged age rule/vendor; no suppression/manual lock edit.
+
+Final IntegratedG0 40967812727 SUCCESS quality+supportedBun1.4audit(raw{}actualexit0), B1compat40967812714 SUCCESS, SECcontracts40967812725 SUCCESS. Normal frozenBun1.2.14 consumer, C414identity/all54SQL/frozenA+B, B29+C18mutationtests,94unit291expectations, types/lint0errors13warnings, actual callback10+7/bridge3/clock4+2controls, browser containment/financial-readUI, both builds/source invariance pass. Earlier request-boundary40966773248/B7regressions40966773290 pass ondb4; unchanged dependency/control blobs verified, not rerun claimed. Failed AST comparison/formatter/clock harness runs and final receipts preserved in changes/sec-dep-20261029.
+
+Only test harnesses/explicit C inventory extended for known C2; all application src/54SQL/frozenA+B/originalB verifier/tests preserved byte-exact. Full C financial/production acceptance and independent review NOT performed. Incidental originalG1runtime40966773360 FAILED old exact41_migrations contract; environment and complete cleanup passed, public artifacts retained. This remains an open integrated-C5 target/migration contract, not waived or retried unchanged. C3 legacy sale stays revoked; current UI/typeddb still needs C4 idempotent bridge. overall integration_accepted=false.
+
+ONE NEXT: C4/FIN-03 durable unresolved sale identity and typedRPC/UI transport/outcome bridge, preserving fractions and server idempotency; then C5 integrated54schema/browser/restore acceptance, C6 independent financial/security/dependency/source review, C7 owner merge decision. No merge/deploy/production/newcost/newPR/closure/historyrewrite. Old notices below are historical.
+
+## C3 — composed financial SQL candidate tested; current dependency audit blocks integration, 2026-10-29
+
+C3/FIN-02 implemented and tested on existing integration source9aaadb5ee392f693fabd1dc5a92a171dd73268c7/tree1f8fcc59312f848802cc5fd55599587a831ecf30; main220fc2066b4d6254b1803b5e32919c47d60a9c7e unchanged. Original51SQL/405baseline entries and frozen A/B/C2 manifests exact; original49/50twoSQL imported byte-exact plus CLI-generated20261029044024 correction. One canonical core/legacy adapters, six direct live actor guards, raw two-decimal quantity guard and idempotency revokes preserved. No new money/courier policy or src/package/lock change.
+
+Final native40820588171 SUCCESS both jobs: fresh25expected-red→77after; populated51seed21+53baseline6→77after54. Actual catalog/ACL/owner/config and numeric schema identical, row fingerprints retained; stored fractions/cents/replay/conflict/concurrent/rollback, safe courier/customer attachment and owner/two staff/foreign/anon/banned-old-token/bypass/table denials pass. Advisor local fail-on-error exit0:45WARN/0reportedERROR; raw reports retained, warnings unresolved. Both canary/zerounexpectedv4v6/stack/state/status cleanup pass. Compatibility40820588150 SUCCESS. Counts include setup/invariance, not coverage percentages.
+
+Source6aea native40820179230 remains FAILED after77behaviorchecks due report-directory Permission denied; failedZIPs/log retained. Safe install600/real advisor exit correction tested on9aaa; no SQL/assertion weakening. Latest G0quality40820588138 remains FAILED frozenB identity, and fullaudit FAILED6records (3High/3Moderate in seroval1.6.7/node-server1.19.15). Neither waived; explicit C identity and dependency remediation required. Overall integration_accepted=false.
+
+C3 is SQL candidate-only, not fixed on main. Original50 rightly revokes legacy sale; current typed db/UI needs C4 durable identity/transport/outcome bridge before product acceptance. FullC5/restore/browser/independentC6/C7 remain open; no independent review claimed. Five original C drafts unchanged/open; no merge/deploy/production/secrets/newcost/newPR/closure. Final docs publication/receipt in55/70; source-bound results in changes/c3-financial-composition/RESULT.md. Earlier notices retained history.
+
+ONE NEXT: SEC-DEP-20261029 isolated remediation of current full-audit findings, with official metadata/interface checks and generator-owned lock/current age rule, no suppression; then C4/C5/C6/C7. Quantity choice resolved; do not ask again.
+
+## C2 — fractional quantity candidate implemented/tested; C3 next, 2026-10-28
+
+Owner explicitly approved partial units for weight/metres. Tested source3726567d06d2ca21c5fb0d724571bf126c74be7c on existing integration. Native40777141082all3jobs SUCCESS:69fresh,13expected-red baseline+60populated-upgrade checks, desktop/mobile actual-component controls; cleanup/zero unexpected egress. B1compatibility40777140992and audit job123129252794pass. Local18quantity+5cent controls and5synthetic actual-callback controls pass. Counts are setup/invariance/scenarios, not vulnerability totals. Raw failed/final artifacts and metadata/hashes preserved in changes/c2-fractional-quantity.
+
+Current two-decimal quantities persist exactly through stock/sale/return/delete/concurrent writes; excess precision/nonfinite input rejects atomically. Inventory/two sale paths allow decimals; invalid drafts cannot complete stale values. Domain creation totals match existing SQL per-line cent rounding (12.50×.25→3.13), preserving stored invoice/debt/margin rules. All50originalSQL, signatures/live actor/staff checks and both frozen manifests preserved; one CLI-generated later migration.384old protected entries exact and4declared source changes; additive files pinned. Main220fc206/originalfiveCheads unchanged; no merge/deploy/production/new cost/PR closure.
+
+IntegratedG0identity40777141124remains FAILED Protected source path set changed; never relabeled or weakened. Explicit Cmanifest/adapter and full C5/C6acceptance remain required. Firsta547native snapshotSQLfailure and earlier successes remain source-bound; no native run attributed to documentation-only descendants. No independent review/full-sale-browser/whole-C/RC/Pilot/release acceptance. Historical inconsistent balances are preserved, not auto-corrected; hostile-history preflight failure/rollback remains unexercised. Overall integration_accepted=false.
+
+ONE NEXT: C3—forward composition of original49/50 with A+B+C2, preserving raw quantity/decimal schema/cent-policy and live actor/tenant/staff/grants, then C4and full C5. C2is Implemented+Tested on candidate only, not fixed-on-main. Final documentation/head preservation and claim handoff are recorded in55/70. Earlier notices are retained history.
+
+## C2 — fractional quantity implemented; native validation pending, 2026-10-28
+
+Owner explicitly requires fractional units (weight/metres), resolving C1 policy choice. Claim55/6481133997. Base5601d634, main220fc206 unchanged. Existing integration carries a bounded two-decimal candidate: exact numeric stock/item constraints without coercive typemod rounding, raw legacy-sale validation before writes, existing inventory form and both sale carts with shared quantity editor/helpers. CLI generated20261028213608_fractional_quantity_01.sql; prior50SQL/authorization/grants and unrelated source preserved. No old49/50 code imported, no C3/C4 change.
+
+Local18 quantity cases and syntax/locked formatting pass. Current native fresh51/populated50→51/Auth/atomic return/delete/concurrency and desktop/mobile component workflows are newly wired; actual outcomes must be recorded on this source before technical acceptance. Frozen A/B manifests unchanged; explicit C2 inventory permits only3known source changes and additive files, not a historical gate waiver. No independent review/C5full finance/RC/Pilot/release acceptance. No merge/deploy/production/new cost/closure. ONE NEXT: collect current native C2 evidence and fix any demonstrated issue, then C3forward financial composition; do not ask the resolved quantity choice again. Earlier notices below remain history.
+
+## C1 — financial reconciliation and diagnostic baseline prepared, 2026-10-28
+
+Owner continuation «استمر حسب الخطة», sole claim55/6480449800. Accepted main220fc206 remains unchanged; existing integration receives documentation/evidence only. Original27/35/39/49/50 stay open with unchanged heads/bases. C1 inventory/caller/order reconciliation and Gate0–3 packet complete; executable financial composition and C2–C7 acceptance are NOT complete.
+
+Source diagnosis: main50 plus original August2 produces order-dependent legacy sale and courier adapters; restore only through a later forward C3 correction preserving accepted live guards/grants. Current main UI/typeddb needs semantic integration, not whole-file replacement by old50. Actual callback9cases give5safe controls/4unsafe-boundary reproductions, including TTL/reload, pending-slot replacement and null-result clearing; synthetic transport/model, no stored DB proof.262 exact selective source records verified; not a full checkout/install/build.17original historical design/evidence Markdown blobs restored; code/test/SQL/workflow snapshots remain inert in replayZIP. No source388/50SQL/workflow/lock/formula/policy change. No new independent review or native financial acceptance.
+
+ONE NEXT: C2 quantity contract — does the product sell whole pieces only or also fractions by weight/length? Whole units are recommended for the existing integer-stock MVP; see changes/c1-reconciliation-2026-10-28/DECISION_C2.md. Do not silently round/widen schema or infer a protected financial policy. C3/C4 technical designs and C-interface test admission are prepared. Overall integration_accepted=false; financial/concurrency/restore/Pilot/product/RC/release remain open. No merge/deploy/production/new cost/PR closure. Final publication SHA, exact preservation and claim disposition are recorded in55/70. Earlier notices below are retained history.
+
 ## PACKAGE-B — owner-authorized merge and all15 requests settled, 2026-10-28
 
 Owner explicitly approved the concrete PR71 B merge/main-verification/coverage-settlement proposal. PR71 merged `36f99bf025341ef5dfc66b54b1cfe15ad92ffde5` with parents18700dee/086986fd; its actual tree83ccbf2dc504b4f51b1e1b3f84174b42da65862b equals the reviewed/tested086 source. All388 protected entries, both manifests and50SQL match on actual main. Postmerge Quality40764573247 SUCCESS with all actual job steps passed or normal conditional skips. Fresh exact-head ancestry verifies all15 originalBheads including sibling67; original branches/heads remain preserved.

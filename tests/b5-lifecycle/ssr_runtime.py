@@ -1,4 +1,4 @@
-"""B50 adapter preserving historical Cloudflare SSR/Auth UI and tracing assertions."""
+"""Candidate63 (frozen B50 + original41) adapter preserving historical Cloudflare SSR/Auth UI and tracing assertions."""
 import hashlib
 import json
 import os
@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "g01-acceptance"))
 from inventory import inventory, applied
 from guard_receipt import receipt as guard_receipt
 from egress_trace import collect as collect_trace, ProcessMap
+from candidate_evidence import unfinished_outline
 
 root=Path(os.environ['RUNNER_TEMP']);out=root/'g01-evidence';out.mkdir(exist_ok=True)
 record={'source_sha':os.environ['EXPECTED_SOURCE'],'verification_batch':'B5-COMPOSED-SSR-01','checks':[],'integration_accepted':False}
@@ -85,6 +86,13 @@ def stop():
             evidence['unmapped_nonloopback_tids']=sorted({e['tid'] for e in evidence['syscalls']['events']
                 if e.get('loopback') is False and e['tid'] not in mapped})
             evidence['trace_complete']=evidence['trace_complete'] and not evidence['unmapped_nonloopback_tids']
+            # Evidence only (candidate_evidence): which allowlisted call was left unfinished and whether its
+            # thread exited. Names and counts only; trace_complete above is unchanged.
+            try:
+                private=subprocess.run(['sudo','cat',str(Path('/tmp/g01-runtime')/(label+'-strace.log'))],capture_output=True,text=True,check=True,timeout=10).stdout
+                evidence['unfinished_outline']=unfinished_outline(private)
+            except Exception as error:
+                evidence['unfinished_outline']={'outline_failed':type(error).__name__}
         except Exception as error:
             evidence={'phase':label,'trace_failed':type(error).__name__,'lineage':lineage}
         (out/('egress-'+label+'.json')).write_text(json.dumps(evidence,indent=2)+'\n')
@@ -197,8 +205,8 @@ try:
     files=sorted(Path('supabase/migrations').glob('*.sql'))
     versions=json.loads(query('select json_agg(version order by version) from supabase_migrations.schema_migrations;'))
     inv=inventory()
-    check('original41_and_fixedB50_source_identity',inv['identity']['migration_count']==50)
-    check('exact_effective50_migrations',applied(inv['full_versions'],versions))
+    check('original41_fixedB50_and_candidate63_source_identity',inv['identity']['migration_count']==63 and inv['identity']['b50_migrations_preserved'] and inv['identity']['original41_migrations_preserved'])
+    check('exact_effective63_migrations',applied(inv['full_versions'],versions))
     check('initial_empty_finance_auth',all(int(query('select count(*) from public.'+t+';'))==0 for t in ['orders','products','payments','customers']) and query('select count(*) from auth.users;')=='0')
     actors=[]
     for label in ['A','B']:

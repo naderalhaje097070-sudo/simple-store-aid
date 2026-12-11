@@ -1,3 +1,10 @@
+import { CollectionRecovery } from "@/features/invoices/CollectionRecovery";
+import type { CollectionInput } from "@/lib/collection-operation";
+import { getSaleLineTotal, getSaleTotal } from "@/domain/finance/invoice-selectors";
+import { isQuantity, stepQuantity, sumQuantities, QUANTITY_ERROR } from "@/domain/finance/quantity";
+import { QuantityInput } from "@/features/shared/QuantityInput";
+import { SaleRecovery } from "@/features/sales/SaleRecovery";
+import { newSaleOperationId, saleErrorMessage } from "@/lib/sale-operation";
 import { createFileRoute, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import {
   useMemo,
@@ -183,7 +190,7 @@ type AppScreenContext = Omit<AppCtx, "addCustomerAsync" | "createSaleAsync" | "c
   closeDayAsync: ReturnType<typeof useCloseDay>["mutateAsync"];
 };
 
-type PaymentDetails = Omit<CreateSaleInput, "items" | "total">;
+type PaymentDetails = Omit<CreateSaleInput, "items" | "total" | "operationId" | "expectedActorId">;
 type PaymentSheetProps = Pick<AppScreenContext, "customers" | "couriers" | "addCustomerAsync"> & {
   subtotal: number;
   onClose: () => void;
@@ -220,7 +227,9 @@ function MongezzApp() {
   const collectDebtMut = useCollectDebt(tenantId);
   const settleCourierMut = useSettleCourier(tenantId);
   const updateCourierStateMut = useUpdateCourierState(tenantId);
-  const { data: dbDayCloses } = useDayCloses(tenantId);
+  const dayClosesQuery = useDayCloses(tenantId);
+  const { data: dbDayCloses } = dayClosesQuery;
+  const dayClosesRead = financialReadState(dayClosesQuery, !!tenantId, tenantQuery.isError);
   const closeDayMut = useCloseDay(tenantId);
   const { data: myRole } = useMyRole(tenantId);
   const tenantSettingsQuery = useTenant(tenantId);
@@ -256,6 +265,7 @@ function MongezzApp() {
       paymentsQuery.refetch(),
       expensesQuery.refetch(),
       tenantSettingsQuery.refetch(),
+      dayClosesQuery.refetch(),
     ]);
   };
 
@@ -276,6 +286,7 @@ function MongezzApp() {
   const periodFinancialReads =
     period === "day" ? [...allFinancialReads, tenantTimezoneRead] : allFinancialReads;
   const dayFinancialReads = [...allFinancialReads, tenantTimezoneRead];
+  const closeFinancialReads = [...dayFinancialReads, dayClosesRead];
 
   const [quickExpenseOpen, setQuickExpenseOpen] = useState(false);
   const [moneyDetailsOpen, setMoneyDetailsOpen] = useState(false);
@@ -292,7 +303,9 @@ function MongezzApp() {
   const todayKey = tenantTimezoneRead.hasData ? tenantTodayKey(tenantTz, new Date(clockNow)) : "";
   const dayCloses = dbDayCloses ?? [];
   const closedToday =
-    tenantTimezoneRead.complete && dayCloses.some((d) => d.closedFor === todayKey);
+    tenantTimezoneRead.complete && dayClosesRead.complete
+      ? dayCloses.some((d) => d.closedFor === todayKey)
+      : null;
   const setClosedToday = (_: boolean) => {};
   const [toast, setToast] = useState<string | null>(null);
 
@@ -350,7 +363,7 @@ function MongezzApp() {
     const collected = payP.reduce((s, pm) => s + pm.amount, 0);
     const grossProfit = sales - cogs;
     const netProfit = grossProfit - expenseTotal;
-    // Realized profit per-order (matches close_day RPC formula):
+    // Invoice-period paid-ratio estimate; distinct from payment-date close snapshots:
     // for each invoice take (price-cost)*qty * min(paid/total, 1)
     const realizedCogs = invP.reduce((s, i) => {
       const ratio = i.total > 0 ? Math.min(1, i.paid / i.total) : 0;
@@ -381,6 +394,7 @@ function MongezzApp() {
       netProfit,
       realizedProfit,
       realizedCogs,
+      realizedRevenue,
       customerDebts,
       unsettledCustody,
       inTransit,
@@ -512,6 +526,7 @@ function MongezzApp() {
     setPeriod,
     alerts,
     closedToday,
+    dayClosesRead,
     setClosedToday,
     dayCloses,
     tenantId,
@@ -519,7 +534,7 @@ function MongezzApp() {
     todayKey,
     tenantSettings,
     closeDayAsync: async (input: Parameters<ReturnType<typeof useCloseDay>["mutateAsync"]>[0]) => {
-      requireFinancialReads(dayFinancialReads);
+      requireFinancialReads(closeFinancialReads);
       return closeDayMut.mutateAsync(input);
     },
     go,
@@ -572,12 +587,7 @@ function MongezzApp() {
     createSaleAsync: (input: Parameters<ReturnType<typeof useCreateSale>["mutateAsync"]>[0]) =>
       createSaleMut.mutateAsync(input),
     deleteInvoiceAsync: (orderId: string) => deleteInvoiceMut.mutateAsync(orderId),
-    collectDebtAsync: async (input: {
-      orderId: string;
-      customerId?: string;
-      amount: number;
-      method: "cash" | "transfer";
-    }) => {
+    collectDebtAsync: async (input: CollectionInput) => {
       requireFinancialReads([financialReads.invoices]);
       return collectDebtMut.mutateAsync(input);
     },
@@ -668,6 +678,22 @@ function MongezzApp() {
           </div>
 
           <div className="mx-auto w-full max-w-md md:max-w-[1400px] md:px-6 lg:px-10 xl:px-14 min-h-screen md:min-h-0 bg-background relative pb-24 md:pb-10 shadow-sm md:shadow-none">
+            <SaleRecovery
+              tenantId={tenantId}
+              onRetry={createSaleMut.mutateAsync}
+              onOpen={(orderId) => {
+                setOpenInvoiceId(orderId);
+                go("invoice_detail");
+              }}
+            />
+            <CollectionRecovery
+              tenantId={tenantId}
+              onRetry={collectDebtMut.mutateAsync}
+              onOpen={(orderId) => {
+                setOpenInvoiceId(orderId);
+                go("invoice_detail");
+              }}
+            />
             {screen === "home" && <HomeScreen {...ctx} />}
             {screen === "invoices" &&
               financialScreen(<InvoicesScreen {...ctx} />, [financialReads.invoices])}
@@ -696,8 +722,8 @@ function MongezzApp() {
             {screen === "sale_quick" && <SaleQuickScreen {...ctx} />}
             {screen === "sale_success" && <SaleSuccessScreen {...ctx} />}
             {screen === "day_close" &&
-              financialScreen(<DayCloseScreen {...ctx} />, dayFinancialReads)}
-            {screen === "pilot" && financialScreen(<PilotScreen {...ctx} />, dayFinancialReads)}
+              financialScreen(<DayCloseScreen {...ctx} />, closeFinancialReads)}
+            {screen === "pilot" && financialScreen(<PilotScreen {...ctx} />, closeFinancialReads)}
 
             {!hideNav && (
               <div className="md:hidden">
@@ -947,7 +973,11 @@ function CourierCustodyScreen(p: AppScreenContext) {
           ? Number(markAmount)
           : 0;
     if (markMode === "delivered_partial" && (!amt || amt <= 0 || amt >= total)) return;
-    await p.updateCourierStateAsync({ orderId: markOrder.id, state: markMode, collected: amt });
+    await p.updateCourierStateAsync({
+      orderId: markOrder.id,
+      state: markMode,
+      collected: amt,
+    });
     setMarkOrder(null);
     setMarkMode(null);
     setMarkAmount("");
@@ -1506,15 +1536,24 @@ function ExpensesScreen(p: AppScreenContext) {
 /* --------------- SALE --------------- */
 type CartItem = { productId: string; qty: number };
 function SaleScreen(p: AppScreenContext) {
+  const operationId = useRef<string | null>(null);
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [invalidQuantityIds, setInvalidQuantityIds] = useState<string[]>([]);
+  const markQuantityInvalid = (id: string, invalid: boolean) =>
+    setInvalidQuantityIds((ids) =>
+      invalid ? (ids.includes(id) ? ids : [...ids, id]) : ids.filter((value) => value !== id),
+    );
+  const quantitiesValid = !cart.some((item) => invalidQuantityIds.includes(item.productId));
   const [q, setQ] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
   const [paySheet, setPaySheet] = useState(false);
   const [overStockMsg, setOverStockMsg] = useState<string | null>(null);
 
-  const subtotal = cart.reduce(
-    (s, c) => s + (p.products.find((pr: Product) => pr.id === c.productId)?.price ?? 0) * c.qty,
-    0,
+  const subtotal = getSaleTotal(
+    cart.map((item) => ({
+      price: p.products.find((product: Product) => product.id === item.productId)?.price ?? 0,
+      qty: item.qty,
+    })),
   );
 
   const add = (pr: Product) => {
@@ -1522,28 +1561,38 @@ function SaleScreen(p: AppScreenContext) {
     setCart((c) => {
       const ex = c.find((x) => x.productId === pr.id);
       if (ex) {
-        if (ex.qty + 1 > pr.stock) {
+        if (stepQuantity(ex.qty, 1) > pr.stock) {
           setOverStockMsg("المطلوب أكبر من المتوفر");
           setTimeout(() => setOverStockMsg(null), 1800);
           return c;
         }
         return c.map((x) => (x.productId === pr.id ? { ...x, qty: x.qty + 1 } : x));
       }
-      return [...c, { productId: pr.id, qty: 1 }];
+      return [...c, { productId: pr.id, qty: Math.min(1, pr.stock) }];
     });
   };
-  const setQty = (pid: string, qty: number) => {
+  const setQty = (pid: string, qty: number): boolean => {
+    if (!isQuantity(qty, true)) {
+      setOverStockMsg(QUANTITY_ERROR);
+      return false;
+    }
     const pr = p.products.find((x: Product) => x.id === pid)!;
     if (qty > pr.stock) {
       setOverStockMsg("المطلوب أكبر من المتوفر");
       setTimeout(() => setOverStockMsg(null), 1800);
-      return;
+      return false;
     }
+    markQuantityInvalid(pid, false);
     if (qty <= 0) setCart((c) => c.filter((x) => x.productId !== pid));
     else setCart((c) => c.map((x) => (x.productId === pid ? { ...x, qty } : x)));
+    return true;
   };
 
-  const filtered = p.products.filter((pr: Product) => !q || pr.name.includes(q));
+  // An inactive ("موقوف") product cannot be sold: the database rejects it with
+  // product_inactive, so it is not offered on the sale screens.
+  const filtered = p.products.filter(
+    (pr: Product) => pr.is_active !== false && (!q || pr.name.includes(q)),
+  );
 
   return (
     <div className="min-h-[100dvh] bg-background flex flex-col">
@@ -1652,20 +1701,27 @@ function SaleScreen(p: AppScreenContext) {
                   <div className="flex-1 text-sm">{pr.name}</div>
                   <div className="flex items-center gap-1">
                     <button
-                      onClick={() => setQty(ci.productId, ci.qty - 1)}
+                      onClick={() => setQty(ci.productId, stepQuantity(ci.qty, -1))}
                       className="w-7 h-7 rounded-full bg-muted flex items-center justify-center"
                     >
                       <Minus className="w-3.5 h-3.5" />
                     </button>
-                    <span className="w-7 text-center text-sm font-bold num">{ci.qty}</span>
+                    <QuantityInput
+                      value={ci.qty}
+                      onCommit={(qty) => setQty(ci.productId, qty)}
+                      onInvalidChange={(invalid) => markQuantityInvalid(ci.productId, invalid)}
+                    />
                     <button
-                      onClick={() => setQty(ci.productId, ci.qty + 1)}
+                      onClick={() => setQty(ci.productId, stepQuantity(ci.qty, 1))}
                       className="w-7 h-7 rounded-full bg-muted flex items-center justify-center"
                     >
                       <Plus className="w-3.5 h-3.5" />
                     </button>
                   </div>
-                  <Money v={pr.price * ci.qty} className="text-sm w-16 text-left" />
+                  <Money
+                    v={getSaleLineTotal({ price: pr.price, qty: ci.qty })}
+                    className="text-sm w-16 text-left"
+                  />
                 </div>
               );
             })}
@@ -1676,7 +1732,14 @@ function SaleScreen(p: AppScreenContext) {
               <Money v={subtotal} className="text-lg" />
             </div>
             <button
-              onClick={() => setPaySheet(true)}
+              aria-disabled={!quantitiesValid}
+              onClick={() => {
+                if (!quantitiesValid) {
+                  setOverStockMsg(QUANTITY_ERROR);
+                  return;
+                }
+                setPaySheet(true);
+              }}
               className="rounded-2xl bg-primary text-primary-foreground px-6 py-3 font-bold"
             >
               إتمام البيع
@@ -1711,6 +1774,7 @@ function SaleScreen(p: AppScreenContext) {
             });
             const cogs = items.reduce((s, it) => s + it.cost * it.qty, 0);
             const created = await p.createSaleAsync({
+              operationId: (operationId.current ??= newSaleOperationId()),
               items,
               total: subtotal,
               paid: d.paid,
@@ -1719,7 +1783,11 @@ function SaleScreen(p: AppScreenContext) {
               courierId: d.courierId,
               method: d.method,
             });
-            p.setLastSaleSummary({ total: subtotal, paid: d.paid, profit: subtotal - cogs });
+            p.setLastSaleSummary({
+              total: subtotal,
+              paid: d.paid,
+              profit: subtotal - cogs,
+            });
             p.setLastCreatedInvoiceId(created.orderId);
             p.setScreen("sale_success");
           }}
@@ -1747,6 +1815,7 @@ function PaymentSheet({
   const [newName, setNewName] = useState("");
   const [newPhone, setNewPhone] = useState("");
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
 
   const paid = status === "debt" ? 0 : status === "paid" ? subtotal : Number(paidStr || 0);
   const remaining = subtotal - paid;
@@ -1938,6 +2007,11 @@ function PaymentSheet({
           </div>
         </div>
 
+        {saveError && (
+          <div role="alert" className="rounded-xl bg-debt-soft p-3 text-sm text-debt">
+            {saveError}
+          </div>
+        )}
         <button
           disabled={!canSave || saving}
           aria-busy={saving}
@@ -1945,9 +2019,11 @@ function PaymentSheet({
             if (saving) return;
             if (!canSave || overpaid || paid > subtotal) return;
             setSaving(true);
+            setSaveError("");
             try {
               await onSave({ paid, customerId, delivery, courierId, method });
-            } catch {
+            } catch (error) {
+              setSaveError(saleErrorMessage(error));
               setSaving(false);
             }
           }}
@@ -2116,7 +2192,14 @@ function SaleSuccessScreen(p: AppScreenContext) {
 
 /* --------------- SALE QUICK (cash, full-paid, no customer) --------------- */
 function SaleQuickScreen(p: AppScreenContext) {
+  const operationId = useRef<string | null>(null);
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [invalidQuantityIds, setInvalidQuantityIds] = useState<string[]>([]);
+  const markQuantityInvalid = (id: string, invalid: boolean) =>
+    setInvalidQuantityIds((ids) =>
+      invalid ? (ids.includes(id) ? ids : [...ids, id]) : ids.filter((value) => value !== id),
+    );
+  const quantitiesValid = !cart.some((item) => invalidQuantityIds.includes(item.productId));
   const [q, setQ] = useState("");
   const [overStockMsg, setOverStockMsg] = useState<string | null>(null);
   const [bumpMsg, setBumpMsg] = useState<string | null>(null);
@@ -2128,7 +2211,12 @@ function SaleQuickScreen(p: AppScreenContext) {
   const pressFired = useRef(false);
 
   useEffect(() => {
-    const t = setTimeout(() => inputRef.current?.focus(), 60);
+    // Focus search only if the person has not already moved into another field:
+    // a late autofocus stole focus from the quantity field (CI trace, run 42807331130).
+    const t = setTimeout(() => {
+      const active = document.activeElement;
+      if (!active || active === document.body) inputRef.current?.focus();
+    }, 60);
     return () => clearTimeout(t);
   }, []);
 
@@ -2141,18 +2229,20 @@ function SaleQuickScreen(p: AppScreenContext) {
         if (seen.has(it.productId)) continue;
         seen.add(it.productId);
         const pr = p.products.find((x: Product) => x.id === it.productId);
-        if (pr && pr.stock > 0) out.push(pr);
+        if (pr && pr.stock > 0 && pr.is_active !== false) out.push(pr);
         if (out.length >= 6) break;
       }
     }
     return out;
   }, [p.invoices, p.products]);
 
-  const subtotal = cart.reduce(
-    (s, c) => s + (p.products.find((pr: Product) => pr.id === c.productId)?.price ?? 0) * c.qty,
-    0,
+  const subtotal = getSaleTotal(
+    cart.map((item) => ({
+      price: p.products.find((product: Product) => product.id === item.productId)?.price ?? 0,
+      qty: item.qty,
+    })),
   );
-  const totalQty = cart.reduce((s, c) => s + c.qty, 0);
+  const totalQty = sumQuantities(cart.map((item) => item.qty));
 
   const flashOver = (m: string) => {
     setOverStockMsg(m);
@@ -2168,7 +2258,7 @@ function SaleQuickScreen(p: AppScreenContext) {
     setCart((c) => {
       const ex = c.find((x) => x.productId === pr.id);
       const cur = ex?.qty ?? 0;
-      const next = Math.min(cur + n, pr.stock);
+      const next = Math.min(stepQuantity(cur, n), pr.stock);
       if (next === cur) {
         flashOver("المطلوب أكبر من المتوفر");
         return c;
@@ -2186,14 +2276,20 @@ function SaleQuickScreen(p: AppScreenContext) {
     flashBump("أُضيف ×5");
   };
 
-  const setQty = (pid: string, qty: number) => {
+  const setQty = (pid: string, qty: number): boolean => {
+    if (!isQuantity(qty, true)) {
+      setOverStockMsg(QUANTITY_ERROR);
+      return false;
+    }
     const pr = p.products.find((x: Product) => x.id === pid)!;
     if (qty > pr.stock) {
       flashOver("المطلوب أكبر من المتوفر");
-      return;
+      return false;
     }
+    markQuantityInvalid(pid, false);
     if (qty <= 0) setCart((c) => c.filter((x) => x.productId !== pid));
     else setCart((c) => c.map((x) => (x.productId === pid ? { ...x, qty } : x)));
+    return true;
   };
 
   const bumpLast = () => {
@@ -2219,19 +2315,34 @@ function SaleQuickScreen(p: AppScreenContext) {
     if (pressTimer.current) clearTimeout(pressTimer.current);
   };
 
-  const filtered = p.products.filter((pr: Product) => !q || pr.name.includes(q));
+  // An inactive ("موقوف") product cannot be sold: the database rejects it with
+  // product_inactive, so it is not offered on the sale screens.
+  const filtered = p.products.filter(
+    (pr: Product) => pr.is_active !== false && (!q || pr.name.includes(q)),
+  );
 
   const save = async () => {
+    if (!quantitiesValid) {
+      flashOver(QUANTITY_ERROR);
+      return;
+    }
     if (saving) return;
     if (cart.length === 0 || subtotal <= 0) return;
     setSaving(true);
     try {
       const items: InvoiceItem[] = cart.map((c) => {
         const pr = p.products.find((x: Product) => x.id === c.productId)!;
-        return { productId: pr.id, name: pr.name, qty: c.qty, price: pr.price, cost: pr.cost };
+        return {
+          productId: pr.id,
+          name: pr.name,
+          qty: c.qty,
+          price: pr.price,
+          cost: pr.cost,
+        };
       });
       const cogs = items.reduce((s, it) => s + it.cost * it.qty, 0);
       const created = await p.createSaleAsync({
+        operationId: (operationId.current ??= newSaleOperationId()),
         items,
         total: subtotal,
         paid: subtotal,
@@ -2239,11 +2350,16 @@ function SaleQuickScreen(p: AppScreenContext) {
         method: "cash" as const,
       });
       const elapsedMs = Math.round(performance.now() - startedAt.current);
-      p.setLastSaleSummary({ total: subtotal, paid: subtotal, profit: subtotal - cogs, elapsedMs });
+      p.setLastSaleSummary({
+        total: subtotal,
+        paid: subtotal,
+        profit: subtotal - cogs,
+        elapsedMs,
+      });
       p.setLastCreatedInvoiceId(created.orderId);
       p.setScreen("sale_success");
-    } catch {
-      p.showToast?.("تعذّر حفظ الفاتورة — حاول مرة أخرى");
+    } catch (error) {
+      p.showToast?.(saleErrorMessage(error));
       setSaving(false);
     }
   };
@@ -2371,22 +2487,29 @@ function SaleQuickScreen(p: AppScreenContext) {
                   <div className="flex-1 text-sm truncate min-w-0">{pr.name}</div>
                   <div className="flex items-center gap-1 shrink-0">
                     <button
-                      onClick={() => setQty(ci.productId, ci.qty - 1)}
+                      onClick={() => setQty(ci.productId, stepQuantity(ci.qty, -1))}
                       className="w-7 h-7 rounded-full bg-muted flex items-center justify-center"
                       aria-label="نقص"
                     >
                       <Minus className="w-3 h-3" />
                     </button>
-                    <span className="w-6 text-center text-xs font-bold num">{ci.qty}</span>
+                    <QuantityInput
+                      value={ci.qty}
+                      onCommit={(qty) => setQty(ci.productId, qty)}
+                      onInvalidChange={(invalid) => markQuantityInvalid(ci.productId, invalid)}
+                    />
                     <button
-                      onClick={() => setQty(ci.productId, ci.qty + 1)}
+                      onClick={() => setQty(ci.productId, stepQuantity(ci.qty, 1))}
                       className="w-7 h-7 rounded-full bg-muted flex items-center justify-center"
                       aria-label="زيادة"
                     >
                       <Plus className="w-3 h-3" />
                     </button>
                   </div>
-                  <Money v={pr.price * ci.qty} className="text-xs w-14 text-left shrink-0 num" />
+                  <Money
+                    v={getSaleLineTotal({ price: pr.price, qty: ci.qty })}
+                    className="text-xs w-14 text-left shrink-0 num"
+                  />
                 </div>
               );
             })}
@@ -2416,7 +2539,7 @@ function SaleQuickScreen(p: AppScreenContext) {
                   <span className="text-sm">إصدار الفاتورة</span>
                   <span className="flex items-center gap-2 text-[12px] opacity-95">
                     <span className="num">{totalQty}</span>
-                    <span className="opacity-60">قطعة ·</span>
+                    <span className="opacity-60">وحدة ·</span>
                     <span className="num font-extrabold text-base">{fmt(subtotal)}</span>
                     <span className="text-[10px] opacity-80">د.ل</span>
                   </span>
@@ -2441,6 +2564,7 @@ function SaleQuickScreen(p: AppScreenContext) {
 
 /* --------------- DAY CLOSE --------------- */
 function DayCloseScreen(p: AppScreenContext) {
+  const savedClose = p.dayCloses.find((close) => close.closedFor === p.todayKey);
   // Day close always reflects TODAY only — independent of dashboard period filter.
   // This matches the close_day RPC which computes today's snapshot server-side.
   const tenantTz: string = p.tenantTz ?? "Africa/Tripoli";
@@ -2456,7 +2580,8 @@ function DayCloseScreen(p: AppScreenContext) {
     const sales = invs.reduce((s, i) => s + i.total, 0);
     const collected = pays.reduce((s, pm) => s + pm.amount, 0);
     const expenseTotal = exps.reduce((s, e) => s + e.amount, 0);
-    // Mirror close_day RPC: cash-basis profit allocated by today's payments.
+    // Preview the net reporting projection: payment-date margin minus expenses.
+    // Legacy close_day.realized_profit itself remains before expenses.
     // For each payment today linked to an order, take payment.amount/order.total
     // multiplied by the order's item-margin sum, then subtract today's expenses.
     const invById = new Map<string, Invoice>((p.invoices ?? []).map((i: Invoice) => [i.id, i]));
@@ -2554,6 +2679,16 @@ function DayCloseScreen(p: AppScreenContext) {
           )}
         </div>
 
+        {savedClose && (
+          <div className="rounded-2xl bg-card border border-border px-4 divide-y divide-border">
+            <Row
+              label="هامش التحصيل المحفوظ قبل المصروفات"
+              v={savedClose.realizedMarginBeforeExpenses}
+            />
+            <Row label="صافي ربح التحصيل المحفوظ بعد المصروفات" v={savedClose.realizedNetProfit} />
+          </div>
+        )}
+
         <div className="rounded-2xl bg-success-soft border border-success/20 p-4">
           <div className="text-xs text-muted-foreground">صافي الكاش اليوم</div>
           <Money
@@ -2581,6 +2716,7 @@ function DayCloseScreen(p: AppScreenContext) {
           ) : (
             <button
               disabled={
+                !p.dayClosesRead.complete ||
                 !p.tenantTimezoneRead.complete ||
                 !Object.values(p.financialReads).every((read) => read.complete)
               }

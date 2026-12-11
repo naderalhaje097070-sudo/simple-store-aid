@@ -15,6 +15,87 @@ out = root/'g01-evidence'
 out.mkdir(exist_ok=True)
 receipt = {'source_sha': os.environ['EXPECTED_SOURCE'], 'kind': args.kind}
 if args.kind == 'identity':
+    # Release gate (tests/release/gate.py) replaces the chained per-stage byte
+    # manifests: exact tested commit, clean checkout, every origin/main migration
+    # byte-identical, new migrations ordered after it. Owner approval for
+    # acceptance-defining and financial-core paths is enforced on PRs into main.
+    if Path('tests/release/gate.py').exists():
+        import sys
+        sys.path.insert(0, str(Path('tests/release').resolve()))
+        from gate import verify
+        receipt.update(verify(Path.cwd()))
+        (out/'identity.json').write_text(json.dumps(receipt,indent=2)+'\n')
+        print(json.dumps(receipt));raise SystemExit(0)
+    if Path('tests/c5-journey/profit-source.json').exists():
+        import sys
+        sys.path.insert(0, str(Path('tests/c5-journey').resolve()))
+        from profit_identity import verify
+        receipt.update(verify(Path.cwd()))
+        (out/'identity.json').write_text(json.dumps(receipt,indent=2)+'\n')
+        print(json.dumps(receipt));raise SystemExit(0)
+    if Path('tests/c5-journey/source.json').exists():
+        import sys
+        sys.path.insert(0, str(Path('tests/c5-journey').resolve()))
+        from journey_identity import verify
+        receipt.update(verify(Path.cwd()))
+        (out/'identity.json').write_text(json.dumps(receipt,indent=2)+'\n')
+        print(json.dumps(receipt));raise SystemExit(0)
+    if Path('tests/c5-restore-independent/source.json').exists():
+        import sys
+        sys.path.insert(0, str(Path('tests/c5-restore-independent').resolve()))
+        from identity import verify
+        receipt.update(verify(Path.cwd()))
+        (out/'identity.json').write_text(json.dumps(receipt,indent=2)+'\n')
+        print(json.dumps(receipt));raise SystemExit(0)
+    if Path('tests/c5-restore/source.json').exists():
+        import sys
+        sys.path.insert(0, str(Path('tests/c5-restore').resolve()))
+        from restore_identity import verify
+        receipt.update(verify(Path.cwd()))
+        (out/'identity.json').write_text(json.dumps(receipt,indent=2)+'\n')
+        print(json.dumps(receipt));raise SystemExit(0)
+    if Path('tests/c5-collection/source.json').exists():
+        import sys
+        sys.path.insert(0, str(Path('tests/c5-collection').resolve()))
+        from collection_identity import verify
+        receipt.update(verify(Path.cwd()))
+        (out/'identity.json').write_text(json.dumps(receipt,indent=2)+'\n')
+        print(json.dumps(receipt));raise SystemExit(0)
+    if Path('tests/c5-finance/source.json').exists():
+        import sys
+        sys.path.insert(0, str(Path('tests/c5-finance').resolve()))
+        from identity import verify
+        receipt.update(verify(Path.cwd()))
+        (out/'identity.json').write_text(json.dumps(receipt,indent=2)+'\n')
+        print(json.dumps(receipt));raise SystemExit(0)
+    if Path('tests/c5-acceptance/source.json').exists():
+        import sys
+        sys.path.insert(0, str(Path('tests/c5-acceptance').resolve()))
+        from identity import verify
+        receipt.update(verify(Path.cwd()))
+        (out/'identity.json').write_text(json.dumps(receipt,indent=2)+'\n')
+        print(json.dumps(receipt));raise SystemExit(0)
+    if Path('tests/sec-dep-20261102/source.json').exists():
+        import sys
+        sys.path.insert(0, str(Path('tests/sec-dep-20261102').resolve()))
+        from sec_identity import verify
+        receipt.update(verify(Path.cwd()))
+        (out/'identity.json').write_text(json.dumps(receipt,indent=2)+'\n')
+        print(json.dumps(receipt));raise SystemExit(0)
+    if Path('tests/c4-sale/source.json').exists():
+        import sys
+        sys.path.insert(0, str(Path('tests/c4-sale').resolve()))
+        from identity import verify
+        receipt.update(verify(Path.cwd()))
+        (out/'identity.json').write_text(json.dumps(receipt,indent=2)+'\n')
+        print(json.dumps(receipt));raise SystemExit(0)
+    if Path('tests/c-source/manifest.json').exists():
+        import sys
+        sys.path.insert(0, str(Path('tests/c-source').resolve()))
+        from c_identity import verify
+        receipt.update(verify(Path.cwd()))
+        (out/'identity.json').write_text(json.dumps(receipt,indent=2)+'\n')
+        print(json.dumps(receipt));raise SystemExit(0)
     if Path('tests/g01-acceptance/integrated-source.json').exists():
         from integrated_identity import verify
         receipt.update(verify(Path.cwd()))
@@ -90,3 +171,5 @@ elif args.kind == 'lint':
 print(json.dumps({k:v for k,v in receipt.items() if k not in ['audit_records','files_with_diagnostics','rule_counts']}))
 # Do not convert CLI audit/lint failures into a successful gate.
 raise SystemExit(result.returncode)
+
+

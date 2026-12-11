@@ -1,178 +1,225 @@
 name: Integrated G0 verification
-'on':
+"on":
   push:
     branches:
-    - integration/g0-g1-reconcile-2026-10-18
+      - integration/g0-g1-reconcile-2026-10-18
     paths:
-    - src/**
-    - tests/**
-    - scripts/**
-    - config/**
-    - package.json
-    - bun.lock
-    - .github/workflows/integration-verification.yml
+      - src/**
+      - tests/**
+      - scripts/**
+      - config/**
+      - package.json
+      - bun.lock
+      - .github/workflows/integration-verification.yml
+  # No path filter: every PR into main or integration reports the required checks.
   pull_request:
     branches:
-    - main
+      - main
+      - integration/g0-g1-reconcile-2026-10-18
     types:
-    - opened
-    - synchronize
-    - reopened
-    paths:
-    - src/**
-    - config/**
-    - scripts/**
-    - tests/**
-    - supabase/migrations/**
-    - package.json
-    - bun.lock
-    - vite.config.ts
-    - tsconfig.json
-    - .github/workflows/**
+      - opened
+      - synchronize
+      - reopened
 permissions:
   contents: read
 jobs:
   quality:
+    # Distinct required-check name (quality.yml also has a job called quality).
+    name: integrated-quality
     runs-on: ubuntu-latest
     steps:
-    - name: Checkout
-      uses: actions/checkout@v4
-      with:
-        fetch-depth: 0
-        ref: ${{ github.event.pull_request.head.sha || github.sha }}
-        persist-credentials: false
-    - name: Setup Bun
-      uses: oven-sh/setup-bun@v2
-      with:
-        bun-version: 1.2.14
-    - name: Install dependencies
-      run: bun install --frozen-lockfile
-    - name: Check reviewed generated source formatting
-      run: node scripts/format-generated.mjs --check
-    - name: Exact integrated source identity and fail-closed mutations
-      run: 'python tests/g01-acceptance/capture.py identity
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.2.14
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Check reviewed generated source formatting
+        run: node scripts/format-generated.mjs --check
+      - name: Exact integrated source identity and fail-closed mutations
+        run: "python tests/g01-acceptance/capture.py identity
 
-        python tests/g01-acceptance/test_integrated_identity.py'
-    - name: Typecheck
-      run: bun run typecheck
-    - name: Full repository lint including CommonJS and ESM
-      shell: bash
-      run: 'set -euo pipefail
+          python tests/g01-acceptance/test_integrated_identity.py
 
-        bun run lint 2>&1 | tee /tmp/lint.log
+          python tests/c-source/test_identity.py"
+      - name: Candidate63 identity with frozen B50/original41 and B5 stage contracts
+        # Item 3.4: B5 lifecycle and B50 natural expiry do not run on PRs into integration;
+        # this runs their identity layer and stage contracts on every PR. Additive only.
+        run: |
+          PYTHONDONTWRITEBYTECODE=1 python tests/b5-lifecycle/inventory.py > "$RUNNER_TEMP/candidate63-inventory.json"
+          PYTHONDONTWRITEBYTECODE=1 python tests/g01-acceptance/test_candidate_identity.py -v
+          PYTHONDONTWRITEBYTECODE=1 python tests/b5-lifecycle/test_contract.py -v
+      - name: C4 source admission mutation contracts
+        run: python tests/c4-sale/test_identity.py
+      - name: SEC 20261102 exact graph installed engine and negative controls
+        run: |
+          python tests/sec-dep-20261102/test_identity.py
+          # 20261102 graph contract: unchanged verifier and all 16 controls, on the exact
+          # 50530716 -> 2e4c8cc delta it reviewed (later deltas are admitted below).
+          hist="$RUNNER_TEMP/sec-20261102-history"; mkdir -p "$hist"
+          git show 50530716ab3163199de4187d3776356a49813dda:package.json > "$hist/baseline-package.json"
+          git show 50530716ab3163199de4187d3776356a49813dda:bun.lock > "$hist/baseline-bun.lock"
+          git show 2e4c8cce6b0c01bc4a99b81412cb43f1c641b24d:package.json > "$hist/package.json"
+          git show 2e4c8cce6b0c01bc4a99b81412cb43f1c641b24d:bun.lock > "$hist/bun.lock"
+          python tests/sec-dep-20261102/test_graph.py "$hist"
+          # SEC-DEP-HONO-01 contract: unchanged verifier and all 24 controls, on the exact
+          # 2e4c8cc -> b32d591 delta it reviewed (the later main sync is admitted below).
+          h16="$RUNNER_TEMP/sec-20261116-history"; mkdir -p "$h16"
+          git show b32d59165941f8b09555fa646c206dc41a6fc192:package.json > "$h16/package.json"
+          git show b32d59165941f8b09555fa646c206dc41a6fc192:bun.lock > "$h16/bun.lock"
+          python tests/sec-dep-20261116/test_graph.py "$h16"
+          # SEC-DEP-C6-MAIN contract: unchanged verifier and all 24 controls, on the exact
+          # b32d591 -> 183dc50 delta it reviewed (the later advisory patch is admitted below).
+          hc6="$RUNNER_TEMP/sec-c6-main-history"; mkdir -p "$hc6"
+          git show 183dc50d5d3a4f9b42a883f4b3acd28503866aeb:package.json > "$hc6/package.json"
+          git show 183dc50d5d3a4f9b42a883f4b3acd28503866aeb:bun.lock > "$hc6/bun.lock"
+          python tests/sec-dep-c6-main/test_graph.py "$hc6"
+          # Prove the preceding approved dependency delta on its immutable inputs.
+          h10="$RUNNER_TEMP/sec-20261210-history"; mkdir -p "$h10"
+          git show 6527c41a8f2240313f44082c913bb212c9451c93:package.json > "$h10/package.json"
+          git show 6527c41a8f2240313f44082c913bb212c9451c93:bun.lock > "$h10/bun.lock"
+          python tests/sec-dep-20261210/graph.py "$h10"
+          python tests/sec-dep-20261210/test_graph.py "$h10"
+          python tests/sec-dep-20261210-glob/graph.py "$h10" --installed
+          python tests/sec-dep-20261210-glob/test_graph.py "$h10"
+          python tests/sec-dep-20261102/installed.py
+          python tests/sec-dep-20261102/test_installed.py
+          node --test tests/sec-dep-20261102/contracts.cjs
+      - name: Typecheck
+        run: bun run typecheck
+      - name: Full repository lint including CommonJS and ESM
+        shell: bash
+        run: "set -euo pipefail
 
-        '
-    - name: Read-only existing CI policy contract
-      run: bun tests/gate4/sec-ci/probe.ts
-    - name: Unit tests
-      run: bun run test:unit
-    - name: Type erasure and actual hook callback wire replay
-      run: 'node --test tests/b-dependency/webhook-bridge.test.cjs
+          bun run lint 2>&1 | tee /tmp/lint.log
 
-        node --test tests/account-lifecycle/webhook_handler.test.cjs
+          "
+      - name: Read-only existing CI policy contract
+        run: bun tests/gate4/sec-ci/probe.ts
+      - name: Unit tests
+        run: bun run test:unit
+      - name: Type erasure and actual hook callback wire replay
+        run: "node --test tests/b-dependency/webhook-bridge.test.cjs
 
-        node tests/g0-integrated-types/runtime.cjs
+          node --test tests/account-lifecycle/webhook_handler.test.cjs
 
-        '
-    - name: Build entry failure and forwarding contracts
-      run: python tests/g0-integrated-types/test_build_entry.py
-    - name: Focused foundation read and CI regressions
-      run: 'node tests/app-financial-read/build.mjs "$RUNNER_TEMP/app-financial-read"
+          node --test tests/c4-sale/contracts.test.cjs
 
-        node tests/app-financial-read/replay.mjs "$RUNNER_TEMP/app-financial-read"
+          node --test tests/g0-node-server/contracts.test.cjs
 
-        node tests/trial-status/replay.mjs "$RUNNER_TEMP/trial-status"
+          mkdir -p $RUNNER_TEMP/g0-node-server-evidence && mv evidence/g0-node-server $RUNNER_TEMP/g0-node-server-evidence/ && rmdir evidence
 
-        node tests/day-close-clock/replay.mjs "$RUNNER_TEMP/day-close-clock"
+          node tests/sec-dep-20261029/regressions.cjs
 
-        python tests/test_changed_lint.py "$RUNNER_TEMP/changed-lint"
+          node --test tests/g0-integrated-types/current-contracts.test.cjs
 
-        '
-    - name: Offline server environment boundary
-      run: bun tests/gate4/sec-env/server-boundary.ts
-    - name: Setup Python for browser containment regression
-      uses: actions/setup-python@v5
-      with:
-        python-version: '3.12'
-    - name: Install pinned browser test tooling
-      run: 'python -m pip install -r tests/gate4/sec-env/requirements.txt
+          "
+      - name: Build entry failure and forwarding contracts
+        run: python tests/g0-integrated-types/test_build_entry.py
+      - name: Focused foundation read and CI regressions
+        run: 'node tests/app-financial-read/build.mjs "$RUNNER_TEMP/app-financial-read"
 
-        python -m playwright install chromium --only-shell --with-deps
+          node tests/app-financial-read/replay.mjs "$RUNNER_TEMP/app-financial-read"
 
-        '
-    - name: Verify browser redirect, WebSocket and origin containment
-      env:
-        PYTHONDONTWRITEBYTECODE: '1'
-      run: python tests/gate4/sec-env/browser-network.py
-    - name: Actual financial read UI and export regression
-      run: python tests/app-financial-read/browser.py "$RUNNER_TEMP/app-financial-read"
-    - name: Build from mode-specific env file
-      shell: bash
-      run: "set -euo pipefail\ntrap 'rm -f .env.sec-env-contract' EXIT\ncat > .env.sec-env-contract <<'EOF'\nMONGEZZ_DEPLOY_TARGET=ci\n\
-        VITE_SUPABASE_URL=http://127.0.0.1:54321\nVITE_SUPABASE_PUBLISHABLE_KEY=quality-env-file-placeholder\nVITE_SUPABASE_PROJECT_ID=quality-env-file\n\
-        EOF\n\nenv \\\n  -u MONGEZZ_DEPLOY_TARGET \\\n  -u VITE_SUPABASE_URL \\\n  -u VITE_SUPABASE_PUBLISHABLE_KEY\
-        \ \\\n  -u VITE_SUPABASE_PROJECT_ID \\\n  node scripts/build.mjs --mode sec-env-contract\n"
-    - name: Build
-      env:
-        MONGEZZ_DEPLOY_TARGET: ci
-        VITE_SUPABASE_URL: http://127.0.0.1:54321
-        VITE_SUPABASE_PUBLISHABLE_KEY: quality-build-placeholder
-        VITE_SUPABASE_PROJECT_ID: quality-build
-      run: bun run build
-    - name: Verify generation leaves tracked application files intact
-      run: git diff --exit-code --
-    - name: Recheck complete protected source after both builds
-      run: python tests/g01-acceptance/capture.py identity
-    - name: Upload quality diagnostics
-      if: always()
-      uses: actions/upload-artifact@v4
-      with:
-        name: quality-diagnostics
-        path: '/tmp/lint-files.txt
+          node tests/trial-status/replay.mjs "$RUNNER_TEMP/trial-status"
 
-          /tmp/lint.log
+          node tests/day-close-clock/replay.mjs "$RUNNER_TEMP/day-close-clock"
 
-          ${{ runner.temp }}/app-financial-read/browser.json
-
-          ${{ runner.temp }}/app-financial-read/replay.json
+          python tests/test_changed_lint.py "$RUNNER_TEMP/changed-lint"
 
           '
-        if-no-files-found: warn
-    - name: Upload source identity receipt
-      if: always()
-      uses: actions/upload-artifact@v4
-      with:
-        name: integration-source-identity
-        path: ${{ runner.temp }}/g01-evidence/identity.json
-        retention-days: 7
-        if-no-files-found: warn
+      - name: Offline server environment boundary
+        run: bun tests/gate4/sec-env/server-boundary.ts
+      - name: Setup Python for browser containment regression
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned browser test tooling
+        run: "python -m pip install -r tests/gate4/sec-env/requirements.txt
+
+          python -m playwright install chromium --only-shell --with-deps
+
+          "
+      - name: Verify browser redirect, WebSocket and origin containment
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python tests/gate4/sec-env/browser-network.py
+      - name: Actual financial read UI and export regression
+        run: python tests/app-financial-read/browser.py "$RUNNER_TEMP/app-financial-read"
+      - name: Build from mode-specific env file
+        shell: bash
+        run:
+          "set -euo pipefail\ntrap 'rm -f .env.sec-env-contract' EXIT\ncat > .env.sec-env-contract <<'EOF'\nMONGEZZ_DEPLOY_TARGET=ci\n\
+          VITE_SUPABASE_URL=http://127.0.0.1:54321\nVITE_SUPABASE_PUBLISHABLE_KEY=quality-env-file-placeholder\nVITE_SUPABASE_PROJECT_ID=quality-env-file\n\
+          EOF\n\nenv \\\n  -u MONGEZZ_DEPLOY_TARGET \\\n  -u VITE_SUPABASE_URL \\\n  -u VITE_SUPABASE_PUBLISHABLE_KEY\
+          \ \\\n  -u VITE_SUPABASE_PROJECT_ID \\\n  node scripts/build.mjs --mode sec-env-contract\n"
+      - name: Build
+        env:
+          MONGEZZ_DEPLOY_TARGET: ci
+          VITE_SUPABASE_URL: http://127.0.0.1:54321
+          VITE_SUPABASE_PUBLISHABLE_KEY: quality-build-placeholder
+          VITE_SUPABASE_PROJECT_ID: quality-build
+        run: bun run build
+      - name: Verify generation leaves tracked application files intact
+        run: git diff --exit-code --
+      - name: Recheck complete protected source after both builds
+        run: python tests/g01-acceptance/capture.py identity
+      - name: Upload quality diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-diagnostics
+          path: "/tmp/lint-files.txt
+
+            /tmp/lint.log
+
+            ${{ runner.temp }}/app-financial-read/browser.json
+
+            ${{ runner.temp }}/app-financial-read/replay.json
+
+            "
+          if-no-files-found: warn
+      - name: Upload source identity receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-source-identity
+          path: ${{ runner.temp }}/g01-evidence/identity.json
+          retention-days: 7
+          if-no-files-found: warn
     timeout-minutes: 15
     env:
       EXPECTED_SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
-      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONDONTWRITEBYTECODE: "1"
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-    - uses: actions/checkout@v4
-      with:
-        ref: ${{ github.event.pull_request.head.sha || github.sha }}
-        persist-credentials: false
-        fetch-depth: 0
-    - uses: oven-sh/setup-bun@v2
-      with:
-        bun-version: 1.4.0
-    - name: Complete supported audit with actual exit preserved
-      shell: bash
-      run: 'set -euo pipefail
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+      - name: Complete supported audit with actual exit preserved
+        shell: bash
+        run: "set -euo pipefail
 
-        bun audit --json 2>&1 | tee /tmp/integration-audit.log
+          bun audit --json 2>&1 | tee /tmp/integration-audit.log
 
-        '
-    - name: Upload complete audit output
-      if: always()
-      uses: actions/upload-artifact@v4
-      with:
-        name: integration-full-audit
-        path: /tmp/integration-audit.log
-        retention-days: 7
+          "
+      - name: Upload complete audit output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-full-audit
+          path: /tmp/integration-audit.log
+          retention-days: 7

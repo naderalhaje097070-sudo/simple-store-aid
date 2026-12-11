@@ -1,0 +1,50 @@
+diff --git a/dist/commonjs/index.d.ts b/dist/commonjs/index.d.ts
+index c7aa74908090c05a8543f85a3193149e0ae29c85..d2d41b20efdb11edcf714a1f8453c3f295e8a17b 100644
+--- a/dist/commonjs/index.d.ts
++++ b/dist/commonjs/index.d.ts
+@@ -198,4 +198,5 @@ export declare class Minimatch {
+ export { escape } from './escape.js';
+ export { unescape } from './unescape.js';
+ export type { Form };
+-//# sourceMappingURL=index.d.ts.map
+\ No newline at end of file
++//# sourceMappingURL=index.d.ts.map
++export default minimatch;
+diff --git a/dist/commonjs/index.js b/dist/commonjs/index.js
+index 88f794e6d0f4cca0f1854c67171c41d64a9adbad..d363cbe38d74a6151357a9a11b29031077629cd7 100644
+--- a/dist/commonjs/index.js
++++ b/dist/commonjs/index.js
+@@ -1896,4 +1896,6 @@ Object.defineProperty(exports, "unescape", { enumerable: true, get: function ()
+ exports.minimatch.Minimatch = Minimatch;
+ exports.minimatch.escape = escape_js_1.escape;
+ exports.minimatch.unescape = unescape_js_1.unescape;
+-//# sourceMappingURL=index.js.map
+\ No newline at end of file
++//# sourceMappingURL=index.js.map
++// MONJEZ proposal: preserve legacy CommonJS callable/default interop.
++module.exports = Object.assign(exports.minimatch, exports);
+diff --git a/dist/esm/index.d.ts b/dist/esm/index.d.ts
+index c7aa74908090c05a8543f85a3193149e0ae29c85..d2d41b20efdb11edcf714a1f8453c3f295e8a17b 100644
+--- a/dist/esm/index.d.ts
++++ b/dist/esm/index.d.ts
+@@ -198,4 +198,5 @@ export declare class Minimatch {
+ export { escape } from './escape.js';
+ export { unescape } from './unescape.js';
+ export type { Form };
+-//# sourceMappingURL=index.d.ts.map
+\ No newline at end of file
++//# sourceMappingURL=index.d.ts.map
++export default minimatch;
+diff --git a/dist/esm/index.js b/dist/esm/index.js
+index 82c1d2f138d3c21d58be7e288af215c43c737e65..bf04d5827978570f75a619c3e0862ff0e8d8a8f0 100644
+--- a/dist/esm/index.js
++++ b/dist/esm/index.js
+@@ -1885,4 +1885,6 @@ export { unescape } from './unescape.js';
+ minimatch.Minimatch = Minimatch;
+ minimatch.escape = escape;
+ minimatch.unescape = unescape;
+-//# sourceMappingURL=index.js.map
+\ No newline at end of file
++//# sourceMappingURL=index.js.map
++// MONJEZ proposal: preserve legacy default import interop.
++export default minimatch;

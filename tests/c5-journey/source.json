@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "scope": "C5-FULL-JOURNEY-01",
+  "repository": "naderalhaje097070-sudo/simple-store-aid",
+  "base_source": "d5c5566228f78c3b8f76e3aa721521244affd05a",
+  "changes": {
+    "tests/g01-acceptance/capture.py": {
+      "before": "bb2b1094ef6c34e0c463b83fe8332c45ede8fc9d",
+      "after": "d1496c7c6a06c8919e12ba043efe9005a70af72a"
+    }
+  },
+  "additions": {
+    "tests/c5-journey/journey_identity.py": "abf8d9b1927074c2154bab41f6b5d67cafabc4a4",
+    "tests/c5-journey/test_identity.py": "ce5cb1dcd890490e4f4d36b3eb67bc1390a699d2",
+    "tests/c5-journey/client.ts": "97a5c587fd660dd293dfa7e58540ccee4d0e16ab",
+    "tests/c5-journey/fixture.tsx": "5690d8a50cf3d9ba380fdd92e20482c4278eb717",
+    "tests/c5-journey/index.html": "c762aff8df68d7a9985440ba68cc0490a6282078",
+    "tests/c5-journey/build.mjs": "828ce631c1bdc1fa26ceaf8f6ca12003c8083b8f",
+    "tests/c5-journey/browser.py": "a301cb78973a4453ec6a3669b1aae91b78b8d431",
+    "tests/c5-journey/native.py": "af59a1f04eddccc7afe8812c2f7a3d8850cce4f8",
+    ".github/workflows/c5-journey.yml": "f6052eacb0cc983f92590b6b704392eec636144d"
+  }
+}

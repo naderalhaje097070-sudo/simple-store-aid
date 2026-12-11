@@ -1,3 +1,19 @@
+import { decodeDayCloseReports, type DBDayClose } from "@/lib/day-close-report";
+export type { DBDayClose } from "@/lib/day-close-report";
+import { isQuantity, QUANTITY_ERROR } from "@/domain/finance/quantity";
+import {
+  executeCollection,
+  CollectionOperationError,
+  type CollectionInput,
+} from "@/lib/collection-operation";
+import {
+  executeSale,
+  saleScope,
+  SALE_ENVIRONMENT,
+  SaleOperationError,
+  validateSaleInput,
+  type SaleInput,
+} from "@/lib/sale-operation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -17,8 +33,16 @@ type RpcResults = {
     expenses: number;
     realized_profit: number;
   };
-  delete_product_safe: { deleted?: boolean; archived?: boolean; used_in?: number };
-  create_sale_with_items: { success: boolean; order_id: string; number: number };
+  delete_product_safe: {
+    deleted?: boolean;
+    archived?: boolean;
+    used_in?: number;
+  };
+  create_sale_with_items: {
+    success: boolean;
+    order_id: string;
+    number: number;
+  };
 };
 type NullableRpcArguments = {
   create_sale_with_items: "p_customer_id" | "p_courier_id";
@@ -38,9 +62,35 @@ type ApplicationRpcs = {
         };
     Returns: Name extends keyof RpcResults ? RpcResults[Name] : GeneratedRpcs[Name]["Returns"];
   };
+} & {
+  collect_order_debt_idempotent: {
+    Args: {
+      p_idempotency_key: string;
+      p_order_id: string;
+      p_amount: number;
+      p_method: "cash" | "transfer";
+    };
+    Returns: Json;
+  };
+  // Forward C3 SQL contract; generated schema remains generator-owned.
+  create_sale_with_items_idempotent: {
+    Args: {
+      p_idempotency_key: string;
+      p_customer_id: string | null;
+      p_delivery: "direct" | "courier";
+      p_courier_id: string | null;
+      p_paid: number;
+      p_method: "cash" | "transfer";
+      p_items: Json;
+      p_courier_state: "pending" | "delivered_partial" | "delivered_full" | null;
+    };
+    Returns: Json;
+  };
 };
 type ApplicationDatabase = Omit<Database, "public"> & {
-  public: Omit<Database["public"], "Functions"> & { Functions: ApplicationRpcs };
+  public: Omit<Database["public"], "Functions"> & {
+    Functions: ApplicationRpcs;
+  };
 };
 const rpcClient = supabase as SupabaseClient<ApplicationDatabase>;
 
@@ -186,7 +236,7 @@ export function useMyRole(tenantId: string | null | undefined) {
 }
 
 /* ---------- friendly RPC error mapper ---------- */
-function rpcMessage(err: unknown): string {
+export function rpcMessage(err: unknown): string {
   const raw = String((err as { message?: unknown } | null | undefined)?.message ?? err ?? "");
   const map: Record<string, string> = {
     forbidden_tenant: "ليست لديك صلاحية على هذا المتجر",
@@ -210,6 +260,9 @@ function rpcMessage(err: unknown): string {
     cannot_collect_returned_order: "لا يمكن تحصيل مبلغ على فاتورة مُرجَعة",
     cannot_delete_paid_order: "لا يمكن التراجع عن فاتورة مدفوعة أو محصّلة",
     cannot_delete_courier_with_collected_money: "لا يمكن حذف طلب مندوب حُصِّل منه مبلغ",
+    courier_custody_exceeds_remaining: "المبلغ أكبر من المتبقي على الفاتورة بعد ما دُفع في المتجر",
+    invalid_transition: "لا يمكن نقل الطلب إلى هذه الحالة من حالته الحالية",
+    custody_cannot_decrease: "لا يمكن إنقاص المبلغ الذي في عهدة المندوب",
   };
   for (const key of Object.keys(map)) {
     if (raw.includes(key)) return map[key];
@@ -268,6 +321,7 @@ export function useAddProduct(tenantId: string | null | undefined) {
       is_discount: boolean;
     }) => {
       if (!tenantId) throw new Error("no tenant");
+      if (!isQuantity(input.stock, true)) throw new Error(QUANTITY_ERROR);
       const { error } = await supabase.from("products").insert({
         tenant_id: tenantId,
         name: input.name,
@@ -307,6 +361,7 @@ export function useUpdateProduct(tenantId: string | null | undefined) {
       stock: number;
       is_discount: boolean;
     }) => {
+      if (!isQuantity(input.stock, true)) throw new Error(QUANTITY_ERROR);
       const { error } = await supabase
         .from("products")
         .update({
@@ -334,7 +389,11 @@ export function useDeleteProduct(tenantId: string | null | undefined) {
       });
       if (error) throw new Error(rpcMessage(error));
       const d = data;
-      return { deleted: !!d?.deleted, archived: !!d?.archived, usedIn: Number(d?.used_in ?? 0) };
+      return {
+        deleted: !!d?.deleted,
+        archived: !!d?.archived,
+        usedIn: Number(d?.used_in ?? 0),
+      };
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["products", tenantId] });
@@ -371,7 +430,11 @@ export function useAddCustomer(tenantId: string | null | undefined) {
       if (!tenantId) throw new Error("no tenant");
       const { data, error } = await supabase
         .from("customers")
-        .insert({ tenant_id: tenantId, name: input.name, phone: input.phone ?? null })
+        .insert({
+          tenant_id: tenantId,
+          name: input.name,
+          phone: input.phone ?? null,
+        })
         .select("id,name,phone")
         .single();
       if (error) throw error;
@@ -409,9 +472,11 @@ export function useAddCourier(tenantId: string | null | undefined) {
   return useMutation({
     mutationFn: async (input: { name: string; phone?: string }) => {
       if (!tenantId) throw new Error("no tenant");
-      const { error } = await supabase
-        .from("couriers")
-        .insert({ tenant_id: tenantId, name: input.name, phone: input.phone ?? null });
+      const { error } = await supabase.from("couriers").insert({
+        tenant_id: tenantId,
+        name: input.name,
+        phone: input.phone ?? null,
+      });
       if (error) throw error;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["couriers", tenantId] }),
@@ -443,7 +508,11 @@ export type DBInvoice = {
 };
 
 const fmtTime = (iso: string) =>
-  new Date(iso).toLocaleTimeString("ar-LY", { hour: "2-digit", minute: "2-digit", hour12: false });
+  new Date(iso).toLocaleTimeString("ar-LY", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
 
 export function useInvoices(tenantId: string | null | undefined) {
   return useQuery({
@@ -590,33 +659,39 @@ export function useAddExpense(tenantId: string | null | undefined) {
 
 /* ---------- sales / debt / settlement / undo ---------- */
 
-export type CreateSaleInput = {
-  items: { productId: string; name: string; qty: number; price: number; cost: number }[];
-  total: number;
-  paid: number;
-  customerId?: string;
-  delivery: "direct" | "courier";
-  courierId?: string;
-  method: "cash" | "transfer";
-};
+export type CreateSaleInput = SaleInput;
 
 export function useCreateSale(tenantId: string | null | undefined) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: CreateSaleInput): Promise<{ orderId: string; number: string }> => {
       if (!tenantId) throw new Error("no tenant");
-      const { data, error } = await rpcClient.rpc("create_sale_with_items", {
-        p_customer_id: input.customerId ?? null,
-        p_delivery: input.delivery,
-        p_courier_id: input.courierId ?? null,
-        p_paid: input.paid,
-        p_method: input.method,
-        p_items: input.items.map((it) => ({ productId: it.productId, qty: it.qty })),
-      });
-      if (error) throw new Error(rpcMessage(error));
-      if (data === null) throw new TypeError("create_sale_with_items returned no result");
-      const out = data;
-      return { orderId: out.order_id, number: String(out.number) };
+      if (!input.items.length || input.items.some((item) => !isQuantity(item.qty)))
+        throw new Error(QUANTITY_ERROR);
+      validateSaleInput(input);
+      const snapshot: SaleInput = JSON.parse(JSON.stringify(input));
+      const { data: auth, error: authError } = await supabase.auth.getUser();
+      if (authError || !auth.user)
+        throw new SaleOperationError("تعذّر التحقق من الحساب. لم يبدأ بيع جديد.");
+      if (snapshot.expectedActorId && snapshot.expectedActorId !== auth.user.id)
+        throw new SaleOperationError("تغيّر الحساب. عد إلى الحساب صاحب العملية المحفوظة.");
+      const scope = saleScope(SALE_ENVIRONMENT, tenantId, auth.user.id);
+      return executeSale(
+        scope,
+        snapshot,
+        (request) =>
+          rpcClient
+            .rpc("create_sale_with_items_idempotent", request)
+            .abortSignal(AbortSignal.timeout(20_000)),
+        async () => {
+          const { data, error } = await supabase.auth.getUser();
+          if (error || data.user?.id !== scope.actorId)
+            throw new SaleOperationError(
+              "تغيّر الحساب أو تعذّر التحقق منه. العملية المحفوظة لم تُحذف.",
+            );
+        },
+        rpcMessage,
+      );
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["invoices", tenantId] });
@@ -646,19 +721,26 @@ export function useDeleteInvoice(tenantId: string | null | undefined) {
 export function useCollectDebt(tenantId: string | null | undefined) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: {
-      orderId: string;
-      customerId?: string;
-      amount: number;
-      method: "cash" | "transfer";
-    }) => {
+    mutationFn: async (input: CollectionInput) => {
       if (!tenantId) throw new Error("no tenant");
-      const { error } = await rpcClient.rpc("collect_order_debt", {
-        p_order_id: input.orderId,
-        p_amount: input.amount,
-        p_method: input.method,
-      });
-      if (error) throw new Error(rpcMessage(error));
+      const snapshot: CollectionInput = JSON.parse(JSON.stringify(input));
+      const scope = saleScope(SALE_ENVIRONMENT, tenantId, snapshot.expectedActorId);
+      return executeCollection(
+        scope,
+        snapshot,
+        (request) =>
+          rpcClient
+            .rpc("collect_order_debt_idempotent", request)
+            .abortSignal(AbortSignal.timeout(20_000)),
+        async () => {
+          const { data, error } = await supabase.auth.getUser();
+          if (error || data.user?.id !== scope.actorId)
+            throw new CollectionOperationError(
+              "تغيّر الحساب أو تعذّر التحقق منه. التحصيل المحفوظ لم يُحذف.",
+            );
+        },
+        rpcMessage,
+      );
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["invoices", tenantId] });
@@ -716,44 +798,20 @@ export function useUpdateCourierState(tenantId: string | null | undefined) {
 }
 
 /* ---------- day close snapshots ---------- */
-export type DBDayClose = {
-  id: string;
-  closedFor: string;
-  sales: number;
-  collected: number;
-  expenses: number;
-  realizedProfit: number;
-  customerDebts: number;
-  unsettledCustody: number;
-  note?: string;
-  createdAt: string;
-};
-
 export function useDayCloses(tenantId: string | null | undefined) {
   return useQuery({
     queryKey: ["day_closes", tenantId],
     enabled: !!tenantId,
     queryFn: async (): Promise<DBDayClose[]> => {
       const { data, error } = await supabase
-        .from("day_closes")
+        .from("day_close_profit_report")
         .select(
-          "id,closed_for,sales,collected,expenses,realized_profit,customer_debts,unsettled_custody,note,created_at",
+          "id,tenant_id,closed_for,sales,collected,expenses,realized_profit,realized_margin_before_expenses,realized_net_profit,customer_debts,unsettled_custody,note,created_at",
         )
         .order("closed_for", { ascending: false })
         .limit(30);
       if (error) throw error;
-      return (data ?? []).map((r) => ({
-        id: r.id,
-        closedFor: r.closed_for,
-        sales: Number(r.sales),
-        collected: Number(r.collected),
-        expenses: Number(r.expenses),
-        realizedProfit: Number(r.realized_profit),
-        customerDebts: Number(r.customer_debts),
-        unsettledCustody: Number(r.unsettled_custody),
-        note: r.note ?? undefined,
-        createdAt: r.created_at,
-      }));
+      return decodeDayCloseReports(data);
     },
   });
 }
@@ -763,7 +821,9 @@ export function useCloseDay(tenantId: string | null | undefined) {
   return useMutation({
     mutationFn: async (input: { note?: string }) => {
       if (!tenantId) throw new Error("no tenant");
-      const { error } = await rpcClient.rpc("close_day", { p_note: input.note ?? null });
+      const { error } = await rpcClient.rpc("close_day", {
+        p_note: input.note ?? null,
+      });
       if (error) throw new Error(rpcMessage(error));
     },
     onSuccess: () => {

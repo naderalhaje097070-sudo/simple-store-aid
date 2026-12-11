@@ -1,3 +1,12 @@
+## 2026-12-11 — Owner: close the Lovable gap before production; reviews by the owner
+
+- The owner reviewed #109 (accepted) and #108 (accepted as a review record only, not approval for production) in his own words. Those receipts are posted in the PRs.
+- «سكرها»: close the known late-original gap before any production apply, Publish or main merge.
+- He removed the gate-label requirement for main and gave Claude permission to merge. Claude still holds the main merge until the gap is closed and the release window is set, because merging main before the apply makes any Publish break sale and collection.
+- A Claude self-review of Claude-authored PRs was refused by the session's permission system ("undermining oversight") and is not used as a receipt.
+
+---
+
 ## SEC-DEP-20261210-B — owner-approved matching engine update (candidate)
 
 The owner explicitly approved the proposal to refresh the existing compatibility exception in draft PR #110. Exact scope: glob 14.0.9, minimatch 11.0.12, and the required nonrecursive-glob-match 1.1.0; the four existing compatibility additions are retained. The new patch SHA-256 is 2680539772a5bce1f37f2e1e778c4a525014604586e1e9c201358a605738a22e. The former patch is preserved as historical evidence. No audit or release-age exception is granted.

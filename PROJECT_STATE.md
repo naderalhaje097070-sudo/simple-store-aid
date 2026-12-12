@@ -1,9 +1,9 @@
-## Checkpoint — post-launch lab results, 2026-12-12
+## Checkpoint — 2026-12-12, #114 lab proof correction
 
-Production is at 64 since the 2026-12-11 window; main `249323d`. The §6 live checks are pending with the owner. The lab work on `claude/perf-rls-initplan` is all green:
-- **RLS rewrite:** proven equivalent; advisor 86 → 0.
-- **Post-window restore:** the archive restores with everything equal, `VERIFY_C7_FINAL` 26/26.
-- **Load test:** ~600 operations/s, 0 errors, invariants hold.
+#113 merged into integration at 64a05e5. Main 249323d. The release receipt reports ledger 64. Publish and §6 are unverified here. No production action.
+- Codex took over #114 at 4b65055 (intake 7650872606). Fixed suppressed command failures and advisory text counting. Local deterministic controls rejected 14 negative cases and passed valid controls. Fresh CI and independent review required on the updated head.
+- Earlier lab evidence only: structural RLS comparison on 82 policies, synthetic restore at 64, and strict load run 48967587592 (36,797 / 43,341 sales). No migration promoted.
+- Next: check the corrected lab workflow and integration suite, then independent review. Rollback by follow-up revert with #114 still blocked if proof fails.
 
 Results: `docs/reviews/lab-2026-12-12/RESULTS.md`. Nothing applied to production; nothing merged to main.
 

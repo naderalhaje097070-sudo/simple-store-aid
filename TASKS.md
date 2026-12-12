@@ -1,10 +1,10 @@
-## Post-launch lab work, 2026-12-12 (owner: «ابدا في المختبر»)
+## Release lab work, 2026-12-12 (owner: «ابدا في المختبر»)
 
-- [Done, lab] PERF-RLS-INITPLAN-01: the 43 statements are proven equivalent on the real schema (82 policies, 0 normalized changes, advisor 86 → 0) and committed as `GENERATED_63.sql`. **Next:** promote it to a migration with a candidate64 identity layer, release-finance 9/9 and an independent review. Then a small production window, which is the owner's decision.
+- [In review] #114 on integration after #113 (64a05e5). Codex owns the lab proof correction. Require a checked empty second pass, valid local advisor reports, positive target baseline and zero remaining target findings. Next: verify fresh CI and obtain independent code and security review before integration. No migration or deployment in scope.
 - [Done, lab] RESTORE-64: the post-window archive restores into a separate Supabase with an equal catalog, rows, sequence and ledger, `VERIFY_C7_FINAL` 26/26, and 26 restored controls. **Open:** a real production export restore, which needs the owner.
-- [Done, lab] LAB-LOAD-01: 20 tenants and 16 workers, 0 errors, 0 lock problems, invariants hold, p95 28–62 ms. The RLS rewrite adds +3.4% throughput.
-- [Owner] Trusted release gate: allow `pull_request_target` for `.github/workflows/release-gate-trusted.yml` only (read-only workflow; see the 2026-12-12 note to the owner's chat).
-- [Owner] RELEASE_WINDOW §6 live checks on the published site.
+- [Tested, lab] LAB-LOAD-01: run 48957980324 measured 601.5 → 622.2 ops/s. Strict acceptance run 48967587592 measured 433.5 → 511.3 ops/s with 0 errors. These are individual observations, not production estimates.
+- [Open] Verify an actual trusted release gate run after the event policy change recorded in #97. Do not repeat the settings change.
+- [Owner] Confirm the published revision, then RELEASE_WINDOW §6 live checks before reopening writes.
 - Evidence: `docs/reviews/lab-2026-12-12/RESULTS.md`.
 
 ---
@@ -20,8 +20,8 @@ Owner direction (2026-12-11, in his own words to the Claude chats): follow a cle
 | 3 | #108 C7 final review bundle into integration | Claude | Head `c693c2e` on `7d7d421`, owner receipt 7629300940 (review record only) | 13/13 on its exact head, then merged |
 | 4 | Close the Lovable late-original gap | Owner's Claude chat (Lovable connector), lab `cac0a567` only | **Done 2026-12-11 17:55–18:00 UTC:** G1 `STALE_REQUEST attempt 2`, G2 waiter observed then `STALE_REQUEST attempt 3`, ledger and VERIFY unchanged. Evidence: `docs/reviews/c7-final/evidence/lovable-lab-late-original/RESULT.md` (two helper deviations recorded) | Done |
 | 5 | Trusted release gate starts | Owner (Actions settings or run page in GitHub UI) | `Release gate (trusted)` ends `startup_failure` with 0 jobs on #111 (`9dbd17f`, `7d7d421`); same on #77. The reason is only visible in the GitHub UI or settings, not through the agent proxy | The gate runs on the release PR; the main ruleset requires no checks today, so this is a control, not a technical merge blocker |
-| 6 | Release candidate green | Claude | Draft #111 integration → main: 36/36 on `9dbd17f`. On `2b0148b`: 43/44; `suite (journey, upgrade)` timed out twice (attempts 1 and 2) in the expense stage (`desktop_expense`, then `mobile_expense`: a 20 s wait for the expense toast, no failed control, no page error), only in #111's PR context. The same SHA passed in its push run, and 40 of 42 journey runs today passed, including #109 and #108 with the same `src/`. Treated as a JOURNEY-FLAKE-01 recurrence under runner load, not a code defect. Re-check on the release head; if it fails there again, diagnose the expense-stage wait before the window | All main-only checks green on the final release head |
-| 7 | Release window | Owner decision, then executed per `docs/reviews/RELEASE_WINDOW.md` (ordered checklist; procedure in `STOP_RESUME.md`) | Order: write drain → C6 then C7 final apply with the fence (`docs/reviews/c7-final/`) on production `1c38f21a` → VERIFY true → merge #111 into main → Publish in Lovable → verify. Main merge alone does not change the live site (RECOVERY-02), but any Publish before the apply breaks sale and collection | Production at 64 with VERIFY true, published, smoke checks pass |
+| 6 | Release candidate green | Claude | **Done:** #111 36/36 on the final head `102d854`, including `suite (journey, upgrade)` in both contexts (it timed out twice on `2b0148b`; JOURNEY-FLAKE-01, see `docs/reviews/LAUNCH_READINESS.md` C5). Launch readiness: `docs/reviews/LAUNCH_READINESS.md` | Done |
+| 7 | Release window | Owner (production), Claude (main merge) | **In progress, 2026-12-11:** §1–§4 done on production (52 → 62 → 64, both VERIFY true, fence dropped); §5 main merge `249323d` (tree equals the tested integration). Receipt: `docs/reviews/release-window-2026-12-11/RECEIPT.md`. Pending: Publish, §6 live checks, then lifting the stop on writes | Published and §6 passes |
 | 8 | Pilot | Owner | Limited stores, monitor day closes and courier settlement | Owner accepts the Pilot |
 
 Agent limits that stay in force (CLAUDE.md, MERGE_DELEGATION.md): no production access or apply, no Publish or deployment, no self-review receipts, no owner-only labels.

@@ -9,6 +9,7 @@ name: Lab PERF-RLS-INITPLAN-01 equivalence
     paths:
       - .github/workflows/lab-perf-rls-initplan.yml
       - docs/reviews/perf-rls-initplan/**
+      - tests/lab-rls/**
 permissions:
   contents: read
 jobs:
@@ -22,6 +23,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Exercise proof failure paths without a database
+        run: bash tests/lab-rls/test_proof.sh
       - uses: supabase/setup-cli@v2
         with:
           version: "2.101.0"
@@ -42,7 +45,8 @@ jobs:
           psql_() { docker exec -i "$C" psql -U postgres -d postgres -X -v ON_ERROR_STOP=1 -q "$@"; }
           echo "ledger rows: $(psql_ -At -c 'select count(*) from supabase_migrations.schema_migrations')" | tee "$out/ledger.txt"
           test "$(psql_ -At -c 'select count(*) from supabase_migrations.schema_migrations')" = "$(ls supabase/migrations/*.sql | wc -l)"
-          supabase db advisors --local > "$out/advisors-before.txt" 2>&1 || true
+          source tests/lab-rls/proof.sh
+          capture_advisors before
           psql_ -v snap=before < "$D/SNAPSHOT.sql"
           psql_ -At < "$D/GENERATE.sql" > "$out/generated.sql"
           echo "statements: $(grep -c '^ALTER POLICY' "$out/generated.sql")" | tee "$out/counts.txt"
@@ -61,11 +65,9 @@ jobs:
           assert e['raw_expression_changes'] > 0 and e['unwrapped_auth_calls_after'] == 0, e
           print('PERF_RLS_EQUIVALENT', json.dumps(e))
           PY
-          test "$(psql_ -At < "$D/GENERATE.sql" | grep -c '^ALTER POLICY' || true)" = 0 && echo "idempotent: second run emits 0"
-          supabase db advisors --local > "$out/advisors-after.txt" 2>&1 || true
-          b=$(grep -c auth_rls_initplan "$out/advisors-before.txt" || true); a=$(grep -c auth_rls_initplan "$out/advisors-after.txt" || true)
-          echo "auth_rls_initplan lines: before=$b after=$a" | tee -a "$out/counts.txt"
-          test "$a" -lt "$b" || test "$b" = 0
+          check_second_pass
+          capture_advisors after
+          compare_advisors
       - uses: actions/upload-artifact@v4
         if: always()
         with:

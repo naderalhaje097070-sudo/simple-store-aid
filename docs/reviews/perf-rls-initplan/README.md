@@ -17,7 +17,8 @@
 - `normalized_expression_changes = 0`: every expression is character-identical to the original once the wrap is undone.
 - `raw_expression_changes > 0` and `unwrapped_auth_calls_after = 0`.
 - Idempotent: the generator emits 0 statements on the result.
-- `auth_rls_initplan` advisor findings go down.
+- Both local advisor commands must succeed. Validate JSON using the existing lifecycle checker and count exact finding names, not text lines. Require a positive baseline and zero remaining `auth_rls_initplan` findings.
+- Run `bash tests/lab-rls/test_proof.sh` for deterministic controls without a database. A failed generator or any second-pass output fails the proof.
 
 ## Local rehearsal (2026-12-12, PostgreSQL 16, disposable cluster, synthetic policies)
 - **Cases covered:**

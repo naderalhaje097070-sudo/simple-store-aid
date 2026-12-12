@@ -536,7 +536,7 @@
   },
   {
    "path": ".github/workflows/lab-perf-rls-initplan.yml",
-   "sha": "28c551b80b3279392d02ef641768b39a55a081c5",
+   "sha": "f564002de0624c825f472b771c4201cec76194ca",
    "mode": "100644"
   },
   {
@@ -3137,6 +3137,16 @@
   {
    "path": "tests/lab-load/test_acceptance.py",
    "sha": "f1d0dc511841e3b02eff285d01383002f4f7da1d",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/lab-rls/proof.sh",
+   "sha": "fd840673ce1b025e862426bb82e92c086b0478a9",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/lab-rls/test_proof.sh",
+   "sha": "5f1744ac79879b2885ae344c9c52024fc1f93612",
    "mode": "100644"
   },
   {

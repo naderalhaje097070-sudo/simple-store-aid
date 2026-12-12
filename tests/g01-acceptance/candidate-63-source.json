@@ -541,7 +541,7 @@
   },
   {
    "path": ".github/workflows/lab-restore-after-window.yml",
-   "sha": "40ebc9ebf406eac03b930529d39d1bd7f03abb29",
+   "sha": "d3281ff555acb4092ca76b18ed5a3639e16ff22b",
    "mode": "100644"
   },
   {
@@ -2716,12 +2716,17 @@
   },
   {
    "path": "tests/c6-upgrade/restore_after_window.sh",
-   "sha": "6a04d2a8ea521d425396e479a41e0a1a6e28f56c",
+   "sha": "1550f5577dd7804f9a4a399d3d93b8717c75b473",
    "mode": "100644"
   },
   {
    "path": "tests/c6-upgrade/review_fixes.sh",
    "sha": "60f4d3967fc8600f3b8c5dd3997b456c1b376b3d",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/c6-upgrade/test_verify_c7_report.py",
+   "sha": "91c63021bf29ba2273c4d622048bdebbd032176f",
    "mode": "100644"
   },
   {
@@ -2817,6 +2822,11 @@
   {
    "path": "tests/c6-upgrade/transport/trial_ok.sql",
    "sha": "3a0e02330c404983bbf1f123544574874f3d88f1",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/c6-upgrade/verify_c7_report.py",
+   "sha": "fa1b04a5155fbf9e9eede67548756873a19553fd",
    "mode": "100644"
   },
   {

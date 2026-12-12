@@ -9,6 +9,8 @@ name: Lab RESTORE-64 post-window archive and restore
     paths:
       - .github/workflows/lab-restore-after-window.yml
       - tests/c6-upgrade/restore_after_window.sh
+      - tests/c6-upgrade/verify_c7_report.py
+      - tests/c6-upgrade/test_verify_c7_report.py
       - docs/reviews/restore-after-window/**
 permissions:
   contents: read
@@ -24,6 +26,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Reject incomplete C7 reports offline
+        run: python3 -B tests/c6-upgrade/test_verify_c7_report.py -v
       - uses: supabase/setup-cli@v2
         with:
           version: "2.101.0"

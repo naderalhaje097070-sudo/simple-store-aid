@@ -126,22 +126,6 @@ restore_archive() {
 }
 start "$source_dir" "$source"
 test "$(src -c 'select count(*) from supabase_migrations.schema_migrations')" = 50
-json_true() {  # every boolean in a VERIFY json, at any depth, is literally true, and ro is on
-    python3 -c 'import json,sys
-d=json.loads(sys.stdin.read())
-bools=[];bad=[]
-def walk(o,path):
-    if isinstance(o,bool):
-        bools.append(path)
-        if o is not True: bad.append(path)
-    elif isinstance(o,dict):
-        for k,v in o.items(): walk(v,path+"/"+k)
-    elif isinstance(o,list):
-        for n,v in enumerate(o): walk(v,path+"/"+str(n))
-walk(d,"")
-assert d.get("ro")=="on" and bools and not bad, (bad, d.get("ro"))
-print("VERIFY all true:", len(bools), "boolean fields")'
-}
 c7final=$repo/docs/reviews/c7-final
 fence=$c7final/fence
 
@@ -171,7 +155,7 @@ src -f - <"$fence/FENCE_SETUP.sql" >/dev/null
 src -f - <"$fence/FENCE_READ.sql" | grep -q '"current_attempt" : 1'
 bash "$fence/make_attempt.sh" 1 "$work/c7f/BUNDLE_C7_FINAL.sql" >"$work/attempt_1.sql"
 src -f - <"$work/attempt_1.sql" >/dev/null
-src -f - <"$work/c7f/VERIFY_C7_FINAL.sql" | json_true
+src -f - <"$work/c7f/VERIFY_C7_FINAL.sql" | python3 -I "$repo/tests/c6-upgrade/verify_c7_report.py"
 src -f - <"$fence/FENCE_DROP.sql" >/dev/null
 src -f - <"$fence/FENCE_READ.sql" | grep -q '"fence_exists" : false'
 ledger "$source" >"$work/c7.ledger"
@@ -196,7 +180,7 @@ capture "$target" restored
 compare final restored
 ledger "$target" >"$work/restored.ledger"
 diff -u "$work/c7.expected" "$work/restored.ledger"
-psql_db "$target" -f - <"$work/c7f/VERIFY_C7_FINAL.sql" | json_true
+psql_db "$target" -f - <"$work/c7f/VERIFY_C7_FINAL.sql" | python3 -I "$repo/tests/c6-upgrade/verify_c7_report.py"
 fail_as FENCE_MISSING psql_db "$target" -f - <"$work/attempt_1.sql"
 capture "$target" restored-refused
 compare restored restored-refused

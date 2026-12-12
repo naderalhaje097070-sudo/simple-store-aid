@@ -126,13 +126,21 @@ restore_archive() {
 }
 start "$source_dir" "$source"
 test "$(src -c 'select count(*) from supabase_migrations.schema_migrations')" = 50
-json_true() {  # every *_ok / function field in a VERIFY json is literally true, and ro is on
+json_true() {  # every boolean in a VERIFY json, at any depth, is literally true, and ro is on
     python3 -c 'import json,sys
 d=json.loads(sys.stdin.read())
-bad=[k for k,v in d.items() if k!="ro" and isinstance(v,bool) and v is not True]
-fn=[(f,k) for f,o in d.items() if isinstance(o,dict) for k,v in o.items() if v is not True]
-assert d.get("ro")=="on" and not bad and not fn, (bad, fn, d.get("ro"))
-print("VERIFY all true:", sum(isinstance(v,bool) for v in d.values()), "fields +", sum(len(o) for o in d.values() if isinstance(o,dict)), "function fields")'
+bools=[];bad=[]
+def walk(o,path):
+    if isinstance(o,bool):
+        bools.append(path)
+        if o is not True: bad.append(path)
+    elif isinstance(o,dict):
+        for k,v in o.items(): walk(v,path+"/"+k)
+    elif isinstance(o,list):
+        for n,v in enumerate(o): walk(v,path+"/"+str(n))
+walk(d,"")
+assert d.get("ro")=="on" and bools and not bad, (bad, d.get("ro"))
+print("VERIFY all true:", len(bools), "boolean fields")'
 }
 c7final=$repo/docs/reviews/c7-final
 fence=$c7final/fence

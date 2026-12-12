@@ -58,7 +58,7 @@ jobs:
           print('op            p95 before -> after (ms)')
           for op in sorted(set(b['ops']) | set(a['ops'])):
               print(f"{op:12} {b['ops'].get(op, {}).get('p95_ms')} -> {a['ops'].get(op, {}).get('p95_ms')}")
-          bad = [r['label'] for r in (b, a) if not (r['invariants']['stock_conserved'] and r['invariants']['order_count_matches_sales'] and r['invariants']['replays_same_order'])]
+          bad = [r['label'] for r in (b, a) if not (r['invariants']['stock_conserved'] and r['invariants']['order_count_matches_sales'] and r['invariants']['replays_same_order'] and r['invariants']['conflicting_replays_accepted'] == 0 and r['error_total'] == 0)]
           assert not bad, f'invariants failed: {bad}'
           PY
       - uses: actions/upload-artifact@v4

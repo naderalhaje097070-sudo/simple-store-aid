@@ -82,7 +82,9 @@ class Stats:
         self.stale = 0
         self.sales_ok = 0
         self.replays = []          # (key, original order id, order id returned by the replay)
-        self.keys = []             # (tenant index, key, order id) of successful sales
+        self.keys = []             # (tenant index, key, order id, exact sale args) of successful sales
+        self.conflicts_refused = 0
+        self.conflicts_accepted = 0
 
     def ok(self, op, ms):
         with self.lock:
@@ -122,7 +124,7 @@ def worker(dsn, tenants, stats, stop_at, seed_value):
     rnd = random.Random(seed_value)
     with psycopg.connect(dsn, autocommit=False) as conn:
         while time.monotonic() < stop_at:
-            op = rnd.choices(['sale_paid', 'sale_debt', 'courier', 'hot_sale', 'replay'], [45, 20, 20, 10, 5])[0]
+            op = rnd.choices(['sale_paid', 'sale_debt', 'courier', 'hot_sale', 'replay', 'conflict'], [44, 20, 20, 10, 3, 3])[0]
             ti = 0 if op == 'hot_sale' else rnd.randrange(len(tenants))
             t = tenants[ti]
             t0 = time.perf_counter()
@@ -131,43 +133,61 @@ def worker(dsn, tenants, stats, stop_at, seed_value):
                     pid, price = t['products'][0] if op == 'hot_sale' else rnd.choice(t['products'])
                     qty = rnd.choice([1, 2])
                     key = str(uuid.uuid4())
-                    res = rpc(conn, t['uid'], SALE, (key, None, 'direct', None, price * qty, items([(pid, qty)]), None))
+                    args = (key, None, 'direct', None, price * qty, items([(pid, qty)]), None)
+                    res = rpc(conn, t['uid'], SALE, args)
                     oid = order_id(res)
                     with stats.lock:
                         stats.sales_ok += 1
-                        stats.keys.append((ti, key, oid))
+                        stats.keys.append((ti, key, oid, args))
                 elif op == 'sale_debt':
                     pid, price = rnd.choice(t['products'])
                     key = str(uuid.uuid4())
-                    res = rpc(conn, t['uid'], SALE, (key, rnd.choice(t['customers']), 'direct', None, 0, items([(pid, 1)]), None))
+                    args = (key, rnd.choice(t['customers']), 'direct', None, 0, items([(pid, 1)]), None)
+                    res = rpc(conn, t['uid'], SALE, args)
                     oid = order_id(res)
                     with stats.lock:
                         stats.sales_ok += 1
-                        stats.keys.append((ti, key, oid))
+                        stats.keys.append((ti, key, oid, args))
                     rpc(conn, t['uid'], "select to_jsonb(public.collect_order_debt_idempotent(p_idempotency_key => %s,"
                         " p_order_id => %s, p_amount => %s, p_method => 'cash'::public.payment_method))",
                         (str(uuid.uuid4()), oid, price))
                 elif op == 'courier':
                     pid, price = rnd.choice(t['products'])
                     key = str(uuid.uuid4())
-                    res = rpc(conn, t['uid'], SALE, (key, rnd.choice(t['customers']), 'courier', t['courier'], 0, items([(pid, 1)]), 'pending'))
+                    args = (key, rnd.choice(t['customers']), 'courier', t['courier'], 0, items([(pid, 1)]), 'pending')
+                    res = rpc(conn, t['uid'], SALE, args)
                     oid = order_id(res)
                     with stats.lock:
                         stats.sales_ok += 1
-                        stats.keys.append((ti, key, oid))
+                        stats.keys.append((ti, key, oid, args))
                     rpc(conn, t['uid'], "select to_jsonb(public.update_courier_order_state(%s, 'delivered_full', %s))", (oid, price))
                     rpc(conn, t['uid'], "select to_jsonb(public.settle_courier_orders(%s, array[%s]::uuid[]))", (t['courier'], oid))
-                else:  # replay
+                elif op == 'replay':  # identical resend of an earlier sale: same order, nothing created
                     with stats.lock:
                         prev = rnd.choice(stats.keys) if stats.keys else None
                     if prev is None:
                         continue
-                    pti, key, oid = prev
-                    pt = tenants[pti]
-                    pid, price = pt['products'][0]
-                    res = rpc(conn, pt['uid'], SALE, (key, None, 'direct', None, price, items([(pid, 1)]), None))
+                    pti, key, oid, args = prev
+                    res = rpc(conn, tenants[pti]['uid'], SALE, args)
                     with stats.lock:
                         stats.replays.append((key, oid, order_id(res)))
+                else:  # conflict: an earlier key with a different payload must be refused (idempotency_conflict)
+                    with stats.lock:
+                        prev = rnd.choice(stats.keys) if stats.keys else None
+                    if prev is None:
+                        continue
+                    pti, key, oid, args = prev
+                    changed = (key, args[1], args[2], args[3], args[4] + 1, args[5], args[6])
+                    try:
+                        rpc(conn, tenants[pti]['uid'], SALE, changed)
+                        with stats.lock:
+                            stats.conflicts_accepted += 1
+                    except psycopg.Error as e:
+                        conn.rollback()
+                        if 'idempotency_conflict' not in str(e):
+                            raise
+                        with stats.lock:
+                            stats.conflicts_refused += 1
                 stats.ok(op, (time.perf_counter() - t0) * 1000)
             except Exception as e:  # noqa: BLE001 - every failure is counted, none is hidden
                 try:
@@ -208,6 +228,8 @@ def invariants(dsn, tenants, stats, orders_at_start):
         out['order_count_matches_sales'] = created == stats.sales_ok
         out['replays'] = len(stats.replays)
         out['replays_same_order'] = all(a == b for _, a, b in stats.replays if a)
+        out['conflicting_replays_refused'] = stats.conflicts_refused
+        out['conflicting_replays_accepted'] = stats.conflicts_accepted
     return out
 
 

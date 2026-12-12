@@ -1,0 +1,35 @@
+name: Lab RESTORE-64 post-window archive and restore
+# Lab-only proof (tests/c6-upgrade/restore_after_window.sh): a production replica with synthetic data is
+# taken through the release-window path (C6 -> 62, fenced C7 final -> 64, VERIFY true, fence dropped),
+# archived in the documented Lovable export format (pg_dump custom, zstd), restored into a separate
+# disposable Supabase and compared. Pushes to its own branch only; no production, no secrets.
+"on":
+  push:
+    branches: [claude/perf-rls-initplan]
+    paths:
+      - .github/workflows/lab-restore-after-window.yml
+      - tests/c6-upgrade/restore_after_window.sh
+      - tests/c6-upgrade/verify_c7_report.py
+      - tests/c6-upgrade/test_verify_c7_report.py
+      - docs/reviews/restore-after-window/**
+permissions:
+  contents: read
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_TELEMETRY_DISABLED: "1"
+      DO_NOT_TRACK: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Reject incomplete C7 reports offline
+        run: python3 -B tests/c6-upgrade/test_verify_c7_report.py -v
+      - uses: supabase/setup-cli@v2
+        with:
+          version: "2.101.0"
+      - name: Window path to 64, archive, restore and verify
+        run: bash tests/c6-upgrade/restore_after_window.sh

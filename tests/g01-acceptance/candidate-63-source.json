@@ -530,6 +530,21 @@
    "mode": "100644"
   },
   {
+   "path": ".github/workflows/lab-load-test.yml",
+   "sha": "5601e895760428809b2ccf5915239cee1231e3d1",
+   "mode": "100644"
+  },
+  {
+   "path": ".github/workflows/lab-perf-rls-initplan.yml",
+   "sha": "f564002de0624c825f472b771c4201cec76194ca",
+   "mode": "100644"
+  },
+  {
+   "path": ".github/workflows/lab-restore-after-window.yml",
+   "sha": "d3281ff555acb4092ca76b18ed5a3639e16ff22b",
+   "mode": "100644"
+  },
+  {
    "path": ".github/workflows/mcp-issuer-contract.yml",
    "sha": "495872f7f15bb7136816f9157c70f36e666c0f44",
    "mode": "100644"
@@ -2700,8 +2715,18 @@
    "mode": "100755"
   },
   {
+   "path": "tests/c6-upgrade/restore_after_window.sh",
+   "sha": "1550f5577dd7804f9a4a399d3d93b8717c75b473",
+   "mode": "100644"
+  },
+  {
    "path": "tests/c6-upgrade/review_fixes.sh",
    "sha": "60f4d3967fc8600f3b8c5dd3997b456c1b376b3d",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/c6-upgrade/test_verify_c7_report.py",
+   "sha": "91c63021bf29ba2273c4d622048bdebbd032176f",
    "mode": "100644"
   },
   {
@@ -2797,6 +2822,11 @@
   {
    "path": "tests/c6-upgrade/transport/trial_ok.sql",
    "sha": "3a0e02330c404983bbf1f123544574874f3d88f1",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/c6-upgrade/verify_c7_report.py",
+   "sha": "fa1b04a5155fbf9e9eede67548756873a19553fd",
    "mode": "100644"
   },
   {
@@ -3102,6 +3132,31 @@
   {
    "path": "tests/gate4/sec-env/visual-runtime-contract.py",
    "sha": "67b661c44fe9b9e195035f6fc7d5519feb4f732e",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/lab-load/acceptance.py",
+   "sha": "454c20a5135420ad11698f4f56c51bdc9ad67290",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/lab-load/loadtest.py",
+   "sha": "a49f74ece7aa8364b67255d104649e9085a5479c",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/lab-load/test_acceptance.py",
+   "sha": "f1d0dc511841e3b02eff285d01383002f4f7da1d",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/lab-rls/proof.sh",
+   "sha": "fd840673ce1b025e862426bb82e92c086b0478a9",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/lab-rls/test_proof.sh",
+   "sha": "5f1744ac79879b2885ae344c9c52024fc1f93612",
    "mode": "100644"
   },
   {

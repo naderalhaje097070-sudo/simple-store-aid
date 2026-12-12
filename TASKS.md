@@ -1,3 +1,14 @@
+## Release lab work, 2026-12-12 (owner: «ابدا في المختبر»)
+
+- [In review] #114 on integration after #113 (64a05e5). Codex owns the lab proof correction. Require a checked empty second pass, valid local advisor reports, positive target baseline and zero remaining target findings. Next: verify fresh CI and obtain independent code and security review before integration. No migration or deployment in scope.
+- [Done, lab] RESTORE-64: the post-window archive restores into a separate Supabase with an equal catalog, rows, sequence and ledger, `VERIFY_C7_FINAL` 26/26, and 26 restored controls. **Open:** a real production export restore, which needs the owner.
+- [Tested, lab] LAB-LOAD-01: run 48957980324 measured 601.5 → 622.2 ops/s. Strict acceptance run 48967587592 measured 433.5 → 511.3 ops/s with 0 errors. These are individual observations, not production estimates.
+- [Open] Verify an actual trusted release gate run after the event policy change recorded in #97. Do not repeat the settings change.
+- [Owner] Confirm the published revision, then RELEASE_WINDOW §6 live checks before reopening writes.
+- Evidence: `docs/reviews/lab-2026-12-12/RESULTS.md`.
+
+---
+
 ## PLAN TO COMPLETION (Pilot) — current, 2026-12-11
 
 Owner direction (2026-12-11, in his own words to the Claude chats): follow a clear plan to the end without coming back to him; close the known Lovable gap first («سكرها»); no production apply, Publish or main merge before that. This list supersedes older ONE NEXT notes below. Each step names who can execute it.

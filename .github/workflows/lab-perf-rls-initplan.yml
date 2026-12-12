@@ -1,0 +1,72 @@
+name: Lab PERF-RLS-INITPLAN-01 equivalence
+# Lab-only proof for PERF-RLS-INITPLAN-01 (docs/reviews/perf-rls-initplan/). Runs on pushes to its own
+# branch only: a disposable local Supabase with the repository's 63 migrations, then the generator,
+# the generated ALTER POLICY statements, a structural equivalence check, idempotence and the advisor
+# counts before and after. No production, no secrets, no required check, nothing merged.
+"on":
+  push:
+    branches: [claude/perf-rls-initplan]
+    paths:
+      - .github/workflows/lab-perf-rls-initplan.yml
+      - docs/reviews/perf-rls-initplan/**
+permissions:
+  contents: read
+jobs:
+  equivalence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SUPABASE_TELEMETRY_DISABLED: "1"
+      DO_NOT_TRACK: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v2
+        with:
+          version: "2.101.0"
+      - name: Start a disposable local Supabase (applies supabase/migrations)
+        run: |
+          set -euo pipefail
+          test "$(supabase --version)" = "2.101.0"
+          supabase start > "$RUNNER_TEMP/start.log" 2>&1 || { tail -40 "$RUNNER_TEMP/start.log"; exit 1; }
+          supabase status -o env > "$RUNNER_TEMP/status.env"
+          grep -q '127.0.0.1:54322' "$RUNNER_TEMP/status.env"
+      - name: Proof
+        env:
+          D: docs/reviews/perf-rls-initplan
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/perf-rls"; mkdir -p "$out"
+          C=$(docker ps --format '{{.Names}}' | grep '^supabase_db_' | head -1)
+          psql_() { docker exec -i "$C" psql -U postgres -d postgres -X -v ON_ERROR_STOP=1 -q "$@"; }
+          echo "ledger rows: $(psql_ -At -c 'select count(*) from supabase_migrations.schema_migrations')" | tee "$out/ledger.txt"
+          test "$(psql_ -At -c 'select count(*) from supabase_migrations.schema_migrations')" = "$(ls supabase/migrations/*.sql | wc -l)"
+          supabase db advisors --local > "$out/advisors-before.txt" 2>&1 || true
+          psql_ -v snap=before < "$D/SNAPSHOT.sql"
+          psql_ -At < "$D/GENERATE.sql" > "$out/generated.sql"
+          echo "statements: $(grep -c '^ALTER POLICY' "$out/generated.sql")" | tee "$out/counts.txt"
+          test "$(grep -c '^ALTER POLICY' "$out/generated.sql")" -gt 0
+          psql_ -1 < "$out/generated.sql"
+          psql_ -v snap=after < "$D/SNAPSHOT.sql"
+          psql_ -At < "$D/EQUIVALENCE.sql" | tee "$out/equivalence.json"
+          python3 - "$out/equivalence.json" <<'PY'
+          import json, sys
+          e = json.load(open(sys.argv[1]))
+          assert e['policies_before'] == e['policies_after'] > 0, e
+          assert e['missing_or_extra'] == 0 and e['attribute_changes'] == 0, e
+          assert e['normalized_expression_changes'] == 0, e
+          assert e['raw_expression_changes'] > 0 and e['unwrapped_auth_calls_after'] == 0, e
+          print('PERF_RLS_EQUIVALENT', json.dumps(e))
+          PY
+          test "$(psql_ -At < "$D/GENERATE.sql" | grep -c '^ALTER POLICY' || true)" = 0 && echo "idempotent: second run emits 0"
+          supabase db advisors --local > "$out/advisors-after.txt" 2>&1 || true
+          b=$(grep -c auth_rls_initplan "$out/advisors-before.txt" || true); a=$(grep -c auth_rls_initplan "$out/advisors-after.txt" || true)
+          echo "auth_rls_initplan lines: before=$b after=$a" | tee -a "$out/counts.txt"
+          test "$a" -lt "$b" || test "$b" = 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-rls-initplan-proof
+          path: ${{ runner.temp }}/perf-rls
+          retention-days: 14

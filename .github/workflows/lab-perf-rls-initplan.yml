@@ -46,6 +46,8 @@ jobs:
           psql_ -v snap=before < "$D/SNAPSHOT.sql"
           psql_ -At < "$D/GENERATE.sql" > "$out/generated.sql"
           echo "statements: $(grep -c '^ALTER POLICY' "$out/generated.sql")" | tee "$out/counts.txt"
+          echo "GENERATED_SQL_SHA256 $(sha256sum < "$out/generated.sql" | cut -c1-64)"
+          echo "----- BEGIN GENERATED SQL -----"; cat "$out/generated.sql"; echo "----- END GENERATED SQL -----"
           test "$(grep -c '^ALTER POLICY' "$out/generated.sql")" -gt 0
           psql_ -1 < "$out/generated.sql"
           psql_ -v snap=after < "$D/SNAPSHOT.sql"

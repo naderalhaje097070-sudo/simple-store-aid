@@ -1,0 +1,68 @@
+name: Lab LOAD-01 concurrent multi-tenant load
+# Lab-only load test (tests/lab-load/loadtest.py) on a disposable local Supabase with the repository's
+# migrations. It runs the same synthetic load twice, before and after the PERF-RLS-INITPLAN-01 rewrite,
+# and reports latency, errors, lock problems and invariants. Pushes to its own branch only. No
+# production, no secrets, no required check.
+"on":
+  push:
+    branches: [claude/perf-rls-initplan]
+    paths:
+      - .github/workflows/lab-load-test.yml
+      - tests/lab-load/**
+      - docs/reviews/perf-rls-initplan/**
+permissions:
+  contents: read
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_TELEMETRY_DISABLED: "1"
+      DO_NOT_TRACK: "1"
+      DSN: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v2
+        with:
+          version: "2.101.0"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Start a disposable local Supabase and install the client
+        run: |
+          set -euo pipefail
+          supabase start > "$RUNNER_TEMP/start.log" 2>&1 || { tail -40 "$RUNNER_TEMP/start.log"; exit 1; }
+          supabase status -o env | grep -q '127.0.0.1:54322'
+          python -m pip install --quiet 'psycopg[binary]==3.2.3'
+      - name: Seed, load before, rewrite, load after
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/load"; mkdir -p "$out"
+          C=$(docker ps --format '{{.Names}}' | grep '^supabase_db_' | head -1)
+          python tests/lab-load/loadtest.py --dsn "$DSN" --tenants 20 --seed-only --tenants-file "$out/tenants.json" --out /dev/null
+          python tests/lab-load/loadtest.py --dsn "$DSN" --tenants-file "$out/tenants.json" --workers 16 --duration 90 --label before --out "$out/before.json" > /dev/null
+          docker exec -i "$C" psql -U postgres -d postgres -X -At -v ON_ERROR_STOP=1 < docs/reviews/perf-rls-initplan/GENERATE.sql > "$out/generated.sql"
+          echo "rewrite statements: $(grep -c '^ALTER POLICY' "$out/generated.sql")"
+          docker exec -i "$C" psql -U postgres -d postgres -X -q -v ON_ERROR_STOP=1 -1 < "$out/generated.sql"
+          python tests/lab-load/loadtest.py --dsn "$DSN" --tenants-file "$out/tenants.json" --workers 16 --duration 90 --label after --out "$out/after.json" > /dev/null
+          for f in before after; do echo "LOAD_REPORT_$f $(python -c 'import json,sys;print(json.dumps(json.load(open(sys.argv[1]))))' "$out/$f.json")"; done
+          python - "$out/before.json" "$out/after.json" <<'PY'
+          import json, sys
+          b, a = (json.load(open(p)) for p in sys.argv[1:3])
+          for r in (b, a):
+              inv = r['invariants']
+              print(r['label'], 'throughput', r['throughput_ops_s'], 'errors', r['error_total'], 'stale', r['stale_request'], 'lock', r['lock_problems'], 'invariants', inv)
+          print('op            p95 before -> after (ms)')
+          for op in sorted(set(b['ops']) | set(a['ops'])):
+              print(f"{op:12} {b['ops'].get(op, {}).get('p95_ms')} -> {a['ops'].get(op, {}).get('p95_ms')}")
+          bad = [r['label'] for r in (b, a) if not (r['invariants']['stock_conserved'] and r['invariants']['order_count_matches_sales'] and r['invariants']['replays_same_order'])]
+          assert not bad, f'invariants failed: {bad}'
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lab-load-reports
+          path: ${{ runner.temp }}/load
+          retention-days: 14

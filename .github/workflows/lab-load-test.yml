@@ -43,7 +43,8 @@ jobs:
           C=$(docker ps --format '{{.Names}}' | grep '^supabase_db_' | head -1)
           python tests/lab-load/loadtest.py --dsn "$DSN" --tenants 20 --seed-only --tenants-file "$out/tenants.json" --out /dev/null
           python tests/lab-load/loadtest.py --dsn "$DSN" --tenants-file "$out/tenants.json" --workers 16 --duration 90 --label before --out "$out/before.json" > /dev/null
-          docker exec -i "$C" psql -U postgres -d postgres -X -At -v ON_ERROR_STOP=1 < docs/reviews/perf-rls-initplan/GENERATE.sql > "$out/generated.sql"
+          docker exec -i "$C" psql -U postgres -d postgres -X -q -At -v ON_ERROR_STOP=1 < docs/reviews/perf-rls-initplan/GENERATE.sql > "$out/generated.sql"
+          test "$(head -c 13 "$out/generated.sql")" = "ALTER POLICY "
           echo "rewrite statements: $(grep -c '^ALTER POLICY' "$out/generated.sql")"
           docker exec -i "$C" psql -U postgres -d postgres -X -q -v ON_ERROR_STOP=1 -1 < "$out/generated.sql"
           python tests/lab-load/loadtest.py --dsn "$DSN" --tenants-file "$out/tenants.json" --workers 16 --duration 90 --label after --out "$out/after.json" > /dev/null

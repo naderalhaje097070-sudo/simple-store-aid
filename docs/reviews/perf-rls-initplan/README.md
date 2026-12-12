@@ -43,3 +43,19 @@
 3. Run the full release-finance 9/9 and the tenant-isolation controls on the PR head.
 4. Get an independent review, as the change touches authorization (`SECURITY_REVIEW_METHOD.md`).
 5. Production: a separate small window. Precheck the ledger at 64, apply, re-run the equivalence query, then re-run the advisors.
+
+## Lab proof on the real schema (CI, 2026-12-12)
+Runs 48956803225 (`72dc6e8`) and 48957055670 (`6fb92d7`): a disposable Supabase CLI 2.101.0 stack with all 63 repository migrations.
+
+| Measure | Result |
+|---|---|
+| Ledger rows | 63 (equal to the migration files) |
+| Policies in `public` and `monjez_private` | 82 before, 82 after; 0 missing or extra |
+| Permissive, roles, command | 0 changes |
+| Normalized USING and WITH CHECK text | **0 changes** |
+| Expressions rewritten | 43, which equals the 43 `auth_rls_initplan` advisor findings |
+| Unwrapped `auth.uid()` / `auth.role()` left | 0 |
+| Second generator run | 0 statements (idempotent) |
+| Advisor `auth_rls_initplan` lines | 86 before → **0** after |
+
+The generated statements are committed as `GENERATED_63.sql`, extracted unchanged from the CI log. Its sha256 is `d327e1534f28c01b299e91ee9dae6c21dfb1eb5640c9e8ef552ef66357932fb0`, equal to the `GENERATED_SQL_SHA256` the job printed. The file covers 16 tables, with 45 wrapped `auth.uid()` calls and 14 wrapped `auth.role()` calls. This file is the content of the future migration.

@@ -24,7 +24,12 @@ import threading
 import time
 import uuid
 
-import psycopg
+try:
+    import psycopg
+except ImportError:  # only the database phases need it; acceptance and run_worker are testable without it
+    psycopg = None
+
+from acceptance import acceptance
 
 NS = uuid.UUID('7a1b0c55-10ad-4e57-9a1f-000000000000')
 INITIAL_STOCK = 1_000_000
@@ -84,6 +89,8 @@ class Stats:
         self.replays = []          # (key, original order id, order id returned by the replay)
         self.keys = []             # (tenant index, key, order id, exact sale args) of successful sales
         self.conflicts_refused = 0
+        self.sales_without_order_id = 0
+        self.worker_failures = []  # exceptions that escaped a worker (e.g. it could not connect)
         self.conflicts_accepted = 0
 
     def ok(self, op, ms):
@@ -120,6 +127,14 @@ def order_id(res):
     return None
 
 
+def run_worker(dsn, tenants, stats, stop_at, seed_value):
+    try:
+        worker(dsn, tenants, stats, stop_at, seed_value)
+    except BaseException as e:  # noqa: BLE001 - recorded and propagated through acceptance()
+        with stats.lock:
+            stats.worker_failures.append(f'{type(e).__name__}: {str(e).splitlines()[0][:120] if str(e) else ""}')
+
+
 def worker(dsn, tenants, stats, stop_at, seed_value):
     rnd = random.Random(seed_value)
     with psycopg.connect(dsn, autocommit=False) as conn:
@@ -138,6 +153,7 @@ def worker(dsn, tenants, stats, stop_at, seed_value):
                     oid = order_id(res)
                     with stats.lock:
                         stats.sales_ok += 1
+                        stats.sales_without_order_id += oid is None
                         stats.keys.append((ti, key, oid, args))
                 elif op == 'sale_debt':
                     pid, price = rnd.choice(t['products'])
@@ -147,6 +163,7 @@ def worker(dsn, tenants, stats, stop_at, seed_value):
                     oid = order_id(res)
                     with stats.lock:
                         stats.sales_ok += 1
+                        stats.sales_without_order_id += oid is None
                         stats.keys.append((ti, key, oid, args))
                     rpc(conn, t['uid'], "select to_jsonb(public.collect_order_debt_idempotent(p_idempotency_key => %s,"
                         " p_order_id => %s, p_amount => %s, p_method => 'cash'::public.payment_method))",
@@ -159,6 +176,7 @@ def worker(dsn, tenants, stats, stop_at, seed_value):
                     oid = order_id(res)
                     with stats.lock:
                         stats.sales_ok += 1
+                        stats.sales_without_order_id += oid is None
                         stats.keys.append((ti, key, oid, args))
                     rpc(conn, t['uid'], "select to_jsonb(public.update_courier_order_state(%s, 'delivered_full', %s))", (oid, price))
                     rpc(conn, t['uid'], "select to_jsonb(public.settle_courier_orders(%s, array[%s]::uuid[]))", (t['courier'], oid))
@@ -227,7 +245,10 @@ def invariants(dsn, tenants, stats, orders_at_start):
         out['successful_sales'] = stats.sales_ok
         out['order_count_matches_sales'] = created == stats.sales_ok
         out['replays'] = len(stats.replays)
-        out['replays_same_order'] = all(a == b for _, a, b in stats.replays if a)
+        out['replays_missing_order_id'] = sum(1 for _, a, b in stats.replays if a is None or b is None)
+        out['replays_mismatched'] = sum(1 for _, a, b in stats.replays if a is not None and b is not None and a != b)
+        out['replays_same_order'] = bool(stats.replays) and out['replays_missing_order_id'] == 0 and out['replays_mismatched'] == 0
+        out['sales_without_order_id'] = stats.sales_without_order_id
         out['conflicting_replays_refused'] = stats.conflicts_refused
         out['conflicting_replays_accepted'] = stats.conflicts_accepted
     return out
@@ -256,7 +277,7 @@ def main():
     stats = Stats()
     orders_at_start = order_count(a.dsn, tenants)
     stop_at = time.monotonic() + a.duration
-    threads = [threading.Thread(target=worker, args=(a.dsn, tenants, stats, stop_at, 1000 + i)) for i in range(a.workers)]
+    threads = [threading.Thread(target=run_worker, args=(a.dsn, tenants, stats, stop_at, 1000 + i)) for i in range(a.workers)]
     t0 = time.monotonic()
     for th in threads:
         th.start()
@@ -272,8 +293,12 @@ def main():
         'lock_problems': {k: v for k, v in stats.errors.items() if k.split('|')[1] in ('40P01', '55P03', '40001', '57014')},
         'invariants': invariants(a.dsn, tenants, stats, orders_at_start),
     }
+    report['worker_failures'] = stats.worker_failures
+    report['acceptance_failures'] = acceptance(report)
     json.dump(report, open(a.out, 'w'), indent=2, ensure_ascii=False)
     print(json.dumps(report, ensure_ascii=False))
+    if report['acceptance_failures']:
+        raise SystemExit('LOAD_ACCEPTANCE_FAILED ' + json.dumps(report['acceptance_failures']))
 
 
 if __name__ == '__main__':

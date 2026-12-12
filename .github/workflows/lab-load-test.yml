@@ -36,6 +36,8 @@ jobs:
           supabase start > "$RUNNER_TEMP/start.log" 2>&1 || { tail -40 "$RUNNER_TEMP/start.log"; exit 1; }
           supabase status -o env | grep -q '127.0.0.1:54322'
           python -m pip install --quiet 'psycopg[binary]==3.2.3'
+      - name: Acceptance negative tests (no database)
+        run: python tests/lab-load/test_acceptance.py -v
       - name: Seed, load before, rewrite, load after
         run: |
           set -euo pipefail
@@ -58,8 +60,8 @@ jobs:
           print('op            p95 before -> after (ms)')
           for op in sorted(set(b['ops']) | set(a['ops'])):
               print(f"{op:12} {b['ops'].get(op, {}).get('p95_ms')} -> {a['ops'].get(op, {}).get('p95_ms')}")
-          bad = [r['label'] for r in (b, a) if not (r['invariants']['stock_conserved'] and r['invariants']['order_count_matches_sales'] and r['invariants']['replays_same_order'] and r['invariants']['conflicting_replays_accepted'] == 0 and r['error_total'] == 0)]
-          assert not bad, f'invariants failed: {bad}'
+          bad = {r['label']: r['acceptance_failures'] for r in (b, a) if r.get('acceptance_failures') != []}
+          assert not bad, f'acceptance failed: {bad}'
           PY
       - uses: actions/upload-artifact@v4
         if: always()

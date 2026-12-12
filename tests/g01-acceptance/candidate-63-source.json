@@ -531,7 +531,7 @@
   },
   {
    "path": ".github/workflows/lab-load-test.yml",
-   "sha": "8c5c3b2c4caad87f45eca1ce39ec2a9bd569bd9a",
+   "sha": "5601e895760428809b2ccf5915239cee1231e3d1",
    "mode": "100644"
   },
   {
@@ -3125,8 +3125,18 @@
    "mode": "100644"
   },
   {
+   "path": "tests/lab-load/acceptance.py",
+   "sha": "454c20a5135420ad11698f4f56c51bdc9ad67290",
+   "mode": "100644"
+  },
+  {
    "path": "tests/lab-load/loadtest.py",
-   "sha": "71970ced0bfd80b677f5c4da8ed8d3dfe7863140",
+   "sha": "a49f74ece7aa8364b67255d104649e9085a5479c",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/lab-load/test_acceptance.py",
+   "sha": "f1d0dc511841e3b02eff285d01383002f4f7da1d",
    "mode": "100644"
   },
   {

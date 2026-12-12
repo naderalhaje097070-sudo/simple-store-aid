@@ -1,3 +1,14 @@
+## Post-launch lab work, 2026-12-12 (owner: «ابدا في المختبر»)
+
+- [Done, lab] PERF-RLS-INITPLAN-01: the 43 statements are proven equivalent on the real schema (82 policies, 0 normalized changes, advisor 86 → 0) and committed as `GENERATED_63.sql`. **Next:** promote it to a migration with a candidate64 identity layer, release-finance 9/9 and an independent review. Then a small production window, which is the owner's decision.
+- [Done, lab] RESTORE-64: the post-window archive restores into a separate Supabase with an equal catalog, rows, sequence and ledger, `VERIFY_C7_FINAL` 26/26, and 26 restored controls. **Open:** a real production export restore, which needs the owner.
+- [Done, lab] LAB-LOAD-01: 20 tenants and 16 workers, 0 errors, 0 lock problems, invariants hold, p95 28–62 ms. The RLS rewrite adds +3.4% throughput.
+- [Owner] Trusted release gate: allow `pull_request_target` for `.github/workflows/release-gate-trusted.yml` only (read-only workflow; see the 2026-12-12 note to the owner's chat).
+- [Owner] RELEASE_WINDOW §6 live checks on the published site.
+- Evidence: `docs/reviews/lab-2026-12-12/RESULTS.md`.
+
+---
+
 ## PLAN TO COMPLETION (Pilot) — current, 2026-12-11
 
 Owner direction (2026-12-11, in his own words to the Claude chats): follow a clear plan to the end without coming back to him; close the known Lovable gap first («سكرها»); no production apply, Publish or main merge before that. This list supersedes older ONE NEXT notes below. Each step names who can execute it.

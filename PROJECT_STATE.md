@@ -1,3 +1,14 @@
+## Checkpoint — post-launch lab results, 2026-12-12
+
+Production is at 64 since the 2026-12-11 window; main `249323d`. The §6 live checks are pending with the owner. The lab work on `claude/perf-rls-initplan` is all green:
+- **RLS rewrite:** proven equivalent; advisor 86 → 0.
+- **Post-window restore:** the archive restores with everything equal, `VERIFY_C7_FINAL` 26/26.
+- **Load test:** ~600 operations/s, 0 errors, invariants hold.
+
+Results: `docs/reviews/lab-2026-12-12/RESULTS.md`. Nothing applied to production; nothing merged to main.
+
+---
+
 ## Checkpoint — 2026-12-11
 
 - Integration `7d7d421` contains #110, #107 and #109; post-merge release-finance on `9dbd17f` 9/9.

@@ -530,6 +530,21 @@
    "mode": "100644"
   },
   {
+   "path": ".github/workflows/lab-load-test.yml",
+   "sha": "8c5c3b2c4caad87f45eca1ce39ec2a9bd569bd9a",
+   "mode": "100644"
+  },
+  {
+   "path": ".github/workflows/lab-perf-rls-initplan.yml",
+   "sha": "28c551b80b3279392d02ef641768b39a55a081c5",
+   "mode": "100644"
+  },
+  {
+   "path": ".github/workflows/lab-restore-after-window.yml",
+   "sha": "40ebc9ebf406eac03b930529d39d1bd7f03abb29",
+   "mode": "100644"
+  },
+  {
    "path": ".github/workflows/mcp-issuer-contract.yml",
    "sha": "495872f7f15bb7136816f9157c70f36e666c0f44",
    "mode": "100644"
@@ -2700,6 +2715,11 @@
    "mode": "100755"
   },
   {
+   "path": "tests/c6-upgrade/restore_after_window.sh",
+   "sha": "6a04d2a8ea521d425396e479a41e0a1a6e28f56c",
+   "mode": "100644"
+  },
+  {
    "path": "tests/c6-upgrade/review_fixes.sh",
    "sha": "60f4d3967fc8600f3b8c5dd3997b456c1b376b3d",
    "mode": "100644"
@@ -3102,6 +3122,11 @@
   {
    "path": "tests/gate4/sec-env/visual-runtime-contract.py",
    "sha": "67b661c44fe9b9e195035f6fc7d5519feb4f732e",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/lab-load/loadtest.py",
+   "sha": "71970ced0bfd80b677f5c4da8ed8d3dfe7863140",
    "mode": "100644"
   },
   {

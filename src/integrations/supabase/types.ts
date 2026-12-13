@@ -24,6 +24,7 @@ export type Database = {
           tenant_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -62,6 +63,7 @@ export type Database = {
           tenant_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -105,6 +107,7 @@ export type Database = {
           tenant_id: string
           unsettled_custody: number
         }
+        ComputedFields: never
         Insert: {
           closed_for: string
           collected?: number
@@ -154,6 +157,7 @@ export type Database = {
           status: string
           template_name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           error_message?: string | null
@@ -186,6 +190,7 @@ export type Database = {
           transactional_email_ttl_minutes: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           auth_email_ttl_minutes?: number
           batch_size?: number
@@ -214,6 +219,7 @@ export type Database = {
           token: string
           used_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -241,6 +247,7 @@ export type Database = {
           tenant_id: string
           type: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -283,6 +290,7 @@ export type Database = {
           tenant_id: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           after?: Json | null
@@ -315,6 +323,51 @@ export type Database = {
           },
         ]
       }
+      financial_idempotency: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          created_by: string
+          idempotency_key: string
+          operation: string
+          request_hash: string
+          request_payload: NonNullable<Json>
+          result: Json | null
+          tenant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          created_by: string
+          idempotency_key: string
+          operation: string
+          request_hash: string
+          request_payload: NonNullable<Json>
+          result?: Json | null
+          tenant_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string
+          idempotency_key?: string
+          operation?: string
+          request_hash?: string
+          request_payload?: NonNullable<Json>
+          result?: Json | null
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "financial_idempotency_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       order_items: {
         Row: {
           created_at: string
@@ -327,6 +380,7 @@ export type Database = {
           unit_cost: number
           unit_price: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -392,6 +446,7 @@ export type Database = {
           total: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           collected_by_courier?: number
           courier_id?: string | null
@@ -466,6 +521,7 @@ export type Database = {
           order_id: string | null
           tenant_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           courier_id?: string | null
@@ -527,21 +583,22 @@ export type Database = {
         Row: {
           action: string
           created_at: string
-          details: Json
+          details: NonNullable<Json>
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           id?: string
           user_id: string
         }
         Update: {
           action?: string
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           id?: string
           user_id?: string
         }
@@ -553,6 +610,7 @@ export type Database = {
           note: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           note?: string | null
@@ -580,6 +638,7 @@ export type Database = {
           tenant_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           cost?: number
@@ -627,6 +686,7 @@ export type Database = {
           tenant_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           display_name?: string | null
@@ -662,12 +722,13 @@ export type Database = {
           last_run_id: string | null
           last_seen_at: string
           level: string
-          metadata: Json
+          metadata: NonNullable<Json>
           name: string
           resolved_at: string | null
           scanner: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           detail?: string | null
           fingerprint: string
@@ -676,7 +737,7 @@ export type Database = {
           last_run_id?: string | null
           last_seen_at?: string
           level: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           name: string
           resolved_at?: string | null
           scanner: string
@@ -690,7 +751,7 @@ export type Database = {
           last_run_id?: string | null
           last_seen_at?: string
           level?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           name?: string
           resolved_at?: string | null
           scanner?: string
@@ -717,6 +778,7 @@ export type Database = {
           total_count: number
           triggered_by: string
         }
+        ComputedFields: never
         Insert: {
           error?: string | null
           finished_at?: string | null
@@ -756,6 +818,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           cancel_at_period_end?: boolean | null
           created_at?: string
@@ -806,6 +869,7 @@ export type Database = {
           metadata: Json | null
           reason: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -827,6 +891,7 @@ export type Database = {
           last_order_number: number
           tenant_id: string
         }
+        ComputedFields: never
         Insert: {
           last_order_number?: number
           tenant_id: string
@@ -860,6 +925,7 @@ export type Database = {
           trial_ends_at: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           business_type?: string | null
           created_at?: string
@@ -898,6 +964,7 @@ export type Database = {
           tenant_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -940,6 +1007,37 @@ export type Database = {
           tenant_id: string | null
           unsettled_custody: number | null
         }
+        ComputedFields: never
+        Insert: {
+          closed_for?: string | null
+          collected?: number | null
+          created_at?: string | null
+          customer_debts?: number | null
+          expenses?: number | null
+          id?: string | null
+          note?: string | null
+          realized_margin_before_expenses?: number | null
+          realized_net_profit?: never
+          realized_profit?: number | null
+          sales?: number | null
+          tenant_id?: string | null
+          unsettled_custody?: number | null
+        }
+        Update: {
+          closed_for?: string | null
+          collected?: number | null
+          created_at?: string | null
+          customer_debts?: number | null
+          expenses?: number | null
+          id?: string | null
+          note?: string | null
+          realized_margin_before_expenses?: number | null
+          realized_net_profit?: never
+          realized_profit?: number | null
+          sales?: number | null
+          tenant_id?: string | null
+          unsettled_custody?: number | null
+        }
         Relationships: [
           {
             foreignKeyName: "day_closes_tenant_id_fkey"
@@ -953,16 +1051,52 @@ export type Database = {
     }
     Functions: {
       _assert_owner: { Args: { _tid: string }; Returns: undefined }
-      _assert_platform_admin: { Args: never; Returns: undefined }
+      _assert_platform_admin: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       _assert_staff: { Args: { _tid: string }; Returns: undefined }
+      _create_sale_with_items_core: {
+        Args: {
+          p_courier_id: string
+          p_courier_state: Database["public"]["Enums"]["courier_state"]
+          p_customer_id: string
+          p_delivery: Database["public"]["Enums"]["delivery_kind"]
+          p_infer_courier_state: boolean
+          p_items: Json
+          p_method: Database["public"]["Enums"]["payment_method"]
+          p_paid: number
+        }
+        Returns: Json
+      }
       _log_platform_admin_action: {
         Args: { p_action: string; p_details?: Json }
         Returns: undefined
       }
+      apply_subscription_webhook: {
+        Args: {
+          p_environment: string
+          p_event_id: string
+          p_event_type: string
+          p_occurred_at: string
+          p_subscription: Json
+        }
+        Returns: Json
+      }
       close_day: { Args: { p_note: string }; Returns: Json }
+      close_owner_account: { Args: Record<PropertyKey, never>; Returns: Json }
       collect_order_debt: {
         Args: {
           p_amount: number
+          p_method: Database["public"]["Enums"]["payment_method"]
+          p_order_id: string
+        }
+        Returns: Json
+      }
+      collect_order_debt_idempotent: {
+        Args: {
+          p_amount: number
+          p_idempotency_key: string
           p_method: Database["public"]["Enums"]["payment_method"]
           p_order_id: string
         }
@@ -979,8 +1113,36 @@ export type Database = {
         }
         Returns: Json
       }
-      current_tenant_id: { Args: never; Returns: string }
-      current_tenant_timezone: { Args: never; Returns: string }
+      create_sale_with_items_idempotent: {
+        Args: {
+          p_courier_id: string
+          p_courier_state: Database["public"]["Enums"]["courier_state"]
+          p_customer_id: string
+          p_delivery: Database["public"]["Enums"]["delivery_kind"]
+          p_idempotency_key: string
+          p_items: Json
+          p_method: Database["public"]["Enums"]["payment_method"]
+          p_paid: number
+        }
+        Returns: Json
+      }
+      create_sale_with_items_v2: {
+        Args: {
+          p_courier_id: string
+          p_courier_state: Database["public"]["Enums"]["courier_state"]
+          p_customer_id: string
+          p_delivery: Database["public"]["Enums"]["delivery_kind"]
+          p_items: Json
+          p_method: Database["public"]["Enums"]["payment_method"]
+          p_paid: number
+        }
+        Returns: Json
+      }
+      current_tenant_id: { Args: Record<PropertyKey, never>; Returns: string }
+      current_tenant_timezone: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       delete_email: {
         Args: { message_id: number; queue_name: string }
         Returns: boolean
@@ -990,7 +1152,10 @@ export type Database = {
         Returns: Json
       }
       delete_product_safe: { Args: { p_product_id: string }; Returns: Json }
-      email_queue_dispatch: { Args: never; Returns: undefined }
+      email_queue_dispatch: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       enqueue_email: {
         Args: { payload: Json; queue_name: string }
         Returns: number
@@ -1006,9 +1171,12 @@ export type Database = {
           user_id: string
         }[]
       }
-      get_platform_admin_overview: { Args: never; Returns: Json }
+      get_platform_admin_overview: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_platform_courier_custody_health: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           courier_id: string
           courier_name: string
@@ -1041,7 +1209,7 @@ export type Database = {
         }[]
       }
       get_platform_financial_health: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           affected_count: number
           check_key: string
@@ -1053,9 +1221,12 @@ export type Database = {
         Args: { p_check_key: string; p_limit?: number }
         Returns: Json
       }
-      get_platform_system_health: { Args: never; Returns: Json }
+      get_platform_system_health: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_platform_tenants_health: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           created_at: string
           customers_count: number
@@ -1072,7 +1243,10 @@ export type Database = {
           unsettled_custody: number
         }[]
       }
-      get_tenant_today_estimate: { Args: never; Returns: Json }
+      get_tenant_today_estimate: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       has_owner_role: { Args: { _tid: string; _uid: string }; Returns: boolean }
       has_role: {
         Args: {
@@ -1086,7 +1260,7 @@ export type Database = {
         Args: { _tid: string; _uid: string }
         Returns: boolean
       }
-      is_platform_admin: { Args: never; Returns: boolean }
+      is_platform_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       move_to_dlq: {
         Args: {
           dlq_name: string
@@ -1119,6 +1293,15 @@ export type Database = {
       tenant_today: { Args: { _tid: string }; Returns: string }
       update_courier_order_state: {
         Args: { p_collected?: number; p_order_id: string; p_state: string }
+        Returns: Json
+      }
+      update_courier_outcome_v2: {
+        Args: {
+          p_collected: number
+          p_customer_id: string
+          p_order_id: string
+          p_state: Database["public"]["Enums"]["courier_state"]
+        }
         Returns: Json
       }
     }
@@ -1276,4 +1459,3 @@ export const Constants = {
     },
   },
 } as const
-

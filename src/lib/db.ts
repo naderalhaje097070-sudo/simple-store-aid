@@ -50,7 +50,10 @@ type NullableRpcArguments = {
   update_courier_order_state: "p_collected";
 };
 type ApplicationRpcs = {
-  [Name in keyof GeneratedRpcs]: {
+  [Name in Exclude<
+    keyof GeneratedRpcs,
+    "collect_order_debt_idempotent" | "create_sale_with_items_idempotent"
+  >]: {
     Args: GeneratedRpcs[Name]["Args"] extends never
       ? never
       : {

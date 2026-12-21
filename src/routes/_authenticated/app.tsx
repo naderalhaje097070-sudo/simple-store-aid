@@ -166,6 +166,11 @@ import {
   requireFinancialReads,
   type FinancialRead,
 } from "@/features/shared/financial-read-state";
+import {
+  requireSameStoreDay,
+  StoreDayChangedError,
+  storeDayLabel,
+} from "@/features/shared/day-close-guard";
 import { TopBar } from "@/features/layout/TopBar";
 import { BottomNav } from "@/features/layout/BottomNav";
 import { DesktopSidebar } from "@/features/layout/DesktopSidebar";
@@ -535,6 +540,14 @@ function MongezzApp() {
     tenantSettings,
     closeDayAsync: async (input: Parameters<ReturnType<typeof useCloseDay>["mutateAsync"]>[0]) => {
       requireFinancialReads(closeFinancialReads);
+      try {
+        // Re-read the store day at press time: the shown day can lag the timer.
+        requireSameStoreDay(todayKey, tenantTodayKey(tenantTz));
+      } catch (error) {
+        setClockNow(Date.now());
+        void retryFinancialReads();
+        throw error;
+      }
       return closeDayMut.mutateAsync(input);
     },
     go,
@@ -2565,6 +2578,10 @@ function SaleQuickScreen(p: AppScreenContext) {
 /* --------------- DAY CLOSE --------------- */
 function DayCloseScreen(p: AppScreenContext) {
   const savedClose = p.dayCloses.find((close) => close.closedFor === p.todayKey);
+  // The day this person has actually looked at. If the store day moves, by timer,
+  // focus or a refused press, closing waits for an explicit new review.
+  const [reviewedDay, setReviewedDay] = useState(p.todayKey);
+  const needsReview = reviewedDay !== p.todayKey;
   // Day close always reflects TODAY only — independent of dashboard period filter.
   // This matches the close_day RPC which computes today's snapshot server-side.
   const tenantTz: string = p.tenantTz ?? "Africa/Tripoli";
@@ -2637,6 +2654,26 @@ function DayCloseScreen(p: AppScreenContext) {
             ملخص نهاية اليوم. الأرقام مأخوذة من نفس النموذج المالي — بدون أي تأثير على البيانات.
           </span>
         </div>
+
+        <div className="rounded-2xl bg-card border border-border p-4 flex items-center justify-between gap-3">
+          <span className="text-sm font-medium">تاريخ الإقفال</span>
+          <time dateTime={p.todayKey} className="text-sm font-bold">
+            {storeDayLabel(p.todayKey)}
+          </time>
+        </div>
+
+        {needsReview && (
+          <div
+            role="alert"
+            className="rounded-2xl bg-warn-soft border border-warn/30 p-4 space-y-1"
+          >
+            <div className="text-sm font-bold">تغيّر يوم المحل — راجع اليوم الجديد</div>
+            <p className="text-xs text-muted-foreground">
+              كنت تراجع {storeDayLabel(reviewedDay)}. الأرقام المعروضة الآن ليوم{" "}
+              {storeDayLabel(p.todayKey)}. راجعها قبل التثبيت.
+            </p>
+          </div>
+        )}
 
         <div className="rounded-2xl bg-card border border-border px-4 divide-y divide-border">
           <Row
@@ -2721,17 +2758,25 @@ function DayCloseScreen(p: AppScreenContext) {
                 !Object.values(p.financialReads).every((read) => read.complete)
               }
               onClick={async () => {
+                if (needsReview) {
+                  setReviewedDay(p.todayKey);
+                  return;
+                }
                 try {
                   await p.closeDayAsync({});
                   p.showToast("تم حفظ إقفال اليوم");
                   p.back();
-                } catch {
-                  p.showToast("تعذّر الحفظ");
+                } catch (error) {
+                  p.showToast(
+                    error instanceof StoreDayChangedError
+                      ? "لم يُرسل الإقفال: تغيّر اليوم، راجع اليوم الجديد"
+                      : "تعذّر الحفظ",
+                  );
                 }
               }}
               className="w-full rounded-2xl bg-primary text-primary-foreground py-3 font-bold"
             >
-              تثبيت إقفال اليوم
+              {needsReview ? "راجعت أرقام اليوم الجديد" : "تثبيت إقفال اليوم"}
             </button>
           )}
         </div>

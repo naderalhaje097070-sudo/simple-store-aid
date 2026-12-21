@@ -1,3 +1,13 @@
+## DAY-CLOSE-DAY-GUARD — client mitigation (local branch, awaiting independent review), 2026-12-21
+
+- **Defect confirmed in the lab on `249323d`:** a day-close preview opened before midnight (Africa/Tripoli) and pressed after it stored the next day with zeros and showed success.
+- **Change:** the screen shows the closing date; a press re-reads the store day after the existing financial-read guard and sends nothing if it differs; any day change needs an explicit new review. Regression: `tests/day-close-midnight/browser.py` (not wired into a workflow yet).
+- **Not closed:** a request delayed across midnight, a wrong device clock, and older clients. These need a server guard in `close_day`, which is not started. No database, migration or server contract change.
+- **Before any PR:** `src/routes/_authenticated/app.tsx` is pinned in `tests/g01-acceptance/candidate-63-source.json`; it needs a reviewed repin.
+- **Rollback:** revert this commit; no data step. Publish and Pilot stay on HOLD.
+
+---
+
 ## PLAN TO COMPLETION (Pilot) — current, 2026-12-11
 
 Owner direction (2026-12-11, in his own words to the Claude chats): follow a clear plan to the end without coming back to him; close the known Lovable gap first («سكرها»); no production apply, Publish or main merge before that. This list supersedes older ONE NEXT notes below. Each step names who can execute it.

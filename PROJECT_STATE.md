@@ -1,3 +1,14 @@
+## Checkpoint — gates 5–8 check, 2026-12-21 (branch `claude/clever-franklin-po4xee`, docs only)
+
+- Record: `docs/reviews/gates-5-8-check-2026-12-21/RECORD.md`.
+- V4 candidate `81e4c6e`: not found locally after a full fetch, not found on GitHub (HTTP 422), no documented package. Not rebuilt.
+- No authorized staging environment or configuration is available to this session. There is no Docker daemon and `bun install` is blocked: the lock mirrors on `*-npm.pkg.dev` get HTTP 403 from the proxy.
+- Run on main `249323d`: `tests/unit/supabase-build-config.test.ts` 16/16, plus a probe with dummy values. Missing target, missing config and production identity under `staging` are all rejected with `SEC_ENV_CONFIG_ERROR`. A dedicated dummy staging project is accepted.
+- Gate 5 HOLD (no successful trusted gate run). Gate 6 met for `102d854`/`249323d` only. Gate 7 HOLD: main merge done, but no evidence of Publish, the §6 live checks or lifting the write stop. Gate 8 HOLD.
+- Not done: V4 build, day-close SQL reconciliation, old/new frontend compatibility test.
+
+---
+
 ## Checkpoint — 2026-12-11
 
 - Integration `7d7d421` contains #110, #107 and #109; post-merge release-finance on `9dbd17f` 9/9.

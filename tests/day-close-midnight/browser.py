@@ -231,6 +231,8 @@ async def main():
             await expect(page.get_by_text(UNSURE, exact=True)).to_be_in_viewport()
             await expect(page.get_by_text(SAVED, exact=True)).to_have_count(0)
             await locked(page, 1)  # no early release while the saved closes are being re-read
+            await page.clock.run_for(2_000)
+            await locked(page, 1)
             await page.evaluate("window.__checked({})")
             await expect(button(page, CLOSE)).to_be_enabled()
             await page.evaluate("window.dispatchEvent(new Event('focus'))")
@@ -240,6 +242,26 @@ async def main():
             await button(page, CLOSE).click()
             await expect(page.get_by_text(SAVED, exact=True)).to_be_visible()
             assert await sent(page) == 2
+
+        async def fast_failure_double_tap():
+            page = await open_preview()
+            await page.evaluate("() => { window.__closeReply = () => Promise.reject(new Error('synthetic')); }")
+            _, x, y = await centre(button(page, CLOSE))
+            await page.touchscreen.tap(x, y)
+            await expect(page.get_by_text(UNSURE, exact=True)).to_be_in_viewport()
+            await page.touchscreen.tap(x, y)  # the saved closes are already re-read here
+            await locked(page, 1)
+            await page.clock.run_for(1_100)
+            await expect(button(page, CLOSE)).to_be_enabled()
+            assert await sent(page) == 1
+
+        async def fast_success_double_tap():
+            page = await open_preview()
+            _, x, y = await centre(button(page, CLOSE))
+            for _ in range(3):
+                await page.touchscreen.tap(x, y)
+            await expect(page.get_by_text(SAVED, exact=True)).to_be_visible()
+            assert await sent(page) == 1
 
         async def failure_but_stored():
             page = await open_preview()
@@ -270,6 +292,8 @@ async def main():
             ("two presses in one tick with a pending reply send one close", healthy_double_press),
             ("repeated tap with a pending reply sends one close", healthy_double_tap),
             ("failed close is not success, not resent, and recovers by a new press", failure_then_recovery),
+            ("repeated tap on a fast failure sends one close", fast_failure_double_tap),
+            ("repeated tap on a fast success sends one close", fast_success_double_tap),
             ("failed close that was stored shows as closed and is not resent", failure_but_stored),
         ]:
             try:

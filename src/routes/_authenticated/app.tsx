@@ -556,21 +556,22 @@ function MongezzApp() {
         void retryFinancialReads();
         throw error;
       }
-      const release = () => {
-        closeDayLock.current = false;
-        setClosingDay(false);
-      };
       closeDayLock.current = true;
       setClosingDay(true);
       try {
         await closeDayMut.mutateAsync(input);
       } catch (error) {
-        // The close may be stored despite the failure. Never resend it: keep the lock
-        // until the saved closes are read again, then leave the next step to the user.
-        void retryFinancialReads().finally(release);
+        // The close may be stored despite the failure, so it is never resent from here.
         throw new DayCloseUnconfirmedError(error);
+      } finally {
+        // Whatever the reply, keep the lock until the saved closes are read again, and at
+        // least a second so the rest of a double tap on a fast reply cannot send another.
+        const settle = new Promise((resolve) => setTimeout(resolve, 1000));
+        void Promise.allSettled([retryFinancialReads(), settle]).then(() => {
+          closeDayLock.current = false;
+          setClosingDay(false);
+        });
       }
-      release();
     },
     closingDay,
     go,

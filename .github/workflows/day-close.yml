@@ -194,7 +194,7 @@ jobs:
       - name: The real page and its broken copies, across one real midnight
         shell: bash
         run: |
-          "$RUNNER_TEMP/as-tester" tests/day-close-wire/browser.py --bundle /tmp/day-close-pages/main --broken /tmp/day-close-pages/broken 2> "$RUNNER_TEMP/page-private.log" | grep -E '^(waiting|running)' || true
+          "$RUNNER_TEMP/as-tester" tests/day-close-wire/browser.py --bundle /tmp/day-close-pages/main --broken /tmp/day-close-pages/broken 2> "$RUNNER_TEMP/page-private.log" | grep --line-buffered -E '^(waiting|running)' || true
       - name: Every required case ran and passed
         shell: bash
         run: |

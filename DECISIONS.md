@@ -6,7 +6,7 @@ Owner direction relayed in the Claude session: local only, no push, merge, relea
 - **Decided:** the required cases are a written list. A count would stay green when a test is deleted.
 - **Decided:** wait for a real midnight in CI, because the clock of the Supabase image cannot be moved.
 - **Decided:** `types.ts` is not regenerated. Its known differences are pinned and a new one fails.
-- **Not decided here:** making the new checks required on GitHub, closing the old paths, when to push or publish.
+- **Not decided here:** the way in (through integration, which has the repaired `upgrade.py`, or straight to `main` with that file first), making the new checks required on GitHub, closing the old paths, when to push or publish.
 
 ---
 

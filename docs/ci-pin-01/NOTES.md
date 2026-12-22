@@ -32,6 +32,15 @@ The names "candidate63" and `candidate-63-source.json` stay: they name the froze
   5. The real page and its broken copies run against real Auth, PostgREST and SQL across one real midnight. No clock is moved: the stores live in the time zone whose midnight comes next. That wait can take an hour.
 - **Verdict:** `tests/day-close-wire/verdict.py` compares the results with `required.json`, by name. A case that is missing, skipped, repeated, unlisted or failed, another commit, another server version or a stand-in extension makes the job red. `test_verdict.py` removes and bends every result once.
 
+## Found while checking the nine finance jobs: three will fail on `main` as it is
+
+The three `upgrade` jobs of `release-finance` (collection, sale, journey) start from the migrations of `main` and sell through the old function `create_sale_with_items`. Since the release of 2026-12-11, `main` itself no longer lets a signed-in user call it. The seed therefore stops at `main_legacy_sale`.
+
+- **Not caused by this branch:** the untouched base `249323d` stops at the same control on the local stack.
+- **Already repaired elsewhere:** `tests/release/upgrade.py` on the integration branch (pull request 115, merged 2026-12-12) sells through the function that `main` grants, with the same amounts and the same expected result. `main` does not have that change.
+- **Tried in a throwaway copy:** this branch plus that one file passes the seed, the upgrade and the comparison of old rows in all three jobs, and the full collection and sale jobs.
+- **Not applied here:** the task forbids replacing a check of these nine jobs. A pull request into integration brings the file with the merge. A pull request straight into `main` needs it first. After either merge, `candidate-63-source.json` must be written again by its tool.
+
 ## Types
 
 `src/integrations/supabase/types.ts` is **not identical** to the generated types. `close_day_for_date` and the other members listed as exact in `types-match.cjs` match. The other differences existed before migration 64, are listed one by one with reasons in `types-known-differences.json`, and any new or vanished one fails. The file was not regenerated: that would change types the app uses outside this task.
@@ -39,7 +48,7 @@ The names "candidate63" and `candidate-63-source.json` stay: they name the froze
 ## Not verified
 
 - **The Supabase image.** It could not be downloaded here, and no substitute was used. All database results are from local PostgreSQL 17.12 with the real Auth 2.188.1 and PostgREST 14.10.
-- **GitHub CI**, including `release-finance` on this commit. It needs a push, which needs the owner's permission. The steps of the new workflow and of `integrated-quality` were run locally from the workflow files. The CLI, Docker, sudo and the firewall were stand-ins, and tool installation was left out.
+- **GitHub CI**, including `release-finance` on this commit. It needs a push, which needs the owner's permission. The main steps of its jobs were run locally on the stand-in stack; that is not a 9/9. Its journey suite refuses any server but 17.6, so the same journey was run through `tests/day-close-wire/journey.py`. The steps of the new workflow and of `integrated-quality` were run locally from the workflow files. The CLI, Docker, sudo and the firewall were stand-ins, and tool installation was left out.
 - **A possible red on the first run:** image 17.6.1.106 was once seen to crash when a role calls a function it may not execute (`docs/reviews/C6_COMPAT_AND_RECOVERY.md`, section 7). Those calls now run last and alone. A crash is reported as `SERVER_CRASH` and fails; it is never accepted as a refusal.
 - A hosted project, production, a real phone.
 

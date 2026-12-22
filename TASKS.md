@@ -4,6 +4,7 @@
 - **Change:** the live pins accept exactly migration `20261222110000` on top of the frozen 63. The release gate lists the day-close files as financial and refuses a page that calls a function no migration creates. A new workflow, `day-close.yml`, runs the page, the SQL contract, the broken copies, the types and the `sandbox_exec` role; its verdict is by name. `release-finance.yml` is unchanged. Details: `docs/ci-pin-01/NOTES.md`.
 - **Author's results (isolated, synthetic, PostgreSQL 17.12; not an independent acceptance):** see the receipt of the delivered package for exact counts and the source commit.
 - **Not verified:** the Supabase image 17.6.1.106 and GitHub CI, so there is no new 9/9. Both need a push with the owner's permission.
+- **Found, not caused here and not changed:** the three `upgrade` jobs of `release-finance` fail on `main` as it is, because their seed uses a sale function `main` has closed. The integration branch has the repair (pull request 115). It must arrive before or with this branch.
 - **Known:** `types.ts` is not identical to the generated types; the reviewed differences are pinned.
 - **Not solved:** `close_day` and direct writes to `day_closes` stay open on the server. The fence is a later contract. Publish and Pilot stay on HOLD; the live version is still unproven (7/8).
 - **Rollback:** revert the CI-PIN-01 commits; no data step.

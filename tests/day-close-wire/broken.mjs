@@ -1,7 +1,9 @@
 /**
  * Broken copies of the page for browser.py --broken: each removes one protection from a
  * temporary copy of the source and is built like the real page. The source is not changed.
- * usage: node tests/day-close-wire/broken.mjs OUT [NAME...]
+ * usage: node tests/day-close-wire/broken.mjs OUT [NAME... | --midnight | --late]
+ * --late is not broken: every function reply reaches the page 400 ms after the harness has
+ * recorded it. journey.py must still pass on it, so the journey may not race the page.
  */
 import { execFile } from "node:child_process";
 import {
@@ -176,12 +178,28 @@ const MIDNIGHT = {
   ],
 };
 
+/** For journey.py. */
+const LATE = {
+  late_replies: [
+    [
+      [
+        "tests/c5-journey/client.ts",
+        "      return reply;",
+        "      if (call) await new Promise((done) => setTimeout(done, 400));\n      return reply;",
+      ],
+    ],
+  ],
+};
+
 const [target, ...rest] = process.argv.slice(2);
 const midnight = rest[0] === "--midnight";
-const only = midnight ? [] : rest;
+const late = rest[0] === "--late";
+const only = midnight || late ? [] : rest;
 if (!target)
-  throw new Error("usage: node tests/day-close-wire/broken.mjs OUT [NAME... | --midnight]");
-const set = midnight ? MIDNIGHT : BROKEN;
+  throw new Error(
+    "usage: node tests/day-close-wire/broken.mjs OUT [NAME... | --midnight | --late]",
+  );
+const set = midnight ? MIDNIGHT : late ? LATE : BROKEN;
 const builder = midnight ? "tests/app-financial-read" : "tests/c5-journey";
 const out = path.resolve(target);
 const root = process.cwd();

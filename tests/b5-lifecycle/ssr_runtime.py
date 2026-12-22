@@ -13,7 +13,7 @@ import urllib.request
 import uuid
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "g01-acceptance"))
-from inventory import inventory, applied
+from inventory import inventory, applied, CANDIDATE_COUNT
 from guard_receipt import receipt as guard_receipt
 from egress_trace import collect as collect_trace, ProcessMap
 from candidate_evidence import unfinished_outline
@@ -205,7 +205,7 @@ try:
     files=sorted(Path('supabase/migrations').glob('*.sql'))
     versions=json.loads(query('select json_agg(version order by version) from supabase_migrations.schema_migrations;'))
     inv=inventory()
-    check('original41_fixedB50_and_candidate63_source_identity',inv['identity']['migration_count']==63 and inv['identity']['b50_migrations_preserved'] and inv['identity']['original41_migrations_preserved'])
+    check('original41_fixedB50_and_candidate63_source_identity',inv['identity']['migration_count']==CANDIDATE_COUNT and inv['identity']['b50_migrations_preserved'] and inv['identity']['original41_migrations_preserved'])
     check('exact_effective63_migrations',applied(inv['full_versions'],versions))
     check('initial_empty_finance_auth',all(int(query('select count(*) from public.'+t+';'))==0 for t in ['orders','products','payments','customers']) and query('select count(*) from auth.users;')=='0')
     actors=[]

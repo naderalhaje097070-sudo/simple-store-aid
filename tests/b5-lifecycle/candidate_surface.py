@@ -1,12 +1,15 @@
 """Stage-exact database surface expectations for the B5/B50 harness on the candidate63 chain.
 
 The stage is the live applied ledger size: 41 (historical A41 seed before upgrade), 50 (frozen B50)
-or 63 (reviewed candidate). Each stage has one exact expectation; any other size is refused.
-Candidate63 values below were measured on a disposable local stack built from the 63 reviewed
-migrations (catalog reads only); 41/50 keep the historical count-only public rule unchanged.
+or the reviewed candidate (64). Each stage has one exact expectation; any other size is refused.
+The candidate values were measured on a disposable local stack built from the 63 reviewed migrations
+(catalog reads only). On 2026-12-22 the same reads gave the same values at 63 and at 64 on a local
+PostgreSQL 17.12, not on the Supabase image: migration 64 adds one function, no table and no sale
+function. 41/50 keep the historical count-only public rule unchanged.
 """
 import uuid
 
+CANDIDATE = 64
 PUBLIC22 = ('couriers', 'customers', 'day_closes', 'email_send_log', 'email_send_state',
             'email_unsubscribe_tokens', 'expenses', 'financial_audit_log', 'order_items', 'orders',
             'payments', 'platform_admin_audit_log', 'platform_admins', 'products', 'profiles',
@@ -37,37 +40,37 @@ IDEMPOTENCY_SQL = """select jsonb_build_object(
   from pg_class c where c.oid=to_regclass('public.financial_idempotency');"""
 DENIED = {'anon': False, 'authenticated': False}
 EXPECTED_SALE_SURFACE = {
-    63: {'legacy': DENIED, 'v2': DENIED, 'keyed': {'anon': False, 'authenticated': True}},
+    CANDIDATE: {'legacy': DENIED, 'v2': DENIED, 'keyed': {'anon': False, 'authenticated': True}},
 }
 
 
 def stage(count):
-    if count not in (41, 50, 63):
+    if count not in (41, 50, CANDIDATE):
         raise RuntimeError('unreviewed_migration_stage')
     return count
 
 
 def public_matches(count, names):
-    if stage(count) == 63:
+    if stage(count) == CANDIDATE:
         return list(names) == list(PUBLIC23)
     # Historical A41/B50 rule, unchanged: exactly 22 public tables, and no candidate table.
     return len(names) == 22 and IDEMPOTENCY not in names
 
 
 def public_count(count):
-    return 23 if stage(count) == 63 else 22
+    return 23 if stage(count) == CANDIDATE else 22
 
 
 def sale_surface_ok(count, surface):
-    if stage(count) == 63:
-        return surface == EXPECTED_SALE_SURFACE[63]
+    if stage(count) == CANDIDATE:
+        return surface == EXPECTED_SALE_SURFACE[CANDIDATE]
     # Historical seed: the keyed sale does not exist yet and the legacy sale is the approved path.
     legacy = surface.get('legacy')
     return surface.get('keyed') == 'absent' and isinstance(legacy, dict) and legacy.get('authenticated') is True
 
 
 def sale_rpc(count):
-    return KEYED_SALE if stage(count) == 63 else LEGACY_SALE
+    return KEYED_SALE if stage(count) == CANDIDATE else LEGACY_SALE
 
 
 def sale_body(rpc, payload):

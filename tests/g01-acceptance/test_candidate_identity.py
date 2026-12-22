@@ -1,7 +1,8 @@
 """Synthetic mutation oracles for the candidate63 identity (item 3.4). No network, no database.
 
 Each fixture is a throwaway git repository: a B50 base commit (50 migrations, frozen A41/B50
-manifests), a candidate base commit (+13 migrations) and a reviewed candidate manifest. Every
+manifests), a candidate base commit (+13 migrations), one pinned addition after it, and a reviewed
+candidate manifest. Every
 rejection is tried in its strongest form: committed, with the candidate manifest regenerated so
 that it agrees with the tampered tree, where that is possible.
 """
@@ -37,6 +38,10 @@ def name(i):
     return f"supabase/migrations/{stamp}100000_m{i:02}.sql"
 
 
+ADDED = "supabase/migrations/20261222110000_added.sql"
+ADDED_SQL = "select 'added';\n"
+
+
 class CandidateIdentity(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp(prefix="monjez-candidate-identity-"))
@@ -60,9 +65,11 @@ class CandidateIdentity(unittest.TestCase):
         self.commit()
         c_base = self.head()
         self.patches = [patch.object(frozen, "B_BASE_SHA", b_base), patch.object(frozen, "A_MANIFEST_SHA", blob(a.encode())),
-                        patch.object(cand, "B_MANIFEST_SHA", blob(b.encode())), patch.object(cand, "CANDIDATE_BASE_SHA", c_base)]
+                        patch.object(cand, "B_MANIFEST_SHA", blob(b.encode())), patch.object(cand, "CANDIDATE_BASE_SHA", c_base),
+                        patch.object(cand, "REVIEWED_ADDITIONS", {ADDED: blob(ADDED_SQL.encode())})]
         for p in self.patches:
             p.start()
+        self.write(ADDED, ADDED_SQL)
         self.regenerate()
 
     def tearDown(self):
@@ -105,8 +112,10 @@ class CandidateIdentity(unittest.TestCase):
     # Positive control
     def test_reviewed_candidate_accepted(self):
         result = cand.verify(self.root)
-        self.assertEqual(result["migration_count"], 63)
-        self.assertEqual(result["new_migration_count"], 13)
+        self.assertEqual(result["migration_count"], 64)
+        self.assertEqual(result["base_migration_count"], 63)
+        self.assertEqual(result["reviewed_additions"], [ADDED])
+        self.assertEqual(result["new_migration_count"], 14)
         self.assertTrue(result["b50_migrations_preserved"] and result["original41_migrations_preserved"])
         self.assertEqual(result["new_migrations_sorting_before_b50_max"], [name(50), name(51)])
 
@@ -138,7 +147,7 @@ class CandidateIdentity(unittest.TestCase):
     def test_old_migration_deleted_committed_with_regenerated_manifest(self):
         (self.root / name(12)).unlink()
         self.regenerate()
-        self.deny("Candidate63 ledger size changed")
+        self.deny("Candidate ledger size changed")
 
     # Different ledger, same count
     def test_same_count_old_file_replaced_by_new_file(self):
@@ -169,6 +178,45 @@ class CandidateIdentity(unittest.TestCase):
         self.regenerate()
         self.deny("ledger differs from fixed candidate base")
 
+    # The pinned addition after the fixed base, always with a regenerated manifest
+    def test_addition_with_other_bytes(self):
+        self.write(ADDED, ADDED_SQL + "-- edited\n")
+        self.regenerate()
+        self.deny("added after the candidate base is not the reviewed one")
+
+    def test_addition_missing(self):
+        (self.root / ADDED).unlink()
+        self.regenerate()
+        self.deny("Candidate ledger size changed")
+
+    def test_addition_renamed(self):
+        os.rename(self.root / ADDED, self.root / "supabase/migrations/20261222110001_added.sql")
+        self.regenerate()
+        self.deny("added after the candidate base is not the reviewed one")
+
+    def test_another_migration_in_place_of_the_addition(self):
+        (self.root / ADDED).unlink()
+        self.write("supabase/migrations/20261222120000_other.sql", "select 1;\n")
+        self.regenerate()
+        self.deny("added after the candidate base is not the reviewed one")
+
+    def test_addition_cannot_hide_a_changed_base_migration(self):
+        self.write(name(62), "select 'tampered';\n")
+        self.regenerate()
+        self.deny("ledger differs from fixed candidate base")
+
+    def test_second_unlisted_addition(self):
+        self.write("supabase/migrations/20261223100000_second.sql", "select 2;\n")
+        self.regenerate()
+        self.deny("Candidate ledger size changed")
+
+    def test_addition_moved_before_the_end_of_the_base(self):
+        early = "supabase/migrations/20261101120000_added.sql"
+        os.rename(self.root / ADDED, self.root / early)
+        with patch.object(cand, "REVIEWED_ADDITIONS", {early: blob(ADDED_SQL.encode())}):
+            self.regenerate()
+            self.deny("ledger differs from fixed candidate base")
+
     # Extra path
     def test_extra_untracked_path(self):
         self.write("src/extra.ts", "export const y = 1;\n")
@@ -181,12 +229,12 @@ class CandidateIdentity(unittest.TestCase):
     def test_extra_committed_migration_with_regenerated_manifest(self):
         self.write("supabase/migrations/20261231100000_extra.sql", "select 1;\n")
         self.regenerate()
-        self.deny("Candidate63 ledger size changed")
+        self.deny("Candidate ledger size changed")
 
     def test_extra_nonsql_file_in_migration_directory(self):
         self.write("supabase/migrations/README.txt", "x\n")
         self.regenerate()
-        self.deny("Candidate63 ledger size changed")
+        self.deny("Candidate ledger size changed")
 
     def test_same_count_nonsql_file_replaces_migration(self):
         (self.root / name(62)).unlink()
@@ -240,7 +288,7 @@ class CandidateIdentity(unittest.TestCase):
         self.write("src/__pycache__/server.cpython-312.pyc", "x\n")
         self.write("tests/__pycache__/t.cpython-312.pyc", "x\n")
         result = cand.verify(self.root)
-        self.assertEqual(result["migration_count"], 63)
+        self.assertEqual(result["migration_count"], 64)
 
     # Mode
     def test_old_migration_mode_in_worktree(self):
@@ -270,7 +318,7 @@ class CandidateIdentity(unittest.TestCase):
 
     def test_uncommitted_candidate_manifest(self):
         m = self.manifest()
-        m["migration_count"] = 63
+        m["migration_count"] = 64
         self.write(cand.CANDIDATE_MANIFEST, json.dumps(m) + "\n")
         self.deny("Uncommitted candidate manifest mutation")
 
@@ -366,7 +414,7 @@ class CandidateIdentity(unittest.TestCase):
             real = Path(__file__).resolve().parents[2]
             committed = json.loads(subprocess.check_output(["git", "-C", str(real), "show", f"HEAD:{cand.CANDIDATE_MANIFEST}"]))
             self.assertEqual(committed, cand.build_manifest(real))
-            self.assertEqual(cand.verify(real)["migration_count"], 63)
+            self.assertEqual(cand.verify(real)["migration_count"], 64)
         finally:
             for p in self.patches:
                 p.start()

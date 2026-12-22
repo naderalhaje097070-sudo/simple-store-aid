@@ -1,3 +1,15 @@
+## 2026-12-22 — CI-PIN-01: pin the dated close and add its checks beside the existing ones
+
+Owner direction relayed in the Claude session: local only, no push, merge, release, live permission or interface change; nothing removed or relaxed.
+- **Decided:** keep the 63-migration base frozen and add the one reviewed migration by its exact blob, instead of moving the base.
+- **Decided:** a separate workflow. `release-finance.yml` and its nine jobs stay as they are.
+- **Decided:** the required cases are a written list. A count would stay green when a test is deleted.
+- **Decided:** wait for a real midnight in CI, because the clock of the Supabase image cannot be moved.
+- **Decided:** `types.ts` is not regenerated. Its known differences are pinned and a new one fails.
+- **Not decided here:** making the new checks required on GitHub, closing the old paths, when to push or publish.
+
+---
+
 ## 2026-12-22 — UI-WIRE-01: link the page to the dated close, fail closed on doubt
 
 Owner direction relayed in the Claude session: page and types only, local, no SQL, CI, repin, permission, push, merge or release change.

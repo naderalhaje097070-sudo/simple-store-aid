@@ -6,6 +6,8 @@ the shop gets a time zone whose day ends a few seconds from now, and the test wa
 Needs an isolated local database holding every migration (lab.py builds one):
   CI_ISOLATED_SUPABASE=1 PGHOST=127.0.0.1 PGPORT=54322 PGUSER=postgres PGDATABASE=postgres
 Optional, for the HTTP cases: API_URL and API_JWT_SECRET of the same local stack.
+Calls that a role may not execute at all run last and alone (tag @denied): the Supabase image
+17.6.1.106 was once seen to crash on such a call, and a crash must not hide in other cases.
 usage: contract.py OUT.json [--cases '["name", "@legacy"]']
 """
 import base64
@@ -296,10 +298,16 @@ def _():
 def _():
     s = shop(); other = person('no-shop'); call = rpc(s.day)
     refused(by(s.staff, call).result(), 'forbidden_role'); refused(by(other, call).result(), 'forbidden_tenant')
-    for role in ('anon', 'service_role'):
-        eq(by(s.owner, call, role).result().get('state'), '42501', role)
     q(f"update auth.users set banned_until=now()+interval '1 day' where id='{s.owner}'"); refused(by(s.owner, call).result(), 'account_inactive', '42501')
     q(f"update auth.users set banned_until=null, deleted_at=now() where id='{s.owner}'"); refused(by(s.owner, call).result(), 'account_inactive', '42501'); eq((closes(s), audits(s)), ([], '0'), 'writes')
+
+
+@case('roles without the right to execute are refused by the server and write nothing', '@denied')
+def _():
+    s = shop()
+    for role in ('anon', 'service_role'):
+        eq(by(s.owner, rpc(s.day), role).result().get('state'), '42501', role)
+    eq((closes(s), audits(s)), ([], '0'), 'writes')
 
 
 @case('owner role removed while waiting for the lock is refused')
@@ -331,7 +339,12 @@ def _():
 def _():
     eq(q("select pg_get_function_identity_arguments(oid)||' '||pg_get_function_result(oid) from pg_proc where oid='public.close_day(text)'::regprocedure"), 'p_note text jsonb', 'signature')
     s = shop(); r = by(s.owner, LEGACY).result(); v = json.loads(r['value'], parse_float=str, parse_int=str); eq(sorted(v), sorted(['success', *MONEY]), 'keys'); same_money(v)
-    [row] = closes(s); eq(row['closed_for'], s.day, 'day'); same_money(row); refused(by(s.staff, LEGACY).result(), 'forbidden_role'); eq(by(s.owner, LEGACY, 'anon').result().get('state'), '42501', 'anon')
+    [row] = closes(s); eq(row['closed_for'], s.day, 'day'); same_money(row); refused(by(s.staff, LEGACY).result(), 'forbidden_role')
+
+
+@case('old contract: anonymous callers are refused by the server', '@legacy', '@denied')
+def _():
+    s = shop(); eq(by(s.owner, LEGACY, 'anon').result().get('state'), '42501', 'anon'); eq(closes(s), [], 'writes')
 
 
 @case('KNOWN EXPOSURE, not fixed: old contract after midnight saves the unreviewed day', '@legacy')
@@ -361,15 +374,25 @@ def _():
     s = shop(); arg = {'p_expected_date': s.day, 'p_note': 'http'}; bad = today(s, -1)
     c, v = http(s.owner, {**arg, 'p_expected_date': bad}); eq((c, v['code'], v['message'], json.loads(v['details'])['server_date']), (400, 'P0001', 'expected_date_mismatch', s.day), 'mismatch')
     c, v = http(s.owner, {**arg, 'p_expected_date': None}); eq((c, v['message']), (400, 'expected_date_required'), 'null'); c, v = http(s.owner, {**arg, 'p_expected_date': '2026-02-30'}); eq((c, v['code']), (400, '22008'), 'impossible date')
-    c, v = http(s.staff, arg); eq((c, v['message']), (400, 'forbidden_role'), 'staff'); c, v = http(None, arg); eq((c, v['code']), (401, '42501'), 'anonymous'); eq(closes(s), [], 'writes')
+    c, v = http(s.staff, arg); eq((c, v['message']), (400, 'forbidden_role'), 'staff'); eq(closes(s), [], 'writes')
     with ThreadPoolExecutor(2) as x:
         got = list(x.map(lambda _: http(s.owner, arg), range(2)))
     eq([(c, v['closed_for']) for c, v in got], [(200, s.day)] * 2, 'parallel'); [row] = closes(s); same_money(row); c, v = http(s.owner, {'p_note': 'old'}, 'close_day'); eq((c, v['success']), (200, True), 'old contract')
 
 
+@case('HTTP: an anonymous caller is refused and writes nothing', '@http', '@denied')
+def _():
+    s = shop(); c, v = http(None, {'p_expected_date': s.day, 'p_note': 'http'}); eq((c, v['code']), (401, '42501'), 'anonymous'); eq(closes(s), [], 'writes')
+
+
+@case('HTTP: before the migration the dated close does not exist: 404 and nothing saved', '@http', '@absent')
+def _():
+    s = shop(); c, v = http(s.owner, {'p_expected_date': s.day, 'p_note': 'http'}); eq((c, v['code']), (404, 'PGRST202'), 'missing function'); eq((closes(s), audits(s)), ([], '0'), 'writes')
+
+
 def main():
     pick = json.loads(sys.argv[sys.argv.index('--cases') + 1]) if '--cases' in sys.argv else None
-    chosen = [(n, t, f) for n, t, f in CASES if not pick or n in pick or set(t) & set(pick)]
+    chosen = [(n, t, f) for n, t, f in CASES if (set(t) & set(pick) or n in pick if pick else '@absent' not in t)]
     skipped = [n for n, t, _ in chosen if '@http' in t and not E.get('API_URL')]
 
     def run(c):
@@ -379,7 +402,16 @@ def main():
         except Exception as e:
             return {'name': c[0], 'passed': False, 'error': (str(e) or type(e).__name__)[:500]}
     with ThreadPoolExecutor(6) as x:
-        results = list(x.map(run, [c for c in chosen if c[0] not in skipped]))
+        results = list(x.map(run, [c for c in chosen if c[0] not in skipped and '@denied' not in c[1]]))
+    denied = [c for c in chosen if c[0] not in skipped and '@denied' in c[1]]
+    if denied:   # a crash of any server process ends every connection, so one is kept open meanwhile
+        witness = Call('begin;', True); results += [run(c) for c in denied]
+        try:
+            alive = witness.send('commit;')['ok']
+        except (AssertionError, OSError):
+            alive = False
+        if not alive:
+            results[-1] |= {'passed': False, 'error': 'SERVER_CRASH during a refused call. ' + results[-1].get('error', '')}
     rep = {'server': q('show server_version'), 'results': results, 'passed': sum(r['passed'] for r in results), 'total': len(results), 'skipped': skipped}
     with open(sys.argv[1], 'w') as f:
         json.dump(rep, f, ensure_ascii=False, indent=1); f.write('\n')

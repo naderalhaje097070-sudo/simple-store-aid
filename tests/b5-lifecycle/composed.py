@@ -199,7 +199,7 @@ class ComposedProbe(ClosureProbe, PriceProbe):
         self.record('financial_idempotency_rls_no_policy_no_client_rights',
                     surface.idempotency_locked(self.query(surface.IDEMPOTENCY_SQL)))
         self.record('legacy_unkeyed_sales_not_client_executable_keyed_sale_authenticated_only',
-                    self.query(surface.SALE_SURFACE_SQL) == surface.EXPECTED_SALE_SURFACE[63])
+                    self.query(surface.SALE_SURFACE_SQL) == surface.EXPECTED_SALE_SURFACE[surface.CANDIDATE])
         self.record('all_five_protected_columns_no_client_write_grant', set(rights) == set(PROTECTED) and all(not any(v.values()) for v in rights.values()))
         for col, value in VALUES.items():
             before = self.state_snapshot()

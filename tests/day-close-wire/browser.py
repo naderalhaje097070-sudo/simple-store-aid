@@ -6,10 +6,16 @@ injected, between the page and the server. Synthetic data on throwaway local clu
 
 usage: browser.py OUT --bundle DIR --pg-bin DIR --auth DIR --postgrest FILE --faketime LIB
                   [--broken DIR] [--part I/N] [--only NAME]
+       browser.py OUT --bundle DIR --broken DIR --stack STATUS.json [--absent] [--only NAME]
 Build DIR first:  node tests/c5-journey/build.mjs DIR
 With --broken (made by broken.mjs) every broken page must fail its named scenarios.
+--stack uses a disposable Supabase CLI stack that is already up, with its real clock: the real
+page and all broken pages in one run, the ones that need midnight together at the next one.
+--absent is for a stack without the new migration: only the page's behaviour there is run.
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from decimal import Decimal
 import json
 import os
@@ -19,6 +25,7 @@ import shutil
 import sys
 import tempfile
 import time
+from zoneinfo import ZoneInfo
 
 from playwright.sync_api import Error, expect, sync_playwright
 
@@ -33,16 +40,18 @@ APPROVE, AGAIN = 'راجعت أرقام هذا اليوم، اسمح بتكرا�
 ACK_SAVED, ACK_NONE = 'اطّلعت على الإقفال المحفوظ', 'فهمت أن ذلك اليوم غير محفوظ'
 REFUSED, UNSURE = 'رفض الخادم الإقفال ولم يحفظه', 'لم يتأكد حفظ الإقفال'
 CLOSED = '✓ تم إقفال اليوم مسبقًا — رجوع'
-SCENARIOS = []
+SCENARIOS, TAGS = [], {}
 
 
 def json_reply(body):
     return lambda route: route.fulfill(status=200, content_type='application/json', body=body)
 
 
-def scenario(name):
+def scenario(name, *tags):
+    """midnight: the store's day ends during it. alone: it changes the database for everyone.
+    absent: only for a database without the new migration."""
     def add(f):
-        SCENARIOS.append((name, f)); return f
+        SCENARIOS.append((name, f)); TAGS[name] = tags; return f
     return add
 
 
@@ -54,6 +63,8 @@ class Device:
         if context is None:
             t.contexts.append(self.context)
             self.context.clock.install(time=t.s.now() + ahead)
+            if t.page_dir:
+                self.context.route(t.s.page_origin + '/**', lambda route: route.continue_(url=t.s.page_url(t.page_dir, route.request.url)))
         self.page = self.context.new_page()
         self.page.set_default_timeout(10_000)
         self.sent, self.old = [], []
@@ -66,7 +77,7 @@ class Device:
 
     def seen(self, r):
         path = r.url.split('?')[0]
-        if not r.url.startswith(f'http://127.0.0.1:{st.API}/') and not r.url.startswith(('data:', 'blob:')):
+        if not r.url.startswith((f'http://127.0.0.1:{st.API}/', self.t.s.page_origin + '/')) and not r.url.startswith(('data:', 'blob:')):
             self.t.external.append(path[:80])
         if r.method == 'POST' and path.endswith('/rpc/' + RPC):
             self.sent.append(json.loads(r.post_data))
@@ -74,9 +85,12 @@ class Device:
             self.old.append(json.loads(r.post_data))
 
     def load(self):
-        self.page.goto(f'http://127.0.0.1:{st.API}/')
-        self.page.wait_for_function('window.journeyReady===true')
-        expect(self.page.get_by_text('إجراءات سريعة', exact=True)).to_be_visible()
+        self.page.goto(self.t.s.page_origin + '/')
+        try:
+            self.page.wait_for_function('window.journeyReady===true')
+            expect(self.page.get_by_text('إجراءات سريعة', exact=True)).to_be_visible()
+        except (Error, AssertionError) as e:
+            raise RuntimeError('the page did not start: ' + str(e)[:300]) from None
 
     def button(self, name):
         return self.page.get_by_role('button', name=name, exact=True)
@@ -177,21 +191,27 @@ def eq(a, b, what=''):
 
 
 class Run:
-    def __init__(self, s, browser):
-        self.s, self.browser = s, browser
+    def __init__(self, s, browser, page_dir=None):
+        self.s, self.browser, self.page_dir = s, browser, page_dir
         self.contexts, self.devices, self.errors, self.external = [], [], [], []
 
     def shop(self, seconds=600, **kw):
         """A store with contract.py's hand-computed day, that many seconds before its midnight."""
-        self.s.before_midnight(seconds)
-        s = C.shop(**kw)
+        s = C.shop(self.s.before_midnight(seconds), **kw)
         C.q("update auth.users set confirmation_token='', recovery_token='', email_change_token_new='', email_change='',"
             " email_change_token_current='', phone_change='', phone_change_token='', reauthentication_token='' where confirmation_token is null")
         s.next = C.today(s, 1)
         return s
 
+    def left(self, s):
+        """Seconds until this store's midnight."""
+        return float(C.q(f"select extract(epoch from (((clock_timestamp() at time zone timezone)::date + 1)::timestamp at time zone timezone) - clock_timestamp()) from public.tenants where id='{s.id}'"))
+
+    def zone_on(self, day):
+        return next(z for z in reversed(st.ZONES) if str(datetime.fromtimestamp(self.s.now(), ZoneInfo(z)).date()) == day and st.until_midnight(z, self.s.now()) > 900)
+
     def midnight(self, s, device=None):
-        self.s.move(self.s.offset + 1200 if C.today(s) == s.day else self.s.offset)
+        self.s.pass_midnight(lambda: C.today(s) != s.day)
         eq(C.today(s), s.next, 'server day after midnight')
         if device:
             device.clock()
@@ -220,7 +240,7 @@ def _(t):
     d.not_saved(); d.held.pop(0).continue_(); d.saved(); d.days_sent(s.day); t.rows(s, s.day)
 
 
-@scenario('slow device clock: the server refuses, then a new review saves the new day')
+@scenario('slow device clock: the server refuses, then a new review saves the new day', 'midnight')
 def _(t):
     s = t.shop(30); d = Device(t, s, ahead=-3600).open_close(); d.shows(s.day, '150'); t.midnight(s); d.press()
     expect(d.page.get_by_text(REFUSED, exact=True)).to_be_visible(); d.not_saved(); d.no_card(); t.rows(s)
@@ -232,14 +252,14 @@ def _(t):
 
 @scenario('fast device clock: a day the server has not reached is refused')
 def _(t):
-    s = t.shop(600); d = Device(t, s, ahead=3600).open_close(); d.shows(s.next, '0'); d.press()
+    s = t.shop(600); d = Device(t, s, ahead=t.left(s) + 3000).open_close(); d.shows(s.next, '0'); d.press()
     expect(d.page.get_by_text(REFUSED, exact=True)).to_be_visible(); d.not_saved(); d.no_card(); t.rows(s)
     d.clock(); d.shows(s.day, '150'); d.button(REVIEW).click(); d.press(); d.saved(); d.days_sent(s.next, s.day); [row] = t.rows(s, s.day); C.same_money(row)
 
 
 @scenario('store time zone changed while the page is open: refused, then the new day is reviewed')
 def _(t):
-    s = t.shop(600); d = Device(t, s).open_close(); d.shows(s.day); C.q(f"update public.tenants set timezone='Pacific/Kiritimati' where id='{s.id}'"); eq(C.today(s), s.next, 'setup')
+    s = t.shop(600); d = Device(t, s).open_close(); d.shows(s.day); C.q(f"update public.tenants set timezone='{t.zone_on(s.next)}' where id='{s.id}'"); eq(C.today(s), s.next, 'setup')
     d.press(); expect(d.page.get_by_text(REFUSED, exact=True)).to_be_visible(); t.rows(s); d.shows(s.next)
     d.button(REVIEW).click(); d.press(); d.saved(); d.days_sent(s.day, s.next); t.rows(s, s.next)
 
@@ -260,7 +280,7 @@ def _(t):
     d.heal(); d.open_close(); d.unresolved(1); d.button(APPROVE).click(); d.press(); d.saved(); d.no_card(); d.days_sent(s.day, s.day); [row] = t.rows(s, s.day); C.same_money(row)
 
 
-@scenario('lost after saving, then midnight: the attempted day is checked, not the new one')
+@scenario('lost after saving, then midnight: the attempted day is checked, not the new one', 'midnight')
 def _(t):
     s = t.shop(30); d = Device(t, s).open_close(); d.lose_after(); d.page.route('**/rest/v1/day_close_profit_report*closed_for=eq*', lambda r: r.abort()); d.press()
     d.unknown(s.day); d.heal(); t.midnight(s, d); d.shows(s.next, '0'); d.unresolved(1)
@@ -269,7 +289,7 @@ def _(t):
     d.days_sent(s.day, s.next); new, old = sorted(t.rows(s, s.day, s.next), key=lambda r: r['closed_for'], reverse=True); C.same_money(old); eq(Decimal(new['sales']), 0, 'new day')
 
 
-@scenario('lost before saving, then midnight: reported as not in the record, then the new day is reviewed')
+@scenario('lost before saving, then midnight: reported as not in the record, then the new day is reviewed', 'midnight')
 def _(t):
     s = t.shop(30); d = Device(t, s).open_close(); d.lose_before(); d.press(); expect(d.card(s.day, 'open')).to_be_visible(); d.heal()
     t.midnight(s, d); expect(d.card(s.day, 'elsewhere')).to_be_visible(); d.unresolved(1); expect(d.button(APPROVE)).to_have_count(0); t.rows(s)
@@ -283,14 +303,14 @@ def _(t):
     d.button(AGAIN).click(); expect(d.card(s.day, 'saved')).to_be_visible(); d.days_sent(s.day)
 
 
-@scenario('request delayed past midnight: the server refuses it and nothing is stored')
+@scenario('request delayed past midnight: the server refuses it and nothing is stored', 'midnight')
 def _(t):
     s = t.shop(60); d = Device(t, s).open_close(); d.hold(); d.press(); d.wait_held(); d.context.clock.run_for(21_000); expect(d.card(s.day, 'open')).to_be_visible()
     t.midnight(s, d); r = d.release(); eq((r.status, r.json()['message']), (400, 'expected_date_mismatch'), 'late request'); t.rows(s)
     d.button(AGAIN).click(); expect(d.card(s.day, 'elsewhere')).to_be_visible(); d.days_sent(s.day)
 
 
-@scenario('a refused repeat does not settle the first attempt, which had been saved late')
+@scenario('a refused repeat does not settle the first attempt, which had been saved late', 'midnight')
 def _(t):
     s = t.shop(60); d = Device(t, s, ahead=-3600).open_close(); d.hold(); d.press(); d.wait_held(); d.context.clock.run_for(21_000); expect(d.card(s.day, 'open')).to_be_visible()
     d.button(APPROVE).click(); eq(d.release().status, 200, 'first attempt saved late'); d.heal(); t.midnight(s); check = '**/rest/v1/day_close_profit_report*closed_for=eq*'
@@ -321,7 +341,7 @@ def _(t):
     t.rows(s); d.press(); d.saved(); d.no_card(); t.rows(s, s.day)
 
 
-@scenario('the dated function is missing: refused plainly, the old function is never called')
+@scenario('the dated function is missing: refused plainly, the old function is never called', 'alone')
 def _(t):
     s = t.shop(); d = Device(t, s).open_close(); path = f'/rest/v1/rpc/{RPC}?p_expected_date={s.day}'; auth = {'Authorization': 'Bearer ' + t.s.token(s.owner)}
     C.q("drop function public.close_day_for_date(date, text); notify pgrst, 'reload schema'")
@@ -330,6 +350,13 @@ def _(t):
         d.context.clock.run_for(65_000); d.days_sent(s.day); eq(d.old, [], 'old function'); t.rows(s)
     finally:
         t.s.psql(st.NEW.read_text()); C.q("notify pgrst, 'reload schema'"); t.s.wait(lambda: t.s.get(path, auth)[0] != 404)
+
+
+@scenario('before the migration: refused plainly, nothing is saved, the old function is never called', 'absent')
+def _(t):
+    s = t.shop(); d = Device(t, s).open_close(); eq(C.q("select to_regprocedure('public.close_day_for_date(date,text)') is null"), 't', 'migration absent')
+    d.press(); expect(d.page.get_by_text('إقفال اليوم غير متاح على الخادم الآن', exact=False)).to_be_visible(); d.not_saved(); d.no_card()
+    d.context.clock.run_for(65_000); d.days_sent(s.day); eq(d.old, [], 'old function'); t.rows(s)
 
 
 @scenario('offline press: nothing is sent, not even after the connection returns')
@@ -375,8 +402,8 @@ def _(t):
     s = t.shop(); d = Device(t, s, who='staff').open_close(); d.press(); expect(d.page.get_by_text('ليست لديك صلاحية', exact=False)).to_be_visible(); d.not_saved(); d.no_card(); t.rows(s)
 
 
-def play(s, browser, name, f):
-    t, t0 = Run(s, browser), time.time()
+def play(s, browser, name, f, page_dir=None):
+    t, t0 = Run(s, browser, page_dir), time.time()
     r = {'name': name}
     try:
         f(t)
@@ -384,7 +411,7 @@ def play(s, browser, name, f):
         eq((t.errors, t.external), ([], []), 'page errors and external requests')
         r['passed'] = True
     except Exception as e:   # noqa: BLE001 - every failure is a result
-        r.update(passed=False, error=re.sub(r'\x1b\[[0-9;]*m', '', str(e) or type(e).__name__)[:900])
+        r.update(passed=False, lab_problem=isinstance(e, (RuntimeError, OSError)), error=re.sub(r'\x1b\[[0-9;]*m', '', str(e) or type(e).__name__)[:900])
         if os.environ.get('WIRE_SHOTS') and t.devices:
             try:
                 t.devices[0].page.screenshot(path=f"{os.environ['WIRE_SHOTS']}/{len(name)}-{int(t0)}.png", full_page=True)
@@ -392,33 +419,54 @@ def play(s, browser, name, f):
                 pass
     finally:
         for c in t.contexts:
+            for x in [c, *c.pages]:   # a reply still held back by a test must not outlive it
+                x.unroute_all(behavior='ignoreErrors')
             c.close()
     r['seconds'] = round(time.time() - t0, 1)
     return r
 
 
-def main():
-    global C
-    p = argparse.ArgumentParser()
-    p.add_argument('out')
-    for name in ('bundle', 'pg-bin', 'auth', 'postgrest', 'faketime'):
-        p.add_argument('--' + name, required=True)
-    p.add_argument('--broken'); p.add_argument('--part', default='1/1'); p.add_argument('--only')
-    a = p.parse_args()
-    if os.geteuid() == 0:
-        sys.exit('Run as a normal user: PostgreSQL refuses to run as root.')
-    part, parts = map(int, a.part.split('/'))
-    out = Path(a.out).resolve(); out.mkdir(parents=True, exist_ok=True)
-    root = Path(tempfile.mkdtemp(prefix='wire-')); s = st.Stack(a, root); report = {'part': a.part}
-    try:
-        s.up()
-        sys.path.insert(0, str(st.ROOT / 'tests/close-day-for-date'))
-        argv, sys.argv = sys.argv, ['contract.py']
-        import contract as C
-        sys.argv = argv
-        report |= {'postgresql': s.psql('show server_version'), 'stand_in_extensions': s.stubbed}
+def caught(results):
+    """Every named scenario failed, and because of the page: a lab that was slow or down proves nothing."""
+    return bool(results) and all(not r['passed'] and not r.get('lab_problem') for r in results)
+
+
+def play_running(s, a):
+    """Everything on one running stack: the calm scenarios side by side, then the one that changes the
+    database, then all that need midnight at the same one."""
+    pages = [(None, a.bundle, [n for n, _ in SCENARIOS if ('absent' in TAGS[n]) == a.absent])]
+    if a.broken:
+        plan = json.loads((Path(a.broken) / 'broken.json').read_text())
+        pages += [(b, Path(a.broken) / b, expected) for b, expected in sorted(plan.items())]
+    run = dict(SCENARIOS); assert all(n in run for _, _, names in pages for n in names)
+    jobs = [(page, folder, n) for page, folder, names in pages for n in names if not a.only or a.only in (page or n)]
+
+    def one(job):
+        page, folder, n = job
         with sync_playwright() as pw:
             browser = pw.chromium.launch(args=['--disable-background-networking'])
+            try:
+                return page, play(s, browser, n, run[n], folder)
+            finally:
+                browser.close()
+
+    done = []
+    for tag, workers in ((None, 4), ('alone', 1), ('midnight', len(jobs))):
+        group = [j for j in jobs if (tag in TAGS[j[2]] if tag else not {'alone', 'midnight'} & set(TAGS[j[2]]))]
+        if group:
+            with ThreadPoolExecutor(workers) as x:
+                done += x.map(one, group)
+    results = [r for page, r in done if page is None]
+    broken = [{'broken': b, 'caught': caught([r for p, r in done if p == b]), 'results': [r for p, r in done if p == b]}
+              for b in sorted({p for p, _ in done if p})]
+    return {'results': results, 'broken': broken, 'passed': sum(r['passed'] for r in results) + sum(r['caught'] for r in broken), 'total': len(results) + len(broken)}
+
+
+def play_moved(s, a, part, parts):
+    """One scenario after another on the lab's own database, whose clock can be moved."""
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(args=['--disable-background-networking'])
+        try:
             if a.broken:
                 rows = []
                 plan = sorted(json.loads((Path(a.broken) / 'broken.json').read_text()).items())
@@ -428,14 +476,40 @@ def main():
                     if i % parts == part - 1 and (not a.only or a.only == name):
                         st.Gateway.static = Path(a.broken) / name
                         got = [play(s, browser, n, f) for n, f in SCENARIOS if n in expected]
-                        rows.append({'broken': name, 'caught': all(not r['passed'] for r in got), 'results': got})
-                report |= {'broken': rows, 'passed': sum(r['caught'] for r in rows), 'total': len(rows)}
-            else:
-                st.Gateway.static = a.bundle
-                chosen = [x for i, x in enumerate(SCENARIOS) if i % parts == part - 1 and (not a.only or a.only in x[0])]
-                got = [play(s, browser, n, f) for n, f in chosen]
-                report |= {'results': got, 'passed': sum(r['passed'] for r in got), 'total': len(got)}
+                        rows.append({'broken': name, 'caught': caught(got), 'results': got})
+                return {'broken': rows, 'passed': sum(r['caught'] for r in rows), 'total': len(rows)}
+            st.Gateway.static = a.bundle
+            chosen = [x for i, x in enumerate(x for x in SCENARIOS if 'absent' not in TAGS[x[0]]) if i % parts == part - 1 and (not a.only or a.only in x[0])]
+            got = [play(s, browser, n, f) for n, f in chosen]
+            return {'results': got, 'passed': sum(r['passed'] for r in got), 'total': len(got)}
+        finally:
             browser.close()
+
+
+def main():
+    global C
+    p = argparse.ArgumentParser()
+    p.add_argument('out')
+    p.add_argument('--bundle', required=True); p.add_argument('--stack'); p.add_argument('--absent', action='store_true')
+    for name in ('pg-bin', 'auth', 'postgrest', 'faketime'):
+        p.add_argument('--' + name, required='--stack' not in sys.argv)
+    p.add_argument('--broken'); p.add_argument('--part', default='1/1'); p.add_argument('--only')
+    a = p.parse_args()
+    if a.absent and not a.stack:
+        sys.exit('--absent needs --stack')
+    if os.geteuid() == 0:
+        sys.exit('Run as a normal user: PostgreSQL refuses to run as root.')
+    part, parts = map(int, a.part.split('/'))
+    out = Path(a.out).resolve(); out.mkdir(parents=True, exist_ok=True)
+    root = Path(tempfile.mkdtemp(prefix='wire-')); s = (st.Running if a.stack else st.Stack)(a, root); report = {'part': a.part}
+    try:
+        s.up()
+        sys.path.insert(0, str(st.ROOT / 'tests/close-day-for-date'))
+        argv, sys.argv = sys.argv, ['contract.py']
+        import contract as C
+        sys.argv = argv
+        report |= {'postgresql': s.psql('show server_version'), 'stand_in_extensions': s.stubbed}
+        report |= {'clock': 'real', **play_running(s, a)} if a.stack else play_moved(s, a, part, parts)
     except Exception as e:   # noqa: BLE001
         report |= {'passed': 0, 'total': 1, 'error': (str(e) or type(e).__name__)[-1500:]}
         for log in ('auth.log', 'pg-moved.log', 'rest.log'):
@@ -443,7 +517,7 @@ def main():
                 report[log] = (root / log).read_text(errors='replace')[-600:]
     finally:
         s.stop(); shutil.rmtree(root, ignore_errors=True)
-    name = ('broken' if a.broken else 'wire') + f'-{part}of{parts}.json'
+    name = ('absent' if a.absent else 'running') + '.json' if a.stack else ('broken' if a.broken else 'wire') + f'-{part}of{parts}.json'
     (out / name).write_text(json.dumps(report, ensure_ascii=False, indent=1) + '\n')
     for r in report.get('results', []):
         print('PASS' if r['passed'] else 'FAIL', r['seconds'], r['name'], r.get('error', ''))

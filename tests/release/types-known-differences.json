@@ -1,0 +1,427 @@
+{
+ "note": "types.ts is NOT identical to the types of the candidate database. These are the exact reviewed differences; all of them were already there before migration 64 (the types.ts of 249323d gives the same 104, plus the three members of close_day_for_date). Measured on local PostgreSQL 17.12 with @supabase/postgres-meta 0.96.4, the generator version pinned by Supabase CLI 2.101.0.",
+ "reasons": {
+  "Functions.create_sale_with_items_idempotent, Functions.collect_order_debt_idempotent, Functions.create_sale_with_items_v2, Functions._create_sale_with_items_core, Functions.update_courier_outcome_v2, Functions.apply_subscription_webhook, Functions.close_owner_account, Tables.financial_idempotency": "In the migrations, absent from types.ts: the platform last generated types.ts before these existed. db.ts declares the types of the sale and collection functions itself (ApplicationDatabase).",
+  "Tables.platform_admin_audit_log.*.user_id": "Known difference between production (NOT NULL, as in types.ts) and the migrations (nullable). See docs/reviews/C6_SIMULATION_AND_LEDGER_PLAN.md.",
+  "Functions.email_queue_dispatch": "In types.ts, not in the generated file: no repository migration creates it. The platform's email setup did, in production.",
+  "Views.day_close_profit_report.Insert and .Update": "The generator lists them; types.ts carries the Row only, because the view is read-only for the app."
+ },
+ "differences": {
+  "Functions._create_sale_with_items_core.Args.p_courier_id": {
+   "database": "string",
+   "committed": null
+  },
+  "Functions._create_sale_with_items_core.Args.p_courier_state": {
+   "database": "Database[\"public\"][\"Enums\"][\"courier_state\"]",
+   "committed": null
+  },
+  "Functions._create_sale_with_items_core.Args.p_customer_id": {
+   "database": "string",
+   "committed": null
+  },
+  "Functions._create_sale_with_items_core.Args.p_delivery": {
+   "database": "Database[\"public\"][\"Enums\"][\"delivery_kind\"]",
+   "committed": null
+  },
+  "Functions._create_sale_with_items_core.Args.p_infer_courier_state": {
+   "database": "boolean",
+   "committed": null
+  },
+  "Functions._create_sale_with_items_core.Args.p_items": {
+   "database": "Json",
+   "committed": null
+  },
+  "Functions._create_sale_with_items_core.Args.p_method": {
+   "database": "Database[\"public\"][\"Enums\"][\"payment_method\"]",
+   "committed": null
+  },
+  "Functions._create_sale_with_items_core.Args.p_paid": {
+   "database": "number",
+   "committed": null
+  },
+  "Functions._create_sale_with_items_core.Returns": {
+   "database": "Json",
+   "committed": null
+  },
+  "Functions.apply_subscription_webhook.Args.p_environment": {
+   "database": "string",
+   "committed": null
+  },
+  "Functions.apply_subscription_webhook.Args.p_event_id": {
+   "database": "string",
+   "committed": null
+  },
+  "Functions.apply_subscription_webhook.Args.p_event_type": {
+   "database": "string",
+   "committed": null
+  },
+  "Functions.apply_subscription_webhook.Args.p_occurred_at": {
+   "database": "string",
+   "committed": null
+  },
+  "Functions.apply_subscription_webhook.Args.p_subscription": {
+   "database": "Json",
+   "committed": null
+  },
+  "Functions.apply_subscription_webhook.Returns": {
+   "database": "Json",
+   "committed": null
+  },
+  "Functions.close_owner_account.Args": {
+   "database": "never",
+   "committed": null
+  },
+  "Functions.close_owner_account.Returns": {
+   "database": "Json",
+   "committed": null
+  },
+  "Functions.collect_order_debt_idempotent.Args.p_amount": {
+   "database": "number",
+   "committed": null
+  },
+  "Functions.collect_order_debt_idempotent.Args.p_idempotency_key": {
+   "database": "string",
+   "committed": null
+  },
+  "Functions.collect_order_debt_idempotent.Args.p_method": {
+   "database": "Database[\"public\"][\"Enums\"][\"payment_method\"]",
+   "committed": null
+  },
+  "Functions.collect_order_debt_idempotent.Args.p_order_id": {
+   "database": "string",
+   "committed": null
+  },
+  "Functions.collect_order_debt_idempotent.Returns": {
+   "database": "Json",
+   "committed": null
+  },
+  "Functions.create_sale_with_items_idempotent.Args.p_courier_id": {
+   "database": "string",
+   "committed": null
+  },
+  "Functions.create_sale_with_items_idempotent.Args.p_courier_state": {
+   "database": "Database[\"public\"][\"Enums\"][\"courier_state\"]",
+   "committed": null
+  },
+  "Functions.create_sale_with_items_idempotent.Args.p_customer_id": {
+   "database": "string",
+   "committed": null
+  },
+  "Functions.create_sale_with_items_idempotent.Args.p_delivery": {
+   "database": "Database[\"public\"][\"Enums\"][\"delivery_kind\"]",
+   "committed": null
+  },
+  "Functions.create_sale_with_items_idempotent.Args.p_idempotency_key": {
+   "database": "string",
+   "committed": null
+  },
+  "Functions.create_sale_with_items_idempotent.Args.p_items": {
+   "database": "Json",
+   "committed": null
+  },
+  "Functions.create_sale_with_items_idempotent.Args.p_method": {
+   "database": "Database[\"public\"][\"Enums\"][\"payment_method\"]",
+   "committed": null
+  },
+  "Functions.create_sale_with_items_idempotent.Args.p_paid": {
+   "database": "number",
+   "committed": null
+  },
+  "Functions.create_sale_with_items_idempotent.Returns": {
+   "database": "Json",
+   "committed": null
+  },
+  "Functions.create_sale_with_items_v2.Args.p_courier_id": {
+   "database": "string",
+   "committed": null
+  },
+  "Functions.create_sale_with_items_v2.Args.p_courier_state": {
+   "database": "Database[\"public\"][\"Enums\"][\"courier_state\"]",
+   "committed": null
+  },
+  "Functions.create_sale_with_items_v2.Args.p_customer_id": {
+   "database": "string",
+   "committed": null
+  },
+  "Functions.create_sale_with_items_v2.Args.p_delivery": {
+   "database": "Database[\"public\"][\"Enums\"][\"delivery_kind\"]",
+   "committed": null
+  },
+  "Functions.create_sale_with_items_v2.Args.p_items": {
+   "database": "Json",
+   "committed": null
+  },
+  "Functions.create_sale_with_items_v2.Args.p_method": {
+   "database": "Database[\"public\"][\"Enums\"][\"payment_method\"]",
+   "committed": null
+  },
+  "Functions.create_sale_with_items_v2.Args.p_paid": {
+   "database": "number",
+   "committed": null
+  },
+  "Functions.create_sale_with_items_v2.Returns": {
+   "database": "Json",
+   "committed": null
+  },
+  "Functions.email_queue_dispatch.Args": {
+   "database": null,
+   "committed": "never"
+  },
+  "Functions.email_queue_dispatch.Returns": {
+   "database": null,
+   "committed": "undefined"
+  },
+  "Functions.update_courier_outcome_v2.Args.p_collected": {
+   "database": "number",
+   "committed": null
+  },
+  "Functions.update_courier_outcome_v2.Args.p_customer_id": {
+   "database": "string",
+   "committed": null
+  },
+  "Functions.update_courier_outcome_v2.Args.p_order_id": {
+   "database": "string",
+   "committed": null
+  },
+  "Functions.update_courier_outcome_v2.Args.p_state": {
+   "database": "Database[\"public\"][\"Enums\"][\"courier_state\"]",
+   "committed": null
+  },
+  "Functions.update_courier_outcome_v2.Returns": {
+   "database": "Json",
+   "committed": null
+  },
+  "Tables.financial_idempotency.Insert.completed_at?": {
+   "database": "string|null",
+   "committed": null
+  },
+  "Tables.financial_idempotency.Insert.created_at?": {
+   "database": "string",
+   "committed": null
+  },
+  "Tables.financial_idempotency.Insert.created_by": {
+   "database": "string",
+   "committed": null
+  },
+  "Tables.financial_idempotency.Insert.idempotency_key": {
+   "database": "string",
+   "committed": null
+  },
+  "Tables.financial_idempotency.Insert.operation": {
+   "database": "string",
+   "committed": null
+  },
+  "Tables.financial_idempotency.Insert.request_hash": {
+   "database": "string",
+   "committed": null
+  },
+  "Tables.financial_idempotency.Insert.request_payload": {
+   "database": "Json",
+   "committed": null
+  },
+  "Tables.financial_idempotency.Insert.result?": {
+   "database": "Json|null",
+   "committed": null
+  },
+  "Tables.financial_idempotency.Insert.tenant_id": {
+   "database": "string",
+   "committed": null
+  },
+  "Tables.financial_idempotency.Relationships": {
+   "database": "[{foreignKeyName:\"financial_idempotency_tenant_id_fkey\"columns:[\"tenant_id\"]isOneToOne:falsereferencedRelation:\"tenants\"referencedColumns:[\"id\"]}]",
+   "committed": null
+  },
+  "Tables.financial_idempotency.Row.completed_at": {
+   "database": "string|null",
+   "committed": null
+  },
+  "Tables.financial_idempotency.Row.created_at": {
+   "database": "string",
+   "committed": null
+  },
+  "Tables.financial_idempotency.Row.created_by": {
+   "database": "string",
+   "committed": null
+  },
+  "Tables.financial_idempotency.Row.idempotency_key": {
+   "database": "string",
+   "committed": null
+  },
+  "Tables.financial_idempotency.Row.operation": {
+   "database": "string",
+   "committed": null
+  },
+  "Tables.financial_idempotency.Row.request_hash": {
+   "database": "string",
+   "committed": null
+  },
+  "Tables.financial_idempotency.Row.request_payload": {
+   "database": "Json",
+   "committed": null
+  },
+  "Tables.financial_idempotency.Row.result": {
+   "database": "Json|null",
+   "committed": null
+  },
+  "Tables.financial_idempotency.Row.tenant_id": {
+   "database": "string",
+   "committed": null
+  },
+  "Tables.financial_idempotency.Update.completed_at?": {
+   "database": "string|null",
+   "committed": null
+  },
+  "Tables.financial_idempotency.Update.created_at?": {
+   "database": "string",
+   "committed": null
+  },
+  "Tables.financial_idempotency.Update.created_by?": {
+   "database": "string",
+   "committed": null
+  },
+  "Tables.financial_idempotency.Update.idempotency_key?": {
+   "database": "string",
+   "committed": null
+  },
+  "Tables.financial_idempotency.Update.operation?": {
+   "database": "string",
+   "committed": null
+  },
+  "Tables.financial_idempotency.Update.request_hash?": {
+   "database": "string",
+   "committed": null
+  },
+  "Tables.financial_idempotency.Update.request_payload?": {
+   "database": "Json",
+   "committed": null
+  },
+  "Tables.financial_idempotency.Update.result?": {
+   "database": "Json|null",
+   "committed": null
+  },
+  "Tables.financial_idempotency.Update.tenant_id?": {
+   "database": "string",
+   "committed": null
+  },
+  "Tables.platform_admin_audit_log.Insert.user_id": {
+   "database": null,
+   "committed": "string"
+  },
+  "Tables.platform_admin_audit_log.Insert.user_id?": {
+   "database": "string|null",
+   "committed": null
+  },
+  "Tables.platform_admin_audit_log.Row.user_id": {
+   "database": "string|null",
+   "committed": "string"
+  },
+  "Tables.platform_admin_audit_log.Update.user_id?": {
+   "database": "string|null",
+   "committed": "string"
+  },
+  "Views.day_close_profit_report.Insert.closed_for?": {
+   "database": "string|null",
+   "committed": null
+  },
+  "Views.day_close_profit_report.Insert.collected?": {
+   "database": "number|null",
+   "committed": null
+  },
+  "Views.day_close_profit_report.Insert.created_at?": {
+   "database": "string|null",
+   "committed": null
+  },
+  "Views.day_close_profit_report.Insert.customer_debts?": {
+   "database": "number|null",
+   "committed": null
+  },
+  "Views.day_close_profit_report.Insert.expenses?": {
+   "database": "number|null",
+   "committed": null
+  },
+  "Views.day_close_profit_report.Insert.id?": {
+   "database": "string|null",
+   "committed": null
+  },
+  "Views.day_close_profit_report.Insert.note?": {
+   "database": "string|null",
+   "committed": null
+  },
+  "Views.day_close_profit_report.Insert.realized_margin_before_expenses?": {
+   "database": "number|null",
+   "committed": null
+  },
+  "Views.day_close_profit_report.Insert.realized_net_profit?": {
+   "database": "never",
+   "committed": null
+  },
+  "Views.day_close_profit_report.Insert.realized_profit?": {
+   "database": "number|null",
+   "committed": null
+  },
+  "Views.day_close_profit_report.Insert.sales?": {
+   "database": "number|null",
+   "committed": null
+  },
+  "Views.day_close_profit_report.Insert.tenant_id?": {
+   "database": "string|null",
+   "committed": null
+  },
+  "Views.day_close_profit_report.Insert.unsettled_custody?": {
+   "database": "number|null",
+   "committed": null
+  },
+  "Views.day_close_profit_report.Update.closed_for?": {
+   "database": "string|null",
+   "committed": null
+  },
+  "Views.day_close_profit_report.Update.collected?": {
+   "database": "number|null",
+   "committed": null
+  },
+  "Views.day_close_profit_report.Update.created_at?": {
+   "database": "string|null",
+   "committed": null
+  },
+  "Views.day_close_profit_report.Update.customer_debts?": {
+   "database": "number|null",
+   "committed": null
+  },
+  "Views.day_close_profit_report.Update.expenses?": {
+   "database": "number|null",
+   "committed": null
+  },
+  "Views.day_close_profit_report.Update.id?": {
+   "database": "string|null",
+   "committed": null
+  },
+  "Views.day_close_profit_report.Update.note?": {
+   "database": "string|null",
+   "committed": null
+  },
+  "Views.day_close_profit_report.Update.realized_margin_before_expenses?": {
+   "database": "number|null",
+   "committed": null
+  },
+  "Views.day_close_profit_report.Update.realized_net_profit?": {
+   "database": "never",
+   "committed": null
+  },
+  "Views.day_close_profit_report.Update.realized_profit?": {
+   "database": "number|null",
+   "committed": null
+  },
+  "Views.day_close_profit_report.Update.sales?": {
+   "database": "number|null",
+   "committed": null
+  },
+  "Views.day_close_profit_report.Update.tenant_id?": {
+   "database": "string|null",
+   "committed": null
+  },
+  "Views.day_close_profit_report.Update.unsettled_custody?": {
+   "database": "number|null",
+   "committed": null
+  }
+ }
+}

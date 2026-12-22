@@ -18,7 +18,7 @@ from natural_expiry_probe import NaturalExpiryProbe, TTL, WAIT_MARGIN, expiry_ac
 from live_probe import HarnessFailure, FINANCE_TABLES
 from tanstack_route_probe import APP, contains_credentials, publish_result
 sys.path.insert(0, str(ROOT / 'tests/b5-lifecycle'))
-from inventory import inventory, applied
+from inventory import inventory, applied, CANDIDATE_COUNT
 import candidate_surface as surface
 
 PRIVATE = ('owner_account_closures', 'billing_tenant_bindings', 'billing_webhook_receipts')
@@ -45,7 +45,7 @@ class B50NaturalExpiryProbe(NaturalExpiryProbe):
         self.control('fresh_empty_stack', all(v == 0 for v in initial.values()))
         versions = self.query("select coalesce(jsonb_agg(version order by version),'[]'::jsonb) from supabase_migrations.schema_migrations;")
         inv = inventory()
-        self.control('candidate63_fixedB50_and_original41_source', inv['identity']['migration_count'] == 63
+        self.control('candidate63_fixedB50_and_original41_source', inv['identity']['migration_count'] == CANDIDATE_COUNT
                      and inv['identity']['b50_migrations_preserved'] and inv['identity']['original41_migrations_preserved'])
         self.control('exact_effective63_migrations', applied(inv['full_versions'], versions))
         build = json.loads((self.evidence_dir / 'build.json').read_text())

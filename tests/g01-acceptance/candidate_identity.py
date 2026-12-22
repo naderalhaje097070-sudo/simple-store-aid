@@ -1,10 +1,11 @@
-"""Exact reviewed identity of the 63-migration candidate (item 3.4).
+"""Exact reviewed identity of the candidate: the fixed 63-migration base plus pinned additions (item 3.4).
 
 Additive to the frozen A41 (integrated-source.json) and B50 (integrated-b-source.json)
 identities, which stay byte-identical and keep their own verifier and tests. This
 verifier pins, for the checked-out candidate:
   * every protected path with its blob and mode (index and worktree), and the exact path set;
-  * the full ordered 63-migration ledger (path, blob, mode), equal to the fixed candidate base;
+  * the full ordered ledger (path, blob, mode): exactly the 63 migrations of the fixed candidate base, then
+    exactly REVIEWED_ADDITIONS in order, nothing else;
   * the 50 B50 migrations preserved byte- and mode-identical, as an exact ordered subsequence of the ledger;
   * the frozen original41 as the ledger's first 41 entries;
   * the frozen A41 and B50 manifests by blob, and the B50 base ledger at its fixed commit.
@@ -17,8 +18,10 @@ elsewhere (build and cache output) are out of this check's scope.
 Limit of regeneration (by design): `--print-manifest` regenerates the snapshot from the committed tree, so a
 regenerated manifest admits any NON-migration protected change; those changes are accepted only through review of
 the commit that carries them. Migrations are not admitted that way: the full ledger must equal the fixed reviewed
-candidate base (CANDIDATE_BASE_SHA) and the B50 subsequence the fixed B base, which a regenerated manifest cannot
-change. Moving to a new candidate ledger requires a reviewed change of CANDIDATE_BASE_SHA in this file.
+candidate base (CANDIDATE_BASE_SHA) followed by REVIEWED_ADDITIONS, and the B50 subsequence the fixed B base, which
+a regenerated manifest cannot change. A new migration needs a reviewed line in REVIEWED_ADDITIONS (path and blob).
+The base commit stays where it was: its 63 migrations are applied and must never move. The names "candidate63" and
+candidate-63-source.json are kept for that base, because workflows and evidence refer to them.
 """
 import hashlib
 import json
@@ -36,7 +39,14 @@ from integrated_identity import IdentityError, REPOSITORY, check, git, valid_pat
 CANDIDATE_MANIFEST = "tests/g01-acceptance/candidate-63-source.json"
 CANDIDATE_BASE_SHA = "09089be291a56fd2a76ba8c0943564c30e5a4eb8"
 B_MANIFEST_SHA = "71895f740a9519b0d2399ed0c55c9f7d3b44f05e"
-CANDIDATE_COUNT = 63
+BASE_COUNT = 63
+# Migrations added after the fixed base, in ledger order: path -> git blob. The pin is the content, not a commit,
+# so it holds whether the change arrives as a commit, a patch or a squash merge.
+REVIEWED_ADDITIONS = {
+    # SERVER-DATE-01: public.close_day_for_date(date, text). Additive; edits no earlier object.
+    "supabase/migrations/20261222110000_close_day_for_date_01.sql": "a74f5f69869f2fa646cdd7f6b63c769aefdbe1ab",
+}
+CANDIDATE_COUNT = BASE_COUNT + len(REVIEWED_ADDITIONS)
 B50_COUNT = 50
 ORIGINAL_COUNT = 41
 MIGRATION_DIR = "supabase/migrations/"
@@ -197,7 +207,7 @@ def verify(root):
     # Full ordered ledger: exactly the protected migration files, strictly ordered, unique versions.
     ledger = manifest.get("migration_ledger")
     check(isinstance(ledger, list) and len(ledger) == CANDIDATE_COUNT and manifest.get("migration_count") == CANDIDATE_COUNT,
-          "Candidate63 ledger size changed")
+          "Candidate ledger size changed")
     check(all(isinstance(x, dict) and set(x) == {"path", "sha", "mode"} for x in ledger), "Invalid ledger entry")
     paths = [x["path"] for x in ledger]
     check(all(MIGRATION_NAME.fullmatch(p) for p in paths), "Invalid migration ledger path")
@@ -212,8 +222,11 @@ def verify(root):
     check(on_disk_migrations(root) == set(paths), "Unexpected entry in the migrations directory")
     check(all(expected[x["path"]] == (x["sha"], x["mode"]) for x in ledger), "Ledger differs from protected snapshot")
     check(all(x["mode"] == "100644" for x in ledger), "Executable migration")
-    # Fixed candidate base: the applied ledger is exactly the reviewed commit's, byte and mode.
-    check(tree_migrations(root, CANDIDATE_BASE_SHA) == ledger, "Candidate63 ledger differs from fixed candidate base")
+    # Fixed candidate base: the first 63 entries are exactly the reviewed commit's, byte and mode; after them come
+    # exactly the reviewed additions, each with its pinned bytes.
+    check(tree_migrations(root, CANDIDATE_BASE_SHA) == ledger[:BASE_COUNT], "Candidate63 ledger differs from fixed candidate base")
+    check([(x["path"], x["sha"]) for x in ledger[BASE_COUNT:]] == list(REVIEWED_ADDITIONS.items()),
+          "Migration added after the candidate base is not the reviewed one")
 
     # B50 preserved byte- and mode-identical, in its own order, as an exact subsequence of the ledger (two
     # reviewed finance migrations, 20260815*, sort between original41 and the later B50 files); original41 is
@@ -225,7 +238,7 @@ def verify(root):
     check([x["path"] for x in ledger[:ORIGINAL_COUNT]] == sorted(original)
           and all(original[x["path"]] == x["sha"] for x in ledger[:ORIGINAL_COUNT]), "Original41 migration identity changed")
     new = [x for x in ledger if x["path"] not in b50_migrations]
-    check(len(new) == CANDIDATE_COUNT - B50_COUNT, "Candidate63 new migration count changed")
+    check(len(new) == CANDIDATE_COUNT - B50_COUNT, "Candidate new migration count changed")
     check(all(MIGRATION_NAME.fullmatch(x["path"]).group(1) > versions[ORIGINAL_COUNT - 1] for x in new),
           "New migration sorts inside original41")
     b50_max = MIGRATION_NAME.fullmatch(max(b50_migrations)).group(1)
@@ -234,7 +247,8 @@ def verify(root):
             "b50_base_source": frozen.B_BASE_SHA,
             "head_sha": git(root, "rev-parse", "HEAD").decode().strip(),
             "protected_blob_count": len(expected), "all_protected_blobs_match": True,
-            "migration_count": len(ledger), "b50_migrations_preserved": True,
+            "migration_count": len(ledger), "base_migration_count": BASE_COUNT,
+            "reviewed_additions": list(REVIEWED_ADDITIONS), "b50_migrations_preserved": True,
             "original41_migrations_preserved": True, "new_migration_count": len(new),
             "new_migrations_sorting_before_b50_max": interleaved}
 

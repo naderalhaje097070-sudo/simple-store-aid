@@ -12,7 +12,6 @@ from pathlib import Path
 import shutil
 import sys
 import tempfile
-import time
 import urllib.request
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -44,9 +43,6 @@ def main():
                 self.stage = 'setup'
 
             def sql(self, sql):
-                # CI reaches psql through `docker exec`. Without that pause the journey's next click
-                # races the page's own move to the recovered invoice, with or without this change.
-                time.sleep(.4)
                 return s.psql(sql)
 
         probe = Local(); private = root / 'private.json'; state = {'actors': {}}

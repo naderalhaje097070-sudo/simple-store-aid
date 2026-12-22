@@ -1,0 +1,303 @@
+{
+ "page": {
+  "day-close-midnight.json": {
+   "lists": [
+    {
+     "key": "results",
+     "name": "name",
+     "passed": "passed",
+     "cases": [
+      "the day sent is the reviewed day, before and after a new review",
+      "a reply that arrives on another screen does not move the person",
+      "before midnight closes the shown day",
+      "stale press after midnight sends nothing, warns, then closes after review",
+      "store timezone decides, not the device timezone",
+      "double press on a stale preview sends nothing",
+      "timer rollover requires a new review",
+      "focus rollover requires a new review",
+      "cached-error payments read refuses",
+      "cached-error expenses read refuses",
+      "cached-error day closes read refuses",
+      "repeated tap on review never closes, phone 390x844",
+      "repeated tap on review never closes, phone 320x568",
+      "repeated tap on a stale close sends nothing",
+      "two presses in one tick with a pending reply send one close",
+      "repeated tap with a pending reply sends one close",
+      "failed close is not success, not resent, and recovers by a new press",
+      "repeated tap on a fast failure sends one close",
+      "repeated tap on a fast success sends one close",
+      "failed close that was stored shows as closed and is not resent",
+      "no browser errors or network requests"
+     ]
+    }
+   ]
+  },
+  "broken-page.json": {
+   "lists": [
+    {
+     "key": "results",
+     "name": "name",
+     "passed": "passed",
+     "cases": [
+      "the day sent is the reviewed day, before and after a new review",
+      "a reply that arrives on another screen does not move the person",
+      "before midnight closes the shown day",
+      "stale press after midnight sends nothing, warns, then closes after review",
+      "store timezone decides, not the device timezone",
+      "double press on a stale preview sends nothing",
+      "timer rollover requires a new review",
+      "focus rollover requires a new review",
+      "cached-error payments read refuses",
+      "cached-error expenses read refuses",
+      "cached-error day closes read refuses",
+      "repeated tap on review never closes, phone 390x844",
+      "repeated tap on review never closes, phone 320x568",
+      "repeated tap on a stale close sends nothing",
+      "two presses in one tick with a pending reply send one close",
+      "repeated tap with a pending reply sends one close",
+      "failed close is not success, not resent, and recovers by a new press",
+      "repeated tap on a fast failure sends one close",
+      "repeated tap on a fast success sends one close",
+      "failed close that was stored shows as closed and is not resent",
+      "no browser errors or network requests"
+     ],
+     "must_fail": [
+      "stale press after midnight sends nothing, warns, then closes after review",
+      "store timezone decides, not the device timezone",
+      "double press on a stale preview sends nothing",
+      "repeated tap on a stale close sends nothing"
+     ]
+    }
+   ]
+  },
+  "broken-unit.json": {
+   "lists": [
+    {
+     "key": "results",
+     "name": "name",
+     "passed": "ok",
+     "cases": [
+      "none_the_real_source",
+      "day_of_the_reply_not_compared",
+      "money_not_checked",
+      "status_not_checked",
+      "refusal_detail_not_compared",
+      "unknown_error_is_a_refusal",
+      "attempt_not_recorded",
+      "earlier_attempt_ignored",
+      "another_day_may_follow",
+      "refused_repeat_settles_the_first",
+      "unconfirmed_is_forgotten",
+      "no_deadline",
+      "check_accepts_another_store",
+      "check_accepts_another_day",
+      "check_ignores_a_failed_read"
+     ]
+    }
+   ]
+  }
+ },
+ "stack": {
+  "absent.json": {
+   "server": "postgresql",
+   "facts": {
+    "clock": "real"
+   },
+   "lists": [
+    {
+     "key": "results",
+     "name": "name",
+     "passed": "passed",
+     "cases": [
+      "before the migration: refused plainly, nothing is saved, the old function is never called"
+     ]
+    }
+   ]
+  },
+  "before.json": {
+   "server": "postgresql",
+   "facts": {
+    "ok": true,
+    "stand_in_extensions": [],
+    "http": true
+   }
+  },
+  "before-contract.json": {
+   "server": "server",
+   "facts": {
+    "skipped": []
+   },
+   "lists": [
+    {
+     "key": "results",
+     "name": "name",
+     "passed": "passed",
+     "cases": [
+      "old contract: same signature, result, access and day",
+      "old contract: anonymous callers are refused by the server",
+      "KNOWN EXPOSURE, not fixed: old contract after midnight saves the unreviewed day",
+      "KNOWN EXPOSURE, not fixed: an owner can write any day straight into the table",
+      "HTTP: before the migration the dated close does not exist: 404 and nothing saved"
+     ]
+    }
+   ]
+  },
+  "after.json": {
+   "server": "postgresql",
+   "facts": {
+    "ok": true,
+    "stand_in_extensions": [],
+    "http": true,
+    "legacy_before_upgrade": "5/5"
+   }
+  },
+  "upgrade-contract.json": {
+   "server": "server",
+   "facts": {
+    "skipped": []
+   },
+   "lists": [
+    {
+     "key": "results",
+     "name": "name",
+     "passed": "passed",
+     "cases": [
+      "correct date saves one row; money, report and date agree",
+      "same numbers as the old contract on the same shop",
+      "past, future and infinite dates are refused",
+      "NULL and missing dates are refused",
+      "note is optional",
+      "repeating the same day keeps one row and follows new sales",
+      "two devices at once: both told the same day, one row",
+      "old and new contract at once on one day: one row",
+      "lock wait across midnight: old date is refused",
+      "lock wait across midnight: new date is refused, then a new request saves it",
+      "legacy close held across midnight: nothing is written",
+      "late request: the day reviewed before midnight is refused after it",
+      "time zone change during the request cannot move the day",
+      "store time zone decides, not the device or session time zone",
+      "unauthorised callers are refused and write nothing",
+      "roles without the right to execute are refused by the server and write nothing",
+      "owner role removed while waiting for the lock is refused",
+      "stores are isolated from each other",
+      "execute is granted to authenticated only",
+      "sales are not blocked while a close is open",
+      "old contract: same signature, result, access and day",
+      "old contract: anonymous callers are refused by the server",
+      "KNOWN EXPOSURE, not fixed: old contract after midnight saves the unreviewed day",
+      "KNOWN EXPOSURE, not fixed: an owner can write any day straight into the table",
+      "HTTP: save, refusals and two parallel requests",
+      "HTTP: an anonymous caller is refused and writes nothing"
+     ]
+    }
+   ]
+  },
+  "negative.json": {
+   "server": "postgresql",
+   "facts": {
+    "ok": true,
+    "reviewed_function_put_back": true
+   },
+   "lists": [
+    {
+     "key": "broken_copies",
+     "name": "broken",
+     "passed": "ok",
+     "cases": [
+      "no_date_check",
+      "transaction_clock_only",
+      "wall_clock_only",
+      "no_tenant_lock",
+      "no_check_after_write",
+      "open_to_everyone",
+      "null_treated_as_today"
+     ]
+    }
+   ]
+  },
+  "role.json": {
+   "server": "postgresql",
+   "facts": {
+    "ok": true
+   },
+   "lists": [
+    {
+     "key": "results",
+     "name": "name",
+     "passed": "passed",
+     "cases": [
+      "the whole contract passes while the role exists",
+      "the default privileges of the role do not reach the new function",
+      "a call by the role is refused and writes nothing",
+      "the role gained nothing else from the migration",
+      "negative control: a default EXECUTE grant would be detected",
+      "even then the function refuses a caller who is not a signed-in owner",
+      "KNOWN EXPOSURE, not fixed: the role can insert a day close directly",
+      "role removed, default privileges and function as before"
+     ]
+    }
+   ]
+  },
+  "running.json": {
+   "server": "postgresql",
+   "facts": {
+    "clock": "real"
+   },
+   "lists": [
+    {
+     "key": "results",
+     "name": "name",
+     "passed": "passed",
+     "cases": [
+      "a normal close sends the shown date once and stores the shown money",
+      "presses in one tick and repeated clicks send one close",
+      "slow device clock: the server refuses, then a new review saves the new day",
+      "fast device clock: a day the server has not reached is refused",
+      "store time zone changed while the page is open: refused, then the new day is reviewed",
+      "reply lost after saving: shown as saved only after reading that day, across screens and reload",
+      "request lost before saving: not called failed, blocked until approved, then saved once",
+      "lost after saving, then midnight: the attempted day is checked, not the new one",
+      "lost before saving, then midnight: reported as not in the record, then the new day is reviewed",
+      "request delayed past the wait limit: unconfirmed, and a late save is found by checking",
+      "request delayed past midnight: the server refuses it and nothing is stored",
+      "a refused repeat does not settle the first attempt, which had been saved late",
+      "a failed check proves nothing: blocked, not saved and not missing",
+      "malformed, wrong-day and error replies are never success and never resent",
+      "the dated function is missing: refused plainly, the old function is never called",
+      "offline press: nothing is sent, not even after the connection returns",
+      "two devices press together: one row, both told that day",
+      "one device lost its request while another saved the day",
+      "a second tab of the same account is blocked by the first tab, another account is not told",
+      "the person moved to another screen before the reply: told there, not moved",
+      "staff are refused by the server and nothing is left pending"
+     ]
+    },
+    {
+     "key": "broken",
+     "name": "broken",
+     "passed": "caught",
+     "cases": [
+      "a_refusal_needs_no_new_review",
+      "a_refusal_settles_the_earlier_attempt",
+      "accepts_another_saved_day",
+      "checks_today_instead_of_the_attempted_day",
+      "closing_is_not_blocked",
+      "falls_back_to_the_old_function",
+      "forgets_the_attempt_on_reload",
+      "moves_a_person_who_left_the_screen",
+      "no_lock_while_sending",
+      "sends_again_by_itself",
+      "trusts_an_incomplete_check",
+      "trusts_any_reply_without_error",
+      "waits_offline_and_sends_later"
+     ]
+    }
+   ]
+  },
+  "types-match.json": {
+   "facts": {
+    "passed": true
+   }
+  }
+ }
+}

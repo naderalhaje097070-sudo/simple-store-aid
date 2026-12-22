@@ -6,7 +6,9 @@ Replaces the chained per-stage byte manifests. It protects what must not move:
   B. the checkout is clean (no unmerged, modified or untracked files);
   C. every migration already on the base branch (origin/main) is present and
      byte-identical, and every new migration sorts after the newest base
-     migration, except the explicitly pinned legacy-order files below.
+     migration, except the explicitly pinned legacy-order files below;
+  D. every database function the product calls by name is created by a
+     migration of the same commit, so a page cannot ship ahead of its function.
 
 Which other files changed is reported against the base for human review; the
 behavioural, financial and security suites prove what the change does.
@@ -57,6 +59,11 @@ UNGOVERNED_PREFIXES = ('src/', 'public/', 'supabase/migrations/', 'supabase/func
 #   src/lib/db.ts                 the only client module calling financial RPCs
 #   src/lib/sale-operation.ts,    idempotency keys and retry of sales and
 #   src/lib/collection-operation.ts  collections (exactly-once)
+#   src/lib/day-close-operation.ts  one attempt per store day: which reply counts
+#                                 as saved, and when a close may be sent again
+#   src/features/day-close/       the stored attempt, its recovery card and the
+#                                 rule that blocks a second close
+#   src/features/shared/day-close-guard.ts  the reviewed day must be the sent day
 #   src/domain/finance/           quantity parsing and invoice money rules
 #   src/lib/account-state.server.ts  server-side active-account gate
 #   src/integrations/supabase/{auth-middleware,auth-attacher,client.server}.ts
@@ -67,10 +74,13 @@ UNGOVERNED_PREFIXES = ('src/', 'public/', 'supabase/migrations/', 'supabase/func
 # Not listed (reason): src/integrations/supabase/client.ts and types.ts (anon
 # client / generated types; the database enforces RLS), src/lib/paddle.ts
 # (browser checkout; price and entitlement are checked server-side),
-# src/lib/day-close-report.ts (read-only display; covered by the journey suite).
+# src/lib/day-close-report.ts (read-only display; covered by the journey suite),
+# src/routes/_authenticated/app.tsx (every screen of the app: it can send a close
+# only through db.ts and the files above; the day-close suites drive it).
 FINANCIAL_CORE = (
     'supabase/migrations/',
     'src/lib/db.ts', 'src/lib/sale-operation.ts', 'src/lib/collection-operation.ts',
+    'src/lib/day-close-operation.ts', 'src/features/day-close/', 'src/features/shared/day-close-guard.ts',
     'src/domain/finance/',
     'src/lib/account-state.server.ts',
     'src/integrations/supabase/auth-middleware.ts', 'src/integrations/supabase/auth-attacher.ts',
@@ -160,6 +170,24 @@ def verify_migrations(root, head='HEAD', base='origin/main', legacy=None, now=No
     return versions
 
 
+RPC_CALL = re.compile(rb'\.rpc\(\s*["\'](\w+)["\']')
+
+
+def verify_functions(root, head):
+    """Check D. Reads git objects of head only. A later DROP is not modelled: the suites
+    run the page against the migrated database."""
+    created = b'\n'.join(git(root, 'cat-file', 'blob', e[2]) for _, e in sorted(tree(root, head).items()))
+    called = {}
+    for path, (_, kind, sha) in tree(root, head, 'src/').items():
+        if kind == 'blob' and path.endswith(('.ts', '.tsx')):
+            for name in RPC_CALL.findall(git(root, 'cat-file', 'blob', sha)):
+                called.setdefault(name.decode(), path)
+    for name, path in sorted(called.items()):
+        check(re.search(rb'CREATE\s+(OR\s+REPLACE\s+)?FUNCTION\s+(public\.)?"?' + name.encode() + rb'"?\s*\(', created, re.I),
+              'Function called by ' + path + ' is created by no migration: ' + name)
+    return sorted(called)
+
+
 def verify_checkout(root):
     """Working tree must equal HEAD exactly, including migration files on disk."""
     check(not git(root, 'status', '--porcelain', '--untracked-files=all').strip(), 'Checkout not clean')
@@ -230,12 +258,13 @@ def verify(root, head='HEAD', base='origin/main', mode='checkout', expected=None
         check(git(root, 'rev-parse', 'HEAD').decode().strip() == head_sha, 'Checkout is not the tested commit')
         verify_checkout(root)
     versions = verify_migrations(root, head_sha, base)
+    called = verify_functions(root, head_sha)
     base_sha = git(root, 'rev-parse', '--verify', base + '^{commit}').decode().strip()
     changed = changed_paths(root, base_sha, head_sha)
     sensitive = [p for p in changed if governed(p) or financial_core(p)]
     return {'scope': 'release_gate_v1', 'source_sha': head_sha, 'base_sha': base_sha, 'mode': mode,
             'migration_count': len(versions), 'base_migrations_preserved': True,
-            'changed_file_count': len(changed), 'review_sensitive_paths': sensitive}
+            'called_functions': called, 'changed_file_count': len(changed), 'review_sensitive_paths': sensitive}
 
 
 def load_events(path):

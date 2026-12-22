@@ -23,6 +23,7 @@ BEFORE = datetime(2026, 12, 21, 23, 59, 40, tzinfo=TRIPOLI)
 OLD, NEW = "2026-12-21", "2026-12-22"
 CLOSE, REVIEW = "تثبيت إقفال اليوم", "راجعت أرقام اليوم الجديد"
 URL = "https://day-close-fixture.invalid/"
+BLOCKED = "راجع اليوم الجديد أعلى الصفحة أولًا"
 SAVED, UNSURE = "تم حفظ إقفال اليوم", "لم يتأكد حفظ الإقفال"
 PHONES = [(390, 844), (320, 568)]
 CSS = """.fixed{position:fixed}.bottom-0{bottom:0}.bottom-28{bottom:7rem}.inset-x-0{left:0;right:0}
@@ -84,8 +85,9 @@ async def main():
             assert await sent(page) == 0
             await expect(day_alert(page)).to_be_visible()
             await expect(page.get_by_text(SAVED, exact=True)).to_have_count(0)
-            await expect(button(page, CLOSE)).to_be_disabled()
-            await button(page, CLOSE).evaluate("element => element.click()")
+            await expect(button(page, CLOSE)).to_have_count(0)
+            await expect(button(page, BLOCKED)).to_be_disabled()
+            await button(page, BLOCKED).evaluate("element => element.click()")
             assert await sent(page) == 0
             await shows(page, NEW, "0")
 
@@ -158,9 +160,11 @@ async def main():
                 page = await open_preview(phone=phone)
                 await page.clock.run_for(31_000)
                 await shows(page, NEW, "0")
+                await page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+                await expect(button(page, BLOCKED)).to_be_in_viewport()  # says why, even scrolled away
                 review_box, x, y = await centre(button(page, REVIEW))
                 close_box = await page.get_by_role("button").filter(
-                    has_text=re.compile(f"^({CLOSE}|{REVIEW})$")).last.bounding_box()
+                    has_text=re.compile(f"^({BLOCKED}|{REVIEW})$")).last.bounding_box()
                 for _ in range(3):
                     await page.touchscreen.tap(x, y)
                 assert await sent(page) == 0, "a repeated tap on review sent a close"
@@ -224,7 +228,7 @@ async def main():
                 new Promise(ok => { window.__checked = ok; }); }""")
             await button(page, CLOSE).click()
             await page.evaluate("window.__settle.no(new Error('synthetic lost reply'))")
-            await expect(page.get_by_text(UNSURE, exact=True)).to_be_visible()
+            await expect(page.get_by_text(UNSURE, exact=True)).to_be_in_viewport()
             await expect(page.get_by_text(SAVED, exact=True)).to_have_count(0)
             await locked(page, 1)  # no early release while the saved closes are being re-read
             await page.evaluate("window.__checked({})")

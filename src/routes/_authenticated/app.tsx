@@ -2711,19 +2711,6 @@ function DayCloseScreen(p: AppScreenContext) {
           </div>
         )}
 
-        {unconfirmed && !p.closedToday && (
-          <div
-            role="alert"
-            className="rounded-2xl bg-warn-soft border border-warn/30 p-4 space-y-1"
-          >
-            <div className="text-sm font-bold">لم يتأكد حفظ الإقفال</div>
-            <p className="text-xs text-muted-foreground">
-              قد يكون حُفظ وقد لا يكون، ولم نُعد إرساله. بعد اكتمال تحديث البيانات، إن بقي زر
-              التثبيت متاحًا يمكنك المحاولة بنفسك.
-            </p>
-          </div>
-        )}
-
         <div className="rounded-2xl bg-card border border-border px-4 divide-y divide-border">
           <Row
             label="دخل فعلًا اليوم"
@@ -2792,6 +2779,18 @@ function DayCloseScreen(p: AppScreenContext) {
       </div>
       <div className="fixed bottom-0 inset-x-0 z-30">
         <div className="mx-auto max-w-md bg-card border-t border-border p-3 pb-[max(env(safe-area-inset-bottom),12px)]">
+          {unconfirmed && !p.closedToday && (
+            <div
+              role="alert"
+              className="rounded-2xl bg-warn-soft border border-warn/30 mb-2 p-3 space-y-1"
+            >
+              <div className="text-sm font-bold">لم يتأكد حفظ الإقفال</div>
+              <p className="text-xs text-muted-foreground">
+                قد يكون حُفظ وقد لا يكون، ولم نُعد إرساله. بعد اكتمال تحديث البيانات، إن بقي زر
+                التثبيت متاحًا يمكنك المحاولة بنفسك.
+              </p>
+            </div>
+          )}
           {p.closedToday ? (
             <button
               onClick={() => p.back()}
@@ -2817,7 +2816,11 @@ function DayCloseScreen(p: AppScreenContext) {
               }}
               className="w-full rounded-2xl bg-primary text-primary-foreground py-3 font-bold disabled:opacity-40"
             >
-              {p.closingDay ? "جارٍ الحفظ والتحقق…" : "تثبيت إقفال اليوم"}
+              {p.closingDay
+                ? "جارٍ الحفظ والتحقق…"
+                : needsReview
+                  ? "راجع اليوم الجديد أعلى الصفحة أولًا"
+                  : "تثبيت إقفال اليوم"}
             </button>
           )}
         </div>

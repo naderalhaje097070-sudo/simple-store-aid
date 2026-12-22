@@ -347,6 +347,31 @@ def _():
     s = shop(); eq(by(s.owner, LEGACY, 'anon').result().get('state'), '42501', 'anon'); eq(closes(s), [], 'writes')
 
 
+# Withdrawn from clients in the C6 release; the page uses the keyed functions. See tests/release/test_upgrade_seed.py.
+WITHDRAWN = ('create_sale_with_items', 'create_sale_with_items_v2', '_create_sale_with_items_core', 'collect_order_debt')
+
+
+@case('old sale and collection functions: closed to every client role', '@legacy')
+def _():
+    names = ','.join(f"'{n}'" for n in WITHDRAWN)
+    eq(q(f"select count(distinct proname) from pg_proc where pronamespace = 'public'::regnamespace and proname in ({names})"), str(len(WITHDRAWN)), 'functions present')
+    open_ = ("select count(*) from pg_proc p, unnest(array['anon','authenticated']) r"
+             f" where p.pronamespace = 'public'::regnamespace and p.proname in ({names}) and has_function_privilege(r, p.oid, 'EXECUTE')")
+    eq(q(open_), '0', 'rights of clients')
+    # The question can find a right: given and taken back inside one transaction that never commits.
+    given = 'grant execute on function public.collect_order_debt(uuid, numeric, payment_method) to authenticated'
+    eq(q(f'begin; {given}; {open_}; rollback;'), '1', 'a right that was given'); eq(q(open_), '0', 'rights afterwards')
+
+
+@case('old sale and collection functions: a signed-in owner is refused by the server and nothing is written', '@legacy', '@denied')
+def _():
+    s = shop(); money = f"select (select count(*) from public.orders where tenant_id='{s.id}')||' '||(select count(*)||' '||sum(amount) from public.payments where tenant_id='{s.id}')"
+    before = q(money); order = q(f"select id from public.orders where tenant_id='{s.id}' and total=200")
+    eq(by(s.owner, "select public.create_sale_with_items(null::uuid, 'direct'::delivery_kind, null::uuid, 1, 'cash'::payment_method, '[]'::jsonb)").result().get('state'), '42501', 'sale')
+    eq(by(s.owner, f"select public.collect_order_debt('{order}'::uuid, 1, 'cash'::payment_method)").result().get('state'), '42501', 'collection')
+    eq(q(money), before, 'orders and payments')
+
+
 @case('KNOWN EXPOSURE, not fixed: old contract after midnight saves the unreviewed day', '@legacy')
 def _():
     s = shop(ends_in(4)); new = pass_midnight(s); r = by(s.owner, LEGACY).result(); assert r['ok']; [row] = closes(s); eq((row['closed_for'], Decimal(row['sales'])), (new, 0), 'row')

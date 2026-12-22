@@ -135,6 +135,8 @@
      "cases": [
       "old contract: same signature, result, access and day",
       "old contract: anonymous callers are refused by the server",
+      "old sale and collection functions: closed to every client role",
+      "old sale and collection functions: a signed-in owner is refused by the server and nothing is written",
       "KNOWN EXPOSURE, not fixed: old contract after midnight saves the unreviewed day",
       "KNOWN EXPOSURE, not fixed: an owner can write any day straight into the table",
       "HTTP: before the migration the dated close does not exist: 404 and nothing saved"
@@ -148,7 +150,7 @@
     "ok": true,
     "stand_in_extensions": [],
     "http": true,
-    "legacy_before_upgrade": "5/5"
+    "legacy_before_upgrade": "7/7"
    }
   },
   "upgrade-contract.json": {
@@ -184,6 +186,8 @@
       "sales are not blocked while a close is open",
       "old contract: same signature, result, access and day",
       "old contract: anonymous callers are refused by the server",
+      "old sale and collection functions: closed to every client role",
+      "old sale and collection functions: a signed-in owner is refused by the server and nothing is written",
       "KNOWN EXPOSURE, not fixed: old contract after midnight saves the unreviewed day",
       "KNOWN EXPOSURE, not fixed: an owner can write any day straight into the table",
       "HTTP: save, refusals and two parallel requests",

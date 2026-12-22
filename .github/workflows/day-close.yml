@@ -51,6 +51,7 @@ jobs:
           python tests/release/test_gate.py
           python tests/release/gate.py
           python tests/day-close-wire/test_verdict.py
+          python tests/release/test_upgrade_seed.py
       - name: Pinned browser
         run: |
           python -m pip install -r tests/gate4/sec-env/requirements.txt

@@ -144,6 +144,8 @@ class StillConnected(unittest.TestCase):
         self.assertGreater(len(found), 20)
         self.assertEqual(sorted(self.cases('upgrade-contract.json', 'results')), sorted(n for n, t in found.items() if '@absent' not in t))
         self.assertEqual(sorted(self.cases('before-contract.json', 'results')), sorted(n for n, t in found.items() if '@absent' in t or '@legacy' in t))
+        n = len(self.cases('before-contract.json', 'results'))   # lab.py reports the same run once more, as a summary
+        self.assertEqual(REQUIRED['stack']['after.json']['facts']['legacy_before_upgrade'], f'{n}/{n}')
 
     def test_screen(self):
         found = {m[1]: m[2] for m in re.finditer(r"^@scenario\('((?:[^'\\]|\\.)+)'(.*)\)$", (HERE / 'browser.py').read_text(), re.M)}
@@ -154,7 +156,7 @@ class StillConnected(unittest.TestCase):
     def test_the_workflow_runs_the_verdict_and_cannot_be_skipped(self):
         text = (ROOT / '.github/workflows/day-close.yml').read_text()
         for line in ('verdict.py page "$RUNNER_TEMP/evidence" "$EXPECTED_SOURCE"', 'verdict.py stack "$e" "$EXPECTED_SOURCE" --server 17.6',
-                     "branches: [main, integration/g0-g1-reconcile-2026-10-18]", 'contents: read'):
+                     'python tests/release/test_upgrade_seed.py', "branches: [main, integration/g0-g1-reconcile-2026-10-18]", 'contents: read'):
             self.assertEqual(text.count(line), 1, line)
         for word in ('continue-on-error', 'paths:', 'paths-ignore', 'secrets.', 'pull_request_target', ': write'):
             self.assertNotIn(word, text)

@@ -2,6 +2,8 @@
 
 Uses the unchanged app-financial-read bundle (synthetic reads and mutations; no
 backend or provider). It proves the screen's guard, not close_day or its SQL.
+The bundle file is not changed; this run only makes its synthetic close awaitable
+and adds the few position rules that keep the close button fixed on a phone.
 
 Usage: node tests/app-financial-read/build.mjs OUT
        python tests/day-close-midnight/browser.py OUT
@@ -9,6 +11,7 @@ Usage: node tests/app-financial-read/build.mjs OUT
 import asyncio
 from datetime import datetime, timedelta
 import json
+import re
 from pathlib import Path
 import sys
 from zoneinfo import ZoneInfo
@@ -20,32 +23,46 @@ BEFORE = datetime(2026, 12, 21, 23, 59, 40, tzinfo=TRIPOLI)
 OLD, NEW = "2026-12-21", "2026-12-22"
 CLOSE, REVIEW = "تثبيت إقفال اليوم", "راجعت أرقام اليوم الجديد"
 URL = "https://day-close-fixture.invalid/"
+SAVED, UNSURE = "تم حفظ إقفال اليوم", "لم يتأكد حفظ الإقفال"
+PHONES = [(390, 844), (320, 568)]
+CSS = """.fixed{position:fixed}.bottom-0{bottom:0}.bottom-28{bottom:7rem}.inset-x-0{left:0;right:0}
+.z-30{z-index:30}.z-50{z-index:50}.w-full{width:100%}.py-3{padding:12px 0}.pb-32{padding-bottom:8rem}
+.pointer-events-none{pointer-events:none}.hidden{display:none}"""
 
 
 async def main():
     out = Path(sys.argv[1])
+    bundle, hooks = re.subn(
+        r'(__readEffects\.push\(\["useCloseDay", input\]\);\s*)return \{\};',
+        r"\1return window.__closeReply ? window.__closeReply() : {};",
+        (out / "bundle.js").read_text(encoding="utf-8"))
+    assert hooks == 1, "synthetic close hook not found exactly once"
     results, requests, errors = [], [], []
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(args=["--disable-background-networking"])
 
-        async def open_preview(device_zone="Africa/Tripoli"):
-            context = await browser.new_context(service_workers="block", timezone_id=device_zone)
+        async def open_preview(device_zone="Africa/Tripoli", phone=PHONES[0]):
+            context = await browser.new_context(
+                service_workers="block", timezone_id=device_zone, is_mobile=True, has_touch=True,
+                viewport={"width": phone[0], "height": phone[1]})
 
             async def reject_http(route):
                 if route.request.is_navigation_request() and route.request.url == URL:
                     await route.fulfill(status=200, content_type="text/html",
-                                        body='<html lang="ar"><meta charset="utf-8"><div id="root"></div></html>')
+                                        body='<html lang="ar"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+                                             f'<style>{CSS}</style><div id="root"></div></html>')
                     return
                 requests.append(route.request.url)
                 await route.abort("blockedbyclient")
 
             await context.route("**/*", reject_http)
+            context.set_default_timeout(5_000)
             page = await context.new_page()
             page.on("pageerror", lambda error: errors.append(str(error)))
             await page.clock.install(time=BEFORE - timedelta(minutes=1))
             await page.goto(URL)
             await page.clock.pause_at(BEFORE)
-            await page.add_script_tag(path=str(out / "bundle.js"))
+            await page.add_script_tag(content=bundle)
             await page.evaluate("window.fixture.reset({screen:'day_close',timezone:'Africa/Tripoli'})")
             await shows(page, OLD, "30")
             return page
@@ -66,8 +83,10 @@ async def main():
         async def refused(page):
             assert await sent(page) == 0
             await expect(day_alert(page)).to_be_visible()
-            await expect(page.get_by_text("تم حفظ إقفال اليوم", exact=True)).to_have_count(0)
-            await expect(button(page, CLOSE)).to_have_count(0)
+            await expect(page.get_by_text(SAVED, exact=True)).to_have_count(0)
+            await expect(button(page, CLOSE)).to_be_disabled()
+            await button(page, CLOSE).evaluate("element => element.click()")
+            assert await sent(page) == 0
             await shows(page, NEW, "0")
 
         async def review_then_close(page):
@@ -118,13 +137,118 @@ async def main():
             await refused(page)
             await review_then_close(page)
 
-        async def incomplete_reads():
-            page = await open_preview()
-            for spec in ("{reads:{payments:'cached-error'}}", "{reads:{payments:'ready',dayCloses:'cached-error'}}"):
-                await page.evaluate(f"window.fixture.update({spec})")
+        def cached_error(read):
+            async def run():
+                page = await open_preview()
+                await page.evaluate("read => window.fixture.update({reads: {[read]: 'cached-error'}})", read)
                 await expect(button(page, CLOSE)).to_be_disabled()
                 assert await page.evaluate("window.fixture.context().closeDayAsync({}).then(()=>false,()=>true)")
                 assert await sent(page) == 0
+                await page.evaluate("read => window.fixture.update({reads: {[read]: 'ready'}})", read)
+                await expect(button(page, CLOSE)).to_be_enabled()
+            return run
+
+        async def centre(locator):
+            await locator.scroll_into_view_if_needed()
+            box = await locator.bounding_box()
+            return box, box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+
+        def review_double_tap(phone):
+            async def run():
+                page = await open_preview(phone=phone)
+                await page.clock.run_for(31_000)
+                await shows(page, NEW, "0")
+                review_box, x, y = await centre(button(page, REVIEW))
+                close_box = await page.get_by_role("button").filter(
+                    has_text=re.compile(f"^({CLOSE}|{REVIEW})$")).last.bounding_box()
+                for _ in range(3):
+                    await page.touchscreen.tap(x, y)
+                assert await sent(page) == 0, "a repeated tap on review sent a close"
+                await page.mouse.dblclick(x, y)
+                assert await sent(page) == 0, "a double click on review sent a close"
+                assert review_box["y"] + review_box["height"] <= close_box["y"], "review overlaps close"
+                await expect(day_alert(page)).to_have_count(0)
+                _, x, y = await centre(button(page, CLOSE))
+                await page.touchscreen.tap(x, y)
+                await expect(page.get_by_text(SAVED, exact=True)).to_be_visible()
+                assert await sent(page) == 1
+            return run
+
+        async def stale_double_tap():
+            page = await open_preview()
+            await page.clock.run_for(23_000)
+            _, x, y = await centre(button(page, CLOSE))
+            for _ in range(3):
+                await page.touchscreen.tap(x, y)
+            assert await sent(page) == 0
+            await expect(day_alert(page)).to_be_visible()
+
+        async def hold_reply(page):
+            await page.evaluate("""() => { window.__closeReply = () =>
+                new Promise((ok, no) => { window.__settle = {ok, no}; }); }""")
+
+        async def locked(page, count):
+            busy = page.get_by_role("button", name="جارٍ الحفظ والتحقق…", exact=True)
+            await expect(busy).to_be_disabled()
+            await busy.evaluate("element => element.click()")
+            assert await page.evaluate("window.fixture.context().closeDayAsync({}).then(()=>false,()=>true)")
+            assert await sent(page) == count
+
+        async def healthy_double_press():
+            page = await open_preview()
+            await hold_reply(page)
+            await button(page, CLOSE).evaluate("element => { element.click(); element.click(); }")
+            assert await sent(page) == 1, "two presses in one tick sent more than one close"
+            await locked(page, 1)
+            await expect(page.get_by_text(SAVED, exact=True)).to_have_count(0)
+            await page.clock.run_for(5_000)
+            await page.evaluate("window.fixture.go('home')")
+            await page.evaluate("window.fixture.go('day_close')")
+            await locked(page, 1)
+            await page.evaluate("window.__settle.ok({})")
+            await expect(page.get_by_text(SAVED, exact=True)).to_be_visible()
+            assert await sent(page) == 1
+
+        async def healthy_double_tap():
+            page = await open_preview()
+            await hold_reply(page)
+            _, x, y = await centre(button(page, CLOSE))
+            for _ in range(3):
+                await page.touchscreen.tap(x, y)
+            await locked(page, 1)
+
+        async def failure_then_recovery():
+            page = await open_preview()
+            await hold_reply(page)
+            await page.evaluate("""() => { window.__readQueries.dayCloses.refetch = () =>
+                new Promise(ok => { window.__checked = ok; }); }""")
+            await button(page, CLOSE).click()
+            await page.evaluate("window.__settle.no(new Error('synthetic lost reply'))")
+            await expect(page.get_by_text(UNSURE, exact=True)).to_be_visible()
+            await expect(page.get_by_text(SAVED, exact=True)).to_have_count(0)
+            await locked(page, 1)  # no early release while the saved closes are being re-read
+            await page.evaluate("window.__checked({})")
+            await expect(button(page, CLOSE)).to_be_enabled()
+            await page.evaluate("window.dispatchEvent(new Event('focus'))")
+            await page.clock.run_for(10_000)
+            assert await sent(page) == 1, "a failed close was sent again without a press"
+            await page.evaluate("window.__closeReply = null")
+            await button(page, CLOSE).click()
+            await expect(page.get_by_text(SAVED, exact=True)).to_be_visible()
+            assert await sent(page) == 2
+
+        async def failure_but_stored():
+            page = await open_preview()
+            await hold_reply(page)
+            await page.evaluate("""day => { const q = window.__readQueries; q.dayCloses.refetch = async () => {
+                q.dayCloses = {...q.dayCloses, data: [{id: 'synthetic', closedFor: day,
+                  realizedMarginBeforeExpenses: 30, realizedNetProfit: 20}]}; }; }""", OLD)
+            await button(page, CLOSE).click()
+            await page.evaluate("window.__settle.no(new Error('synthetic lost reply'))")
+            await expect(page.get_by_text("تم إقفال اليوم مسبقًا", exact=False)).to_be_visible()
+            await expect(button(page, CLOSE)).to_have_count(0)
+            await expect(page.get_by_text(SAVED, exact=True)).to_have_count(0)
+            assert await sent(page) == 1
 
         for name, run in [
             ("before midnight closes the shown day", before_midnight),
@@ -133,13 +257,22 @@ async def main():
             ("double press on a stale preview sends nothing", double_press),
             ("timer rollover requires a new review", timer_refresh),
             ("focus rollover requires a new review", focus_refresh),
-            ("incomplete financial or close history reads still refuse", incomplete_reads),
+            ("cached-error payments read refuses", cached_error("payments")),
+            ("cached-error expenses read refuses", cached_error("expenses")),
+            ("cached-error day closes read refuses", cached_error("dayCloses")),
+            ("repeated tap on review never closes, phone 390x844", review_double_tap(PHONES[0])),
+            ("repeated tap on review never closes, phone 320x568", review_double_tap(PHONES[1])),
+            ("repeated tap on a stale close sends nothing", stale_double_tap),
+            ("two presses in one tick with a pending reply send one close", healthy_double_press),
+            ("repeated tap with a pending reply sends one close", healthy_double_tap),
+            ("failed close is not success, not resent, and recovers by a new press", failure_then_recovery),
+            ("failed close that was stored shows as closed and is not resent", failure_but_stored),
         ]:
             try:
-                await run()
+                await asyncio.wait_for(run(), 20)
                 results.append({"name": name, "passed": True})
             except Exception as error:
-                results.append({"name": name, "passed": False, "error": str(error)[:600]})
+                results.append({"name": name, "passed": False, "error": (str(error) or type(error).__name__)[:600]})
         results.append({"name": "no browser errors or network requests", "passed": not errors and not requests,
                         "errors": errors, "requests": requests})
         await browser.close()

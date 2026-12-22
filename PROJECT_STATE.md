@@ -2,6 +2,8 @@
 
 - **Defect confirmed in the lab on `249323d`:** a day-close preview opened before midnight (Africa/Tripoli) and pressed after it stored the next day with zeros and showed success.
 - **Change:** the screen shows the closing date; a press re-reads the store day after the existing financial-read guard and sends nothing if it differs; any day change needs an explicit new review. Regression: `tests/day-close-midnight/browser.py` (not wired into a workflow yet).
+- **REPAIR-01 (2026-12-22):** the independent source review found that a double tap on the review button could reach the close button in the same place, and that a healthy close had no in-flight lock. The review button now sits in the alert, away from the fixed close button; one synchronous lock covers the whole request and, after a failure, the re-read of saved closes. A failure is shown as unconfirmed and is never resent automatically. This is the author's result, not an independent acceptance.
+- **Low, recorded only:** the toast is always green; the preview refreshes on `focus` and every 30 s, not on `visibilitychange`; the lab backend imitates `close_day` and is not SQL; a press made while offline needs its own review with the server guard.
 - **Not closed:** a request delayed across midnight, a wrong device clock, and older clients. These need a server guard in `close_day`, which is not started. No database, migration or server contract change.
 - **Before any PR:** `src/routes/_authenticated/app.tsx` is pinned in `tests/g01-acceptance/candidate-63-source.json`; it needs a reviewed repin.
 - **Rollback:** revert this commit; no data step. Publish and Pilot stay on HOLD.

@@ -167,8 +167,10 @@ import {
   type FinancialRead,
 } from "@/features/shared/financial-read-state";
 import {
+  DayCloseBusyError,
+  dayCloseFailureText,
+  DayCloseUnconfirmedError,
   requireSameStoreDay,
-  StoreDayChangedError,
   storeDayLabel,
 } from "@/features/shared/day-close-guard";
 import { TopBar } from "@/features/layout/TopBar";
@@ -193,6 +195,7 @@ type AppScreenContext = Omit<AppCtx, "addCustomerAsync" | "createSaleAsync" | "c
   addCustomerAsync: ReturnType<typeof useAddCustomer>["mutateAsync"];
   createSaleAsync: ReturnType<typeof useCreateSale>["mutateAsync"];
   closeDayAsync: ReturnType<typeof useCloseDay>["mutateAsync"];
+  closingDay: boolean;
 };
 
 type PaymentDetails = Omit<CreateSaleInput, "items" | "total" | "operationId" | "expectedActorId">;
@@ -295,6 +298,10 @@ function MongezzApp() {
 
   const [quickExpenseOpen, setQuickExpenseOpen] = useState(false);
   const [moneyDetailsOpen, setMoneyDetailsOpen] = useState(false);
+  // The ref refuses a second press in the same tick; the state only draws it. Both
+  // live here, not in the screen, so leaving and reopening it cannot drop the lock.
+  const closeDayLock = useRef(false);
+  const [closingDay, setClosingDay] = useState(false);
   const [clockNow, setClockNow] = useState(() => Date.now());
   useEffect(() => {
     const refreshClock = () => setClockNow(Date.now());
@@ -539,6 +546,7 @@ function MongezzApp() {
     todayKey,
     tenantSettings,
     closeDayAsync: async (input: Parameters<ReturnType<typeof useCloseDay>["mutateAsync"]>[0]) => {
+      if (closeDayLock.current) throw new DayCloseBusyError();
       requireFinancialReads(closeFinancialReads);
       try {
         // Re-read the store day at press time: the shown day can lag the timer.
@@ -548,8 +556,23 @@ function MongezzApp() {
         void retryFinancialReads();
         throw error;
       }
-      return closeDayMut.mutateAsync(input);
+      const release = () => {
+        closeDayLock.current = false;
+        setClosingDay(false);
+      };
+      closeDayLock.current = true;
+      setClosingDay(true);
+      try {
+        await closeDayMut.mutateAsync(input);
+      } catch (error) {
+        // The close may be stored despite the failure. Never resend it: keep the lock
+        // until the saved closes are read again, then leave the next step to the user.
+        void retryFinancialReads().finally(release);
+        throw new DayCloseUnconfirmedError(error);
+      }
+      release();
     },
+    closingDay,
     go,
     back,
     setOpenInvoiceId,
@@ -2582,6 +2605,7 @@ function DayCloseScreen(p: AppScreenContext) {
   // focus or a refused press, closing waits for an explicit new review.
   const [reviewedDay, setReviewedDay] = useState(p.todayKey);
   const needsReview = reviewedDay !== p.todayKey;
+  const [unconfirmed, setUnconfirmed] = useState(false);
   // Day close always reflects TODAY only — independent of dashboard period filter.
   // This matches the close_day RPC which computes today's snapshot server-side.
   const tenantTz: string = p.tenantTz ?? "Africa/Tripoli";
@@ -2644,6 +2668,10 @@ function DayCloseScreen(p: AppScreenContext) {
       <Money v={v} className={`text-base font-bold ${color ?? ""}`} />
     </div>
   );
+  const readsComplete =
+    p.dayClosesRead.complete &&
+    p.tenantTimezoneRead.complete &&
+    Object.values(p.financialReads).every((read) => read.complete);
   return (
     <div className="min-h-[100dvh] bg-background">
       <TopBar title="إقفال اليوم" onBack={p.back} onHome={p.goHome} />
@@ -2671,6 +2699,27 @@ function DayCloseScreen(p: AppScreenContext) {
             <p className="text-xs text-muted-foreground">
               كنت تراجع {storeDayLabel(reviewedDay)}. الأرقام المعروضة الآن ليوم{" "}
               {storeDayLabel(p.todayKey)}. راجعها قبل التثبيت.
+            </p>
+            {/* Kept away from the fixed close button so a double tap cannot reach it. */}
+            <button
+              disabled={!readsComplete}
+              onClick={() => setReviewedDay(p.todayKey)}
+              className="w-full rounded-xl border border-warn/40 bg-card py-3 text-sm font-bold disabled:opacity-40"
+            >
+              راجعت أرقام اليوم الجديد
+            </button>
+          </div>
+        )}
+
+        {unconfirmed && !p.closedToday && (
+          <div
+            role="alert"
+            className="rounded-2xl bg-warn-soft border border-warn/30 p-4 space-y-1"
+          >
+            <div className="text-sm font-bold">لم يتأكد حفظ الإقفال</div>
+            <p className="text-xs text-muted-foreground">
+              قد يكون حُفظ وقد لا يكون، ولم نُعد إرساله. بعد اكتمال تحديث البيانات، إن بقي زر
+              التثبيت متاحًا يمكنك المحاولة بنفسك.
             </p>
           </div>
         )}
@@ -2752,31 +2801,23 @@ function DayCloseScreen(p: AppScreenContext) {
             </button>
           ) : (
             <button
-              disabled={
-                !p.dayClosesRead.complete ||
-                !p.tenantTimezoneRead.complete ||
-                !Object.values(p.financialReads).every((read) => read.complete)
-              }
+              disabled={!readsComplete || needsReview || p.closingDay}
               onClick={async () => {
-                if (needsReview) {
-                  setReviewedDay(p.todayKey);
-                  return;
-                }
+                if (needsReview) return;
                 try {
                   await p.closeDayAsync({});
                   p.showToast("تم حفظ إقفال اليوم");
                   p.back();
                 } catch (error) {
-                  p.showToast(
-                    error instanceof StoreDayChangedError
-                      ? "لم يُرسل الإقفال: تغيّر اليوم، راجع اليوم الجديد"
-                      : "تعذّر الحفظ",
-                  );
+                  const text = dayCloseFailureText(error);
+                  if (!text) return;
+                  setUnconfirmed(error instanceof DayCloseUnconfirmedError);
+                  p.showToast(text);
                 }
               }}
-              className="w-full rounded-2xl bg-primary text-primary-foreground py-3 font-bold"
+              className="w-full rounded-2xl bg-primary text-primary-foreground py-3 font-bold disabled:opacity-40"
             >
-              {needsReview ? "راجعت أرقام اليوم الجديد" : "تثبيت إقفال اليوم"}
+              {p.closingDay ? "جارٍ الحفظ والتحقق…" : "تثبيت إقفال اليوم"}
             </button>
           )}
         </div>

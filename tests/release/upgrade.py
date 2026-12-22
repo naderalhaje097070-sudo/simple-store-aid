@@ -1,8 +1,11 @@
 """Production-shaped upgrade check: seed on main's schema, upgrade, compare meaning.
 
 seed   runs against a stack built only from origin/main's migrations, using only
-       RPCs that exist on main (legacy create_sale_with_items, collect_order_debt,
-       close_day). It records independent expected financial facts.
+       the RPCs that main itself grants to authenticated: the legacy
+       create_sale_with_items / collect_order_debt while main still grants them,
+       otherwise (main at or after the C6 release, which withdraws them) the keyed
+       create_sale_with_items_idempotent / collect_order_debt_idempotent, with the
+       same amounts; then close_day. It records independent expected financial facts.
 verify runs after `migration up --include-all` to the candidate. It checks the
        same facts by value (types may legitimately widen, e.g. integer stock to
        numeric), that the saved close reads correctly through the new report view,
@@ -90,13 +93,30 @@ def seed(p, private):
     p.save(private, state)
     pid = p.seed_product(owner)
     customer, _ = p.customer_courier(owner)
-    code, sale = p.rpc(owner, 'create_sale_with_items', {
-        'p_customer_id': customer, 'p_delivery': 'direct', 'p_courier_id': None, 'p_paid': 100,
-        'p_method': 'cash', 'p_items': [{'productId': pid, 'qty': 2}]})
-    p.control('main_legacy_sale', code == 200 and sale.get('success') is True)
-    order = str(uuid.UUID(sale['order_id']))
-    code, _ = p.rpc(owner, 'collect_order_debt', {'p_order_id': order, 'p_amount': 40, 'p_method': 'cash'})
-    p.control('main_legacy_collection', code == 200)
+    # Seed through main's own client API, as main's frontend would. Since the C6 release (main 249323d,
+    # 2026-12-11) main withdraws the legacy sale/collection grants, so the seed then uses the keyed RPCs
+    # main grants instead. Same amounts either way, so the independent oracle EXPECTED is unchanged.
+    legacy = p.query("select to_jsonb(coalesce((select bool_or(has_function_privilege('authenticated', f.oid, 'EXECUTE'))"
+                     " from pg_proc f where f.proname = 'create_sale_with_items'"
+                     " and f.pronamespace = 'public'::regnamespace), false));")
+    items = [{'productId': pid, 'qty': 2}]
+    if legacy is True:
+        code, sale = p.rpc(owner, 'create_sale_with_items', {
+            'p_customer_id': customer, 'p_delivery': 'direct', 'p_courier_id': None, 'p_paid': 100,
+            'p_method': 'cash', 'p_items': items})
+        p.control('main_legacy_sale', code == 200 and sale.get('success') is True)
+        order = str(uuid.UUID(sale['order_id']))
+        code, _ = p.rpc(owner, 'collect_order_debt', {'p_order_id': order, 'p_amount': 40, 'p_method': 'cash'})
+        p.control('main_legacy_collection', code == 200)
+    else:
+        code, sale = p.rpc(owner, 'create_sale_with_items_idempotent', {
+            'p_idempotency_key': str(uuid.uuid4()), 'p_customer_id': customer, 'p_delivery': 'direct',
+            'p_courier_id': None, 'p_paid': 100, 'p_method': 'cash', 'p_items': items, 'p_courier_state': None})
+        p.control('main_keyed_sale', code == 200 and sale.get('success') is True, observed={'legacy_sale_granted_on_main': legacy})
+        order = str(uuid.UUID(sale['order_id']))
+        code, _ = p.rpc(owner, 'collect_order_debt_idempotent', {
+            'p_idempotency_key': str(uuid.uuid4()), 'p_order_id': order, 'p_amount': 40, 'p_method': 'cash'})
+        p.control('main_keyed_collection', code == 200)
     p.sql(f"insert into public.expenses(tenant_id,type,amount,method,created_by) values ('{owner['tenant']}','upgrade-seed',5,'cash','{owner['uid']}');")
     code, _ = p.rpc(owner, 'close_day', {'p_note': 'main-before-upgrade'})
     p.control('main_close_day', code == 200)

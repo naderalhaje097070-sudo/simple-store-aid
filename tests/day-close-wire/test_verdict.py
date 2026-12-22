@@ -13,6 +13,7 @@ import unittest
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
+import caught  # noqa: E402
 import verdict  # noqa: E402
 
 REQUIRED = json.loads((HERE / 'required.json').read_text())
@@ -131,6 +132,56 @@ class Verdict(unittest.TestCase):
     def test_nothing_private_is_printed(self):
         text = verdict.clean('x eyJhbGciOi.eyJzdWIi.abc-_1 someone@example.com 11111111-2222-4333-8444-555555555555\x1b[31m\n::set-output')
         self.assertNotRegex(text, r'eyJ|@|11111111|\x1b|\n')
+
+
+class Caught(unittest.TestCase):
+    """A broken copy counts as caught only because of what it does, never because the lab failed."""
+
+    def row(self, error):
+        return {'passed': False, 'lab_problem': not caught.page_failed(error), 'error': str(error)}
+
+    def test_a_wrong_page_is_caught(self):
+        wrong = self.row(AssertionError('dates sent: 2 != 1'))
+        self.assertTrue(caught.page_caught([wrong])); self.assertTrue(caught.page_caught([wrong, wrong]))
+
+    def test_a_browser_or_lab_error_catches_nothing(self):
+        class BrowserError(Exception):
+            """Playwright's Error and TimeoutError are plain exceptions like this one."""
+        wrong = self.row(AssertionError('wrong'))
+        for e in (BrowserError('Page.goto: net::ERR_CONNECTION_REFUSED'), BrowserError('Locator.click: Timeout'), TimeoutError(), RuntimeError('slow'),
+                  OSError('gone'), KeyError('x'), AssertionError('no SQL error: server closed the connection unexpectedly'),
+                  AssertionError("{'ok': False, 'state': '53100', 'error': 'could not extend file: No space left on device', 'detail': None}")):
+            with self.subTest(repr(e)):
+                self.assertFalse(caught.page_caught([self.row(e)])); self.assertFalse(caught.page_caught([wrong, self.row(e)]))
+
+    def test_no_result_or_a_passing_scenario_catches_nothing(self):
+        wrong = self.row(AssertionError('wrong'))
+        for rows in ([], [{'passed': True}], [wrong, {'passed': True}], [{'passed': False}], [{'passed': None, 'lab_problem': False}]):
+            self.assertFalse(caught.page_caught(rows), rows)
+
+    def contract(self, *failed, skipped=()):
+        return {'results': [{'name': 'other', 'passed': True}, *({'name': n, 'passed': False, 'error': e} for n, e in failed)], 'skipped': list(skipped)}
+
+    def test_sql_copy(self):
+        good = self.contract(('named', 'row saved: 1 != 0'))
+        self.assertEqual(caught.sql_not_caught(['named'], 1, good), [])
+        for text, expected, code, report in (
+                ('not caught by: named', ['named'], 1, self.contract(('other one', 'x'))),
+                ('skipped: HTTP', ['named'], 1, self.contract(('named', 'x'), skipped=['HTTP'])),
+                ('lost the server: named', ['named'], 1, self.contract(('named', 'SERVER_CRASH during a refused call. x'))),
+                ('lost the server: last', ['named'], 1, self.contract(('named', 'x'), ('last', 'SERVER_CRASH during a refused call. '))),
+                ('lost the server: named', ['named'], 1, self.contract(('named', 'no SQL error: server closed the connection unexpectedly'))),
+                ('lost the server: named', ['named'], 1, self.contract(('named', "anon: '53100' != '42501'"))),
+                ('exit 0', ['named'], 0, good), ('exit 2', ['named'], 2, good), ('nothing is expected', [], 1, good)):
+            with self.subTest(text):
+                self.assertIn(text, caught.sql_not_caught(expected, code, report))
+
+    def test_the_runners_use_these_rules(self):
+        page, sql = (HERE / 'browser.py').read_text(), (ROOT / 'tests/close-day-for-date/lab.py').read_text()
+        self.assertEqual(page.count("'caught': page_caught("), 2); self.assertEqual(len(re.findall(r"'caught':", page)), 2)
+        self.assertEqual(page.count('lab_problem=not page_failed(e)'), 1); self.assertEqual(page.count('lab_problem='), 1)
+        self.assertRegex(page, r"try:\n\s+self\.page\.goto\("); self.assertEqual(page.count('.goto('), 1)
+        self.assertEqual(sql.count('why = sql_not_caught(expected, code, c)'), 1); self.assertEqual(sql.count("'not_caught': why, 'ok': not why}"), 1)
 
 
 class StillConnected(unittest.TestCase):

@@ -31,6 +31,7 @@ from playwright.sync_api import Error, expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import stack as st
+from caught import page_caught, page_failed
 
 RPC, OLD = 'close_day_for_date', 'close_day'
 CLOSE, SAVED = 'تثبيت إقفال اليوم', 'تم حفظ إقفال اليوم'
@@ -85,8 +86,8 @@ class Device:
             self.old.append(json.loads(r.post_data))
 
     def load(self):
-        self.page.goto(self.t.s.page_origin + '/')
         try:
+            self.page.goto(self.t.s.page_origin + '/')
             self.page.wait_for_function('window.journeyReady===true')
             expect(self.page.get_by_text('إجراءات سريعة', exact=True)).to_be_visible()
         except (Error, AssertionError) as e:
@@ -411,7 +412,7 @@ def play(s, browser, name, f, page_dir=None):
         eq((t.errors, t.external), ([], []), 'page errors and external requests')
         r['passed'] = True
     except Exception as e:   # noqa: BLE001 - every failure is a result
-        r.update(passed=False, lab_problem=isinstance(e, (RuntimeError, OSError)), error=re.sub(r'\x1b\[[0-9;]*m', '', str(e) or type(e).__name__)[:900])
+        r.update(passed=False, lab_problem=not page_failed(e), error=re.sub(r'\x1b\[[0-9;]*m', '', str(e) or type(e).__name__)[:900])
         if os.environ.get('WIRE_SHOTS') and t.devices:
             try:
                 t.devices[0].page.screenshot(path=f"{os.environ['WIRE_SHOTS']}/{len(name)}-{int(t0)}.png", full_page=True)
@@ -424,11 +425,6 @@ def play(s, browser, name, f, page_dir=None):
             c.close()
     r['seconds'] = round(time.time() - t0, 1)
     return r
-
-
-def caught(results):
-    """Every named scenario failed, and because of the page: a lab that was slow or down proves nothing."""
-    return bool(results) and all(not r['passed'] and not r.get('lab_problem') for r in results)
 
 
 def play_running(s, a):
@@ -457,7 +453,7 @@ def play_running(s, a):
             with ThreadPoolExecutor(workers) as x:
                 done += x.map(one, group)
     results = [r for page, r in done if page is None]
-    broken = [{'broken': b, 'caught': caught([r for p, r in done if p == b]), 'results': [r for p, r in done if p == b]}
+    broken = [{'broken': b, 'caught': page_caught([r for p, r in done if p == b]), 'results': [r for p, r in done if p == b]}
               for b in sorted({p for p, _ in done if p})]
     return {'results': results, 'broken': broken, 'passed': sum(r['passed'] for r in results) + sum(r['caught'] for r in broken), 'total': len(results) + len(broken)}
 
@@ -476,7 +472,7 @@ def play_moved(s, a, part, parts):
                     if i % parts == part - 1 and (not a.only or a.only == name):
                         st.Gateway.static = Path(a.broken) / name
                         got = [play(s, browser, n, f) for n, f in SCENARIOS if n in expected]
-                        rows.append({'broken': name, 'caught': caught(got), 'results': got})
+                        rows.append({'broken': name, 'caught': page_caught(got), 'results': got})
                 return {'broken': rows, 'passed': sum(r['caught'] for r in rows), 'total': len(rows)}
             st.Gateway.static = a.bundle
             chosen = [x for i, x in enumerate(x for x in SCENARIOS if 'absent' not in TAGS[x[0]]) if i % parts == part - 1 and (not a.only or a.only in x[0])]

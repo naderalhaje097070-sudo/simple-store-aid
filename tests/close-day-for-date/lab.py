@@ -40,6 +40,9 @@ import urllib.error
 import urllib.request
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / 'day-close-wire'))
+from caught import sql_not_caught  # noqa: E402
+
 MIGRATIONS = HERE.parents[1] / 'supabase' / 'migrations'
 NEW = '20261222110000_close_day_for_date_01.sql'
 PORT, REST_PORT = 54322, 54399
@@ -363,7 +366,8 @@ def main():
             lab.migrate([NEW], broken)
             code, c = lab.contract(out / f'negative-{name}.json')
             caught = [x['name'] for x in c['results'] if not x['passed']]
-            rows.append({'broken': name, 'exit': code, 'caught_by': caught, 'expected': expected, 'ok': code == 1 and set(expected) <= set(caught)})
+            why = sql_not_caught(expected, code, c)
+            rows.append({'broken': name, 'exit': code, 'caught_by': caught, 'expected': expected, 'ran': len(c['results']), 'not_caught': why, 'ok': not why})
             lab.psql(DROP)
         back = restored(lab, original)
         return {'ok': back and all(r['ok'] for r in rows), 'summary': f"{sum(r['ok'] for r in rows)}/{len(rows)} broken copies caught",

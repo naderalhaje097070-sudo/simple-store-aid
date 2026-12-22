@@ -6,9 +6,12 @@ the shop gets a time zone whose day ends a few seconds from now, and the test wa
 Needs an isolated local database holding every migration (lab.py builds one):
   CI_ISOLATED_SUPABASE=1 PGHOST=127.0.0.1 PGPORT=54322 PGUSER=postgres PGDATABASE=postgres
 Optional, for the HTTP cases: API_URL and API_JWT_SECRET of the same local stack.
-Calls that a role may not execute at all run last and alone (tag @denied): the Supabase image
-17.6.1.106 was once seen to crash on such a call, and a crash must not hide in other cases.
-usage: contract.py OUT.json [--cases '["name", "@legacy"]']
+Calls that a role may not execute at all run last and alone (tag @denied), each beside its own open
+connection: the Supabase image 17.6.1.106 crashes on such a call when the session signed in as
+postgres (docs/stack-crash-diag-01/NOTES.md). Clients never do; PostgREST signs in as authenticator,
+so these calls do too. --refuse-as postgres repeats the crash on that image. A crash is never a refusal.
+usage: contract.py OUT.json [--cases '["name", "@legacy"]'] [--refuse-as authenticator|postgres]
+OUT.json is always written, also when the server is lost. Exit 1 unless every case passed.
 """
 import base64
 from concurrent.futures import ThreadPoolExecutor
@@ -37,6 +40,7 @@ PSQL = ['psql', '-X', '-q', '-At', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=ver
 MONEY = {'sales': '440.35', 'collected': '150.10', 'expenses': '12.35', 'realized_profit': '95.05', 'customer_debts': '1199.00', 'unsettled_custody': '20.00'}
 REPORT = {'realized_margin_before_expenses': '95.05', 'realized_net_profit': '82.70'}
 CASES = []
+REFUSE_AS = sys.argv[sys.argv.index('--refuse-as') + 1] if '--refuse-as' in sys.argv else 'authenticator'
 
 
 def case(name, *tags):
@@ -47,9 +51,9 @@ def case(name, *tags):
 
 class Call:
     """One client request in its own connection."""
-    def __init__(self, sql, stdin_open=False):
+    def __init__(self, sql, stdin_open=False, login=E['PGUSER']):
         self.app = 'cdfd-' + uuid.uuid4().hex[:12]
-        self.p = subprocess.Popen(PSQL, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env={**E, 'PGAPPNAME': self.app})
+        self.p = subprocess.Popen(PSQL, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env={**E, 'PGAPPNAME': self.app, 'PGUSER': login})
         self.p.stdin.write(sql + ("\nselect 'holding';\n" if stdin_open else '\n')); self.p.stdin.flush()
         if stdin_open:   # return only once its locks are really held
             self.until("state='idle in transaction' and query='select ''holding'';'", 'the holder did not get its locks')
@@ -102,6 +106,36 @@ def rpc(day, note='n'):
 
 
 LEGACY = "select public.close_day('n')"
+DATED = 'public.close_day_for_date(date,text)'
+
+
+def closed(fn, *roles):
+    """The catalogue closes fn to these roles, both in its list of grants and in the server's own answer.
+    The question can find a right: each role is given one inside a transaction that never commits."""
+    def ask(role, grant=''):
+        v = q(f"""begin; {grant};
+          select jsonb_build_object('acl', p.proacl::text, 'known', {role == 'PUBLIC'} or exists (select 1 from pg_roles where rolname = '{role}'), 'listed', exists (
+              select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x left join pg_roles g on g.oid = x.grantee
+              where x.privilege_type = 'EXECUTE' and coalesce(g.rolname, 'PUBLIC') = '{role}'),
+            'may', (select has_function_privilege(r, p.oid, 'EXECUTE') from (select '{role.replace('PUBLIC', 'public')}' r) n where r = 'public' or exists (select 1 from pg_roles where rolname = r)))
+          from pg_proc p where p.oid = to_regprocedure('{fn}'); rollback;""")
+        assert v, f'{fn} does not exist'
+        return json.loads(v)
+    for role in roles:
+        before = ask(role)
+        if role == 'sandbox_exec' and not before['known']:   # a platform role; lab.py --only role creates it
+            continue
+        eq((before['listed'], before['may']), (False, False), f'rights of {role}'); given = ask(role, f'grant execute on function {fn} to {role}')
+        eq((given['listed'], given['may']), (True, True), f'a right that was given to {role}'); eq(ask(role), before, 'rights afterwards')
+
+
+def denied(uid, role, fn, sql, body):
+    """The server refuses a role that may not execute fn, as SQL and, with an API, over HTTP. Only that refusal
+    counts: not a lost server, not a missing function (42883, 404), not a refusal from inside the function."""
+    closed(fn, role); name = fn.split('.')[1].split('(')[0]; want = ('42501', f'permission denied for function {name}')
+    r = by(uid, sql, role, login=REFUSE_AS).result(); eq((r.get('state'), r.get('error')), want, role)
+    if E.get('API_URL'):
+        c, v = http(None if role == 'anon' else uid, body, name, role); eq((c, v.get('code'), v.get('message')), (401 if role == 'anon' else 403, *want), f'{role} over HTTP')
 
 
 class Shop:
@@ -306,7 +340,7 @@ def _():
 def _():
     s = shop()
     for role in ('anon', 'service_role'):
-        eq(by(s.owner, rpc(s.day), role).result().get('state'), '42501', role)
+        denied(s.owner, role, DATED, rpc(s.day), {'p_expected_date': s.day, 'p_note': 'n'})
     eq((closes(s), audits(s)), ([], '0'), 'writes')
 
 
@@ -327,6 +361,7 @@ def _():
     r = json.loads(q("select jsonb_build_object('roles', (select jsonb_agg(distinct coalesce(g.rolname,'PUBLIC')) from aclexplode(p.proacl) x left join pg_roles g on g.oid=x.grantee where x.privilege_type='EXECUTE'),"
                      " 'definer', prosecdef, 'config', proconfig, 'owner', proowner::regrole::text) from pg_proc p where oid='public.close_day_for_date(date,text)'::regprocedure"))
     eq((sorted(r['roles']), r['definer'], r['config'], r['owner']), (['authenticated', 'postgres'], True, ['search_path=pg_catalog, pg_temp'], 'postgres'), 'function')
+    closed(DATED, 'PUBLIC', 'anon', 'service_role', 'sandbox_exec')
 
 
 @case('sales are not blocked while a close is open')
@@ -344,7 +379,7 @@ def _():
 
 @case('old contract: anonymous callers are refused by the server', '@legacy', '@denied')
 def _():
-    s = shop(); eq(by(s.owner, LEGACY, 'anon').result().get('state'), '42501', 'anon'); eq(closes(s), [], 'writes')
+    s = shop(); denied(s.owner, 'anon', 'public.close_day(text)', LEGACY, {'p_note': 'n'}); eq((closes(s), audits(s)), ([], '0'), 'writes')
 
 
 # Withdrawn from clients in the C6 release; the page uses the keyed functions. See tests/release/test_upgrade_seed.py.
@@ -367,8 +402,11 @@ def _():
 def _():
     s = shop(); money = f"select (select count(*) from public.orders where tenant_id='{s.id}')||' '||(select count(*)||' '||sum(amount) from public.payments where tenant_id='{s.id}')"
     before = q(money); order = q(f"select id from public.orders where tenant_id='{s.id}' and total=200")
-    eq(by(s.owner, "select public.create_sale_with_items(null::uuid, 'direct'::delivery_kind, null::uuid, 1, 'cash'::payment_method, '[]'::jsonb)").result().get('state'), '42501', 'sale')
-    eq(by(s.owner, f"select public.collect_order_debt('{order}'::uuid, 1, 'cash'::payment_method)").result().get('state'), '42501', 'collection')
+    denied(s.owner, 'authenticated', 'public.create_sale_with_items(uuid,delivery_kind,uuid,numeric,payment_method,jsonb)',
+           "select public.create_sale_with_items(null::uuid, 'direct'::delivery_kind, null::uuid, 1, 'cash'::payment_method, '[]'::jsonb)",
+           {'p_customer_id': None, 'p_delivery': 'direct', 'p_courier_id': None, 'p_paid': 1, 'p_method': 'cash', 'p_items': []})
+    denied(s.owner, 'authenticated', 'public.collect_order_debt(uuid,numeric,payment_method)',
+           f"select public.collect_order_debt('{order}'::uuid, 1, 'cash'::payment_method)", {'p_order_id': order, 'p_amount': 1, 'p_method': 'cash'})
     eq(q(money), before, 'orders and payments')
 
 
@@ -382,10 +420,10 @@ def _():
     s = shop(); r = by(s.owner, f"insert into public.day_closes(tenant_id, closed_for, sales) values ('{s.id}', '2020-01-01', 1) returning closed_for").result(); eq(r.get('value'), '2020-01-01', 'direct insert')
 
 
-def http(uid, body, fn='close_day_for_date'):
+def http(uid, body, fn='close_day_for_date', role='authenticated'):
     b = lambda x: base64.urlsafe_b64encode(x).decode().rstrip('='); h = {'Content-Type': 'application/json'}
     if uid:
-        m = b(b'{"alg":"HS256","typ":"JWT"}') + '.' + b(json.dumps({'sub': uid, 'role': 'authenticated', 'aud': 'authenticated', 'exp': int(time.time()) + 600}).encode())
+        m = b(b'{"alg":"HS256","typ":"JWT"}') + '.' + b(json.dumps({'sub': uid, 'role': role, 'aud': role, 'exp': int(time.time()) + 600}).encode())
         h['Authorization'] = 'Bearer ' + m + '.' + b(hmac.new(E['API_JWT_SECRET'].encode(), m.encode(), hashlib.sha256).digest())
     try:
         with urllib.request.urlopen(urllib.request.Request(f"{E['API_URL']}/rpc/{fn}", json.dumps(body).encode(), h), timeout=20) as r:
@@ -415,6 +453,19 @@ def _():
     s = shop(); c, v = http(s.owner, {'p_expected_date': s.day, 'p_note': 'http'}); eq((c, v['code']), (404, 'PGRST202'), 'missing function'); eq((closes(s), audits(s)), ([], '0'), 'writes')
 
 
+def server():
+    """Version and start times, asked until the server answers; None if it does not within half a minute.
+    A crash of one server process ends every connection and restarts the checkpointer, but not the postmaster:
+    pg_postmaster_start_time() alone would call a crash a quiet run."""
+    for _ in range(60):
+        try:
+            return json.loads(q("select jsonb_build_object('version', current_setting('server_version'), 'postmaster_start', pg_postmaster_start_time(),"
+                                " 'checkpointer_start', (select backend_start from pg_stat_activity where backend_type = 'checkpointer'))"))
+        except (AssertionError, OSError, subprocess.TimeoutExpired):
+            time.sleep(.5)
+    return None
+
+
 def main():
     pick = json.loads(sys.argv[sys.argv.index('--cases') + 1]) if '--cases' in sys.argv else None
     chosen = [(n, t, f) for n, t, f in CASES if (set(t) & set(pick) or n in pick if pick else '@absent' not in t)]
@@ -426,22 +477,33 @@ def main():
             c[2](); return {'name': c[0], 'passed': True, 'seconds': round(time.time() - t0, 1)}
         except Exception as e:
             return {'name': c[0], 'passed': False, 'error': (str(e) or type(e).__name__)[:500]}
-    with ThreadPoolExecutor(6) as x:
-        results = list(x.map(run, [c for c in chosen if c[0] not in skipped and '@denied' not in c[1]]))
-    denied = [c for c in chosen if c[0] not in skipped and '@denied' in c[1]]
-    if denied:   # a crash of any server process ends every connection, so one is kept open meanwhile
-        witness = Call('begin;', True); results += [run(c) for c in denied]
+
+    def alone(c):
+        """One refused call beside its own witness, so that a crash is charged to the call that caused it."""
+        before, alive, r = server(), False, {'name': c[0], 'passed': False}
+        if not before:
+            return {**r, 'error': 'not run: the server did not answer'}
         try:
+            witness = Call('begin;', True); r = run(c)
+            if not r['passed']:
+                time.sleep(1)   # until the server has noticed a lost process
             alive = witness.send('commit;')['ok']
-        except (AssertionError, OSError):
-            alive = False
-        if not alive:
-            results[-1] |= {'passed': False, 'error': 'SERVER_CRASH during a refused call. ' + results[-1].get('error', '')}
-    rep = {'server': q('show server_version'), 'results': results, 'passed': sum(r['passed'] for r in results), 'total': len(results), 'skipped': skipped}
+        except (AssertionError, OSError, subprocess.TimeoutExpired):
+            pass
+        after = server(); r['server'] = {'before': before, 'after': after, 'witness_alive': alive}
+        if not alive or after != before:
+            r |= {'passed': False, 'error': ('SERVER_CRASH during a refused call. ' + r.get('error', ''))[:500]}
+        return r
+    start = server()   # first, so that a crash cannot take the version or the report with it
+    todo = [c for c in chosen if c[0] not in skipped]
+    with ThreadPoolExecutor(6) as x:
+        results = list(x.map(run, [c for c in todo if '@denied' not in c[1]] if start else []))
+    results += [alone(c) for c in todo if '@denied' in c[1]] if start else [{'name': c[0], 'passed': False, 'error': 'not run: the server did not answer'} for c in todo]
+    rep = {'server': start and start['version'], 'server_survived': bool(start) and server() == start, 'results': results, 'passed': sum(r['passed'] for r in results), 'total': len(results), 'skipped': skipped}
     with open(sys.argv[1], 'w') as f:
         json.dump(rep, f, ensure_ascii=False, indent=1); f.write('\n')
     print(json.dumps(rep, ensure_ascii=False, indent=1))
-    sys.exit(0 if results and rep['passed'] == rep['total'] else 1)
+    sys.exit(0 if results and rep['passed'] == rep['total'] and rep['server_survived'] else 1)
 
 
 if __name__ == '__main__':

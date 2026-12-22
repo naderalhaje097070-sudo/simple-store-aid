@@ -40,8 +40,9 @@ import urllib.error
 import urllib.request
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / 'day-close-wire'))
+sys.path[:0] = [str(HERE), str(HERE.parent / 'day-close-wire')]
 from caught import sql_not_caught  # noqa: E402
+from dblog import clean, crash_lines  # noqa: E402
 
 MIGRATIONS = HERE.parents[1] / 'supabase' / 'migrations'
 NEW = '20261222110000_close_day_for_date_01.sql'
@@ -278,6 +279,11 @@ DEFINITION = """select pg_get_functiondef(p.oid) || coalesce(p.proacl::text, 'de
   from pg_proc p where p.oid = to_regprocedure('public.close_day_for_date(date,text)')"""
 
 
+def counts(c):
+    """What the CI log shows of a contract run: the counts, then each failed case by name."""
+    return '; '.join([f"{c['passed']}/{c['total']}, skipped {len(c['skipped'])}", *(clean(f"FAILED {r['name']}: {r.get('error')}") for r in c['results'] if r['passed'] is not True)])
+
+
 def refused(lab, sql):
     try:
         lab.psql(sql)
@@ -321,14 +327,17 @@ def main():
             log = root / 'pg.log'
             r = {'mode': mode, **head, 'ok': False, 'error': str(e)[-1500:], 'log': log.read_text()[-1500:] if log.exists() else ''}
         finally:
-            lab.stop(); shutil.rmtree(root, ignore_errors=True)
+            lab.stop()
+            if not r['ok'] and (root / 'pg.log').exists():
+                r['db_log'] = crash_lines((root / 'pg.log').read_text())
+            shutil.rmtree(root, ignore_errors=True)
         (out / f'{mode}.json').write_text(json.dumps(r, ensure_ascii=False, indent=1) + '\n')
         failed |= not r['ok']
         print(f"{mode}: {'PASS' if r['ok'] else 'FAIL'} {r.get('summary', r.get('error', ''))}", flush=True)
 
     def clean(lab):
         lab.migrate(names); code, c = lab.contract(out / 'clean-contract.json')
-        return {'ok': code == 0, 'summary': f"{c['passed']}/{c['total']}, skipped {len(c['skipped'])}"}
+        return {'ok': code == 0, 'summary': counts(c)}
 
     def upgrade(lab):
         lab.migrate(names[:-1])
@@ -340,7 +349,7 @@ def main():
         assert lab.psql("select to_regprocedure('public.close_day_for_date(date,text)') is null") == 't', 'the new migration is already applied'
         code, legacy = lab.contract(out / 'before-contract.json', ['@legacy', '@absent'])
         (out / 'before-state.json').write_text(json.dumps({'legacy': legacy, 'snapshot': snapshot(lab)}) + '\n')
-        return {'ok': code == 0, 'summary': f"{legacy['passed']}/{legacy['total']}, skipped {len(legacy['skipped'])}"}
+        return {'ok': code == 0, 'summary': counts(legacy)}
 
     def after(lab):
         state = json.loads((out / 'before-state.json').read_text())
@@ -352,7 +361,7 @@ def main():
         same = {k: before[k] == after[k] for k in before}
         code, c = lab.contract(out / 'upgrade-contract.json')
         return {'ok': code == 0 and all(same.values()) and bool(added) and sig not in before['functions'] and legacy['passed'] == legacy['total'],
-                'summary': f"{c['passed']}/{c['total']}, skipped {len(c['skipped'])}", 'legacy_before_upgrade': f"{legacy['passed']}/{legacy['total']}",
+                'summary': counts(c), 'legacy_before_upgrade': f"{legacy['passed']}/{legacy['total']}",
                 'unchanged_by_the_migration': same, 'rows_before': before['rows'], 'added_function_acl': (added or '').split(' ', 1)[-1]}
 
     def negative(lab):

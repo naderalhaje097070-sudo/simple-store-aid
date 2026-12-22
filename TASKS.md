@@ -1,3 +1,15 @@
+## STACK-CRASH-DIAG-01 — the crash in `day-close-stack` (local branch, awaiting independent review), 2026-12-22
+
+- **Independent review relayed by the owner:** AUDIT-FIX-01 at `b1ec5b8` has a source and offline PASS. Install, audit and build were not rerun independently. One Low note: its row-level negative controls are not part of `test_graph.py`; recorded, not changed here.
+- **Cause, proven on the exact image `17.6.1.106`:** its extension `supautils` crashes the server when a session signed in as `postgres` takes a client role and calls a function that role may not execute. Clients come through PostgREST as `authenticator` and get a clean refusal. It is a defect of the image, not of the migrations.
+- **Change:** tests, their workflow and documents only. Refused calls use the client's route, by SQL and HTTP, after a catalogue proof. Each has its own witness. The report is always written and names a crash. Details: `docs/stack-crash-diag-01/NOTES.md`.
+- **Unchanged:** `src`, SQL, financial rules, `release-finance.yml`, `verdict.py`, `required.json`, the image version, every existing branch. Pull request 116 stays at `2d886e1`.
+- **Author's results (isolated, synthetic, the exact image and CLI 2.101.0; not an independent acceptance):** see the receipt of the delivered package.
+- **Not verified:** GitHub CI on this commit, and whether the hosted project has the same defect. Publish and Pilot stay on HOLD.
+- **Rollback:** drop the branch; no data step.
+
+---
+
 ## AUDIT-FIX-01 / SEC-DEP-20261222 — Vite and semver advisories (local branch, awaiting independent review), 2026-12-22
 
 - **State before, confirmed by the owner's reviewer:** draft pull request 116 at `2d886e1`: 13 of 15 checks green, finance 9/9 on GitHub. `audit` and `day-close-stack` are red, so it is blocked from merging.

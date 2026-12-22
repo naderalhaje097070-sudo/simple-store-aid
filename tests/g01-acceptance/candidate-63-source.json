@@ -441,7 +441,7 @@
   },
   {
    "path": ".github/workflows/day-close.yml",
-   "sha": "618706f42e76c25dfcdf9c26db6920e791c18869",
+   "sha": "59ec4afc53b7d9da32c70e683114bdd1050738d2",
    "mode": "100644"
   },
   {
@@ -2861,17 +2861,27 @@
   },
   {
    "path": "tests/close-day-for-date/bootstrap.sql",
-   "sha": "a391499ae50bb167eb1587db14c7d90822a1bea9",
+   "sha": "26c1581fdd342f0fd70241e5c3a335fd96019d61",
    "mode": "100644"
   },
   {
    "path": "tests/close-day-for-date/contract.py",
-   "sha": "af49425081b512b74e108a8093b0fff755eb1d39",
+   "sha": "c991608be4d667e390bdb67108c5310cfbc97364",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/close-day-for-date/dblog.py",
+   "sha": "3ddb3518a7fe328569c9fa358fdcdd5b29e6f5a5",
    "mode": "100644"
   },
   {
    "path": "tests/close-day-for-date/lab.py",
-   "sha": "e457db9f9afdadacbdfa5f809b8fefe2ef8fd9d3",
+   "sha": "3349a334f5a663f308f8a2e925b70ff9d160c344",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/close-day-for-date/test_refusals.py",
+   "sha": "b5867d964bdd3c0d74768655de20caaca3348274",
    "mode": "100644"
   },
   {

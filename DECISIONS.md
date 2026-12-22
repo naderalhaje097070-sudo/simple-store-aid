@@ -1,3 +1,13 @@
+## 2026-12-22 — STACK-CRASH-DIAG-01: test the refusal where clients meet it
+
+Owner direction relayed in the Claude session: diagnosis and test only, local only; no version change, no relaxed gate.
+- **Decided:** refused calls sign in as `authenticator` and are repeated over HTTP. The old route through `postgres` is one no client uses, and it crashes this image. It stays available as an option that reproduces the crash.
+- **Decided:** a crash is recognised by an ended connection or a new checkpointer. `pg_postmaster_start_time()` is recorded but does not change in such a crash.
+- **Decided:** a refusal needs the exact code and message of a missing right on that function. A 404, a crash or a refusal from inside the function does not count.
+- **Not decided here:** the push, a report to the vendor, a check of the hosted project.
+
+---
+
 ## 2026-12-22 — SEC-DEP-20261222: patch Vite and semver, nothing else
 
 Owner direction relayed in the Claude session: security fix first, apart from the crash of `day-close-stack`; local only.

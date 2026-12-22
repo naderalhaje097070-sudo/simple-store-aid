@@ -7,6 +7,7 @@ CREATE ROLE service_role NOLOGIN NOINHERIT BYPASSRLS;
 CREATE ROLE authenticator LOGIN NOINHERIT;
 CREATE ROLE supabase_auth_admin LOGIN NOINHERIT CREATEROLE;
 GRANT anon, authenticated, service_role TO authenticator, postgres;
+GRANT pg_monitor TO postgres;
 GRANT supabase_auth_admin TO postgres;
 ALTER DATABASE postgres OWNER TO postgres;
 ALTER SCHEMA public OWNER TO postgres;

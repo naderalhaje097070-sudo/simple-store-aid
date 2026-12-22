@@ -32,13 +32,15 @@ If `server_date` equals `expected_date` in a mismatch, the request started befor
 
 `close_day(text)` is unchanged and still callable, so three ways to save an unreviewed day remain open:
 
-- an old page, or the current page, which still calls `close_day`;
+- an old page, which still calls `close_day` (the UI-WIRE-01 candidate page no longer does);
 - any direct API call to `close_day`;
 - a direct insert or update of `day_closes`: `authenticated` holds those grants and the owner policies allow any date. This was found here and existed before.
 
-The later fence has to move the page to the new function, wait until old pages are gone, then close `close_day` and the direct table writes to clients. **None of that is done, and the midnight defect is not solved for users until it is.**
+The later steps are to release the linked page, wait until old pages are gone, then close `close_day` and the direct table writes to clients. **None of that is done, and the midnight defect is not solved for users until it is.**
 
 ## Notes for the later page work
+
+Done in the UI-WIRE-01 candidate, see `docs/ui-wire-01/NOTES.md`.
 
 - Send the date shown on the screen, never a date computed at the press.
 - After a lost reply, a mismatch does not prove that the first attempt failed. Read the saved closes first.

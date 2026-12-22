@@ -163,7 +163,8 @@ def run(p, state, private):
                     ui_row('دخل فعلًا اليوم',collected);ui_row('ديون لم تُحصّل',debt);ui_row('عند المندوب (لم تُسوَّ)',custody_value)
                     if close:
                         ui_row('مصروفات اليوم',5);ui_row('صافي الكاش اليوم',220)
-                        before=len(calls('close_day'));click('تثبيت إقفال اليوم');completed('close_day',before)
+                        before=len(calls('close_day_for_date'));click('تثبيت إقفال اليوم');saved=completed('close_day_for_date',before)
+                        control('day_close_is_dated_and_never_the_old_rpc',saved['payload']['p_expected_date']==saved['result']['closed_for'] and not calls('close_day'))
 
                 page.get_by_text('إجراءات سريعة',exact=True).wait_for()
                 page.evaluate('(rpc)=>window.journeyDrop[rpc]=1',SALE)

@@ -2,7 +2,7 @@
 
 Uses the unchanged app-financial-read bundle (synthetic reads and mutations; no
 backend or provider). It proves the screen's guard, not close_day or its SQL.
-The bundle file is not changed; this run only makes its synthetic close awaitable
+The bundle file is not changed; this run only makes its synthetic close and check awaitable
 and adds the few position rules that keep the close button fixed on a phone.
 
 Usage: node tests/app-financial-read/build.mjs OUT
@@ -25,6 +25,7 @@ CLOSE, REVIEW = "تثبيت إقفال اليوم", "راجعت أرقام ال�
 URL = "https://day-close-fixture.invalid/"
 BLOCKED = "راجع اليوم الجديد أعلى الصفحة أولًا"
 SAVED, UNSURE = "تم حفظ إقفال اليوم", "لم يتأكد حفظ الإقفال"
+SETTLE, APPROVE = "احسم محاولة الإقفال السابقة أعلى الصفحة", "راجعت أرقام هذا اليوم، اسمح بتكرار التثبيت"
 PHONES = [(390, 844), (320, 568)]
 CSS = """.fixed{position:fixed}.bottom-0{bottom:0}.bottom-28{bottom:7rem}.inset-x-0{left:0;right:0}
 .z-30{z-index:30}.z-50{z-index:50}.w-full{width:100%}.py-3{padding:12px 0}.pb-32{padding-bottom:8rem}
@@ -38,6 +39,10 @@ async def main():
         r"\1return window.__closeReply ? window.__closeReply() : {};",
         (out / "bundle.js").read_text(encoding="utf-8"))
     assert hooks == 1, "synthetic close hook not found exactly once"
+    bundle, hooks = re.subn(
+        r'(__readEffects\.push\(\["useCheckDayClose", input\]\);\s*)return \{\};',
+        r"\1return window.__checkReply ? window.__checkReply(input) : {};", bundle)
+    assert hooks == 1, "synthetic check hook not found exactly once"
     results, requests, errors = [], [], []
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(args=["--disable-background-networking"])
@@ -80,6 +85,17 @@ async def main():
 
         def day_alert(page):  # the fixture also renders unrelated recovery alerts
             return page.get_by_role("alert").filter(has_text="تغيّر يوم المحل")
+
+        def attempt(page, status):
+            return page.locator(f'section[data-day="{OLD}"][data-status="{status}"]')
+
+        async def unresolved(page, count):
+            """A close with no proven result blocks closing until the person settles it."""
+            await expect(button(page, SETTLE)).to_be_disabled()
+            await button(page, SETTLE).evaluate("element => element.click()")
+            assert await page.evaluate(
+                "day => window.fixture.context().closeDayAsync({expectedDate: day}).then(()=>false,()=>true)", OLD)
+            assert await sent(page) == count, "an unresolved close was sent again"
 
         async def refused(page):
             assert await sent(page) == 0
@@ -234,10 +250,17 @@ async def main():
             await page.clock.run_for(2_000)
             await locked(page, 1)
             await page.evaluate("window.__checked({})")
-            await expect(button(page, CLOSE)).to_be_enabled()
+            await unresolved(page, 1)  # the check gave no usable answer
+            await expect(attempt(page, "unknown")).to_be_visible()
             await page.evaluate("window.dispatchEvent(new Event('focus'))")
             await page.clock.run_for(10_000)
             assert await sent(page) == 1, "a failed close was sent again without a press"
+            await page.evaluate("day => { window.__checkReply = () => ({state: 'open', serverDay: day}); }", OLD)
+            await button(page, "تحقّق من السجل مرة أخرى").click()
+            await expect(attempt(page, "open")).to_be_visible()
+            await unresolved(page, 1)  # an empty read alone does not allow another send
+            await button(page, APPROVE).click()
+            await expect(button(page, CLOSE)).to_be_enabled()
             await page.evaluate("window.__closeReply = null")
             await button(page, CLOSE).click()
             await expect(page.get_by_text(SAVED, exact=True)).to_be_visible()
@@ -252,8 +275,7 @@ async def main():
             await page.touchscreen.tap(x, y)  # the saved closes are already re-read here
             await locked(page, 1)
             await page.clock.run_for(1_100)
-            await expect(button(page, CLOSE)).to_be_enabled()
-            assert await sent(page) == 1
+            await unresolved(page, 1)
 
         async def fast_success_double_tap():
             page = await open_preview()
@@ -274,9 +296,34 @@ async def main():
             await expect(page.get_by_text("تم إقفال اليوم مسبقًا", exact=False)).to_be_visible()
             await expect(button(page, CLOSE)).to_have_count(0)
             await expect(page.get_by_text(SAVED, exact=True)).to_have_count(0)
+            await expect(attempt(page, "unknown")).to_be_visible()
             assert await sent(page) == 1
 
+        async def sends_reviewed_day():
+            page = await open_preview()
+            await button(page, CLOSE).click()
+            await expect(page.get_by_text(SAVED, exact=True)).to_be_visible()
+            assert await page.evaluate("window.fixture.effects().find(x => x[0] === 'useCloseDay')[1].expectedDate") == OLD
+            page = await open_preview()
+            await page.clock.run_for(31_000)
+            await button(page, REVIEW).click()
+            await button(page, CLOSE).click()
+            await expect(page.get_by_text(SAVED, exact=True)).to_be_visible()
+            assert await page.evaluate("window.fixture.effects().find(x => x[0] === 'useCloseDay')[1].expectedDate") == NEW
+
+        async def late_reply_elsewhere():
+            page = await open_preview()
+            await hold_reply(page)
+            await button(page, CLOSE).click()
+            await page.evaluate("window.fixture.go('home')")
+            await page.evaluate("window.fixture.go('expenses')")
+            await page.evaluate("window.__settle.ok({})")
+            await expect(page.get_by_text(SAVED, exact=True)).to_be_visible()
+            await expect(page.get_by_role("heading", name="المصروفات").first).to_be_attached()
+
         for name, run in [
+            ("the day sent is the reviewed day, before and after a new review", sends_reviewed_day),
+            ("a reply that arrives on another screen does not move the person", late_reply_elsewhere),
             ("before midnight closes the shown day", before_midnight),
             ("stale press after midnight sends nothing, warns, then closes after review", stale_press),
             ("store timezone decides, not the device timezone", other_device_zone),

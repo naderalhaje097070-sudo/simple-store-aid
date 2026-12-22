@@ -1,3 +1,9 @@
+import {
+  DayCloseNotSentError,
+  DayCloseRefusedError,
+  DayCloseUnconfirmedError,
+} from "@/lib/day-close-operation";
+
 /** The store day moved on after the preview was shown, so nothing was sent. */
 export class StoreDayChangedError extends Error {
   constructor() {
@@ -14,14 +20,6 @@ export class DayCloseBusyError extends Error {
   }
 }
 
-/** The request left this device but no success came back: it may or may not be stored. */
-export class DayCloseUnconfirmedError extends Error {
-  constructor(cause: unknown) {
-    super("لم يتأكد حفظ إقفال اليوم.", { cause });
-    this.name = "DayCloseUnconfirmedError";
-  }
-}
-
 /** Message for a close that did not succeed; null when the press should stay silent. */
 export function dayCloseFailureText(error: unknown): string | null {
   if (error instanceof DayCloseBusyError) return null;
@@ -29,12 +27,19 @@ export function dayCloseFailureText(error: unknown): string | null {
     return "لم يُرسل الإقفال: تغيّر اليوم، راجع اليوم الجديد";
   if (error instanceof DayCloseUnconfirmedError)
     return "لم يتأكد حفظ الإقفال، ولم نُعد إرساله. تحقّق من الحالة أولًا";
-  return "تعذّر الحفظ";
+  if (error instanceof DayCloseNotSentError) return error.message;
+  if (error instanceof DayCloseRefusedError) {
+    if (error.refusal.reason === "date_changed")
+      return "رفض الخادم هذا الإقفال: يوم المحل مختلف. راجع اليوم من جديد";
+    if (error.refusal.reason === "forbidden") return "رفض الخادم الإقفال: ليست لديك صلاحية";
+    return "إقفال اليوم غير متاح على الخادم الآن، ولم يُحفظ شيء بهذه المحاولة";
+  }
+  return "لم يُرسل الإقفال: أكمل تحديث البيانات أولًا";
 }
 
 /**
- * Client-side mitigation only. close_day still takes its day from the server
- * clock, so a delayed request or a wrong device clock is not covered here.
+ * Stops a stale press before it is sent. The server compares the same date with its own
+ * clock again, which covers a delayed request and a wrong device clock.
  */
 export function requireSameStoreDay(shownDay: string, currentDay: string): void {
   if (!shownDay || shownDay !== currentDay) throw new StoreDayChangedError();

@@ -1,3 +1,13 @@
+## 2026-12-22 — UI-WIRE-01: link the page to the dated close, fail closed on doubt
+
+Owner direction relayed in the Claude session: page and types only, local, no SQL, CI, repin, permission, push, merge or release change.
+- **Decided:** no fallback to `close_day`. A missing function is shown as unavailable, because a fallback would bring the midnight defect back silently.
+- **Decided:** an unconfirmed attempt blocks new closes until the record of that exact day is read. A repeat needs an explicit approval and is allowed only for the same day, which the server keeps to one row.
+- **Decided:** the browser keeps only the attempted day, not money or notes.
+- **Not decided here:** when to publish the page, close the old paths, repin and wire the new suites into CI.
+
+---
+
 ## 2026-12-22 — SERVER-DATE-01: add a dated close beside the old one
 
 Owner direction relayed in the Claude session, after the independent reviewer recommended moving to the server date contract: local only, additive, no page, CI or repin change, no push, merge or release.

@@ -1,3 +1,16 @@
+## UI-WIRE-01 — the day-close page uses the server date contract (local branch, awaiting independent review), 2026-12-22
+
+- **Independent review relayed by the owner:** SERVER-DATE-01 at `b59fc4a` has a conditional source PASS with no High or Critical finding, and recommends linking. PostgreSQL was not rerun independently, so those results stay author-run.
+- **Change:** `useCloseDay` calls only `close_day_for_date` with the date the person reviewed. The reply is checked exactly. An unconfirmed attempt stays above every screen, blocks new closes and is settled only by a complete read of that exact day, or by an explicit decision. There is no automatic resend and no fallback. Rules and limits: `docs/ui-wire-01/NOTES.md`.
+- **Author's results (isolated, synthetic; not an independent acceptance):** see the receipt of the delivered package for exact counts and the source commit.
+- **Not solved:** `close_day` and direct writes to `day_closes` stay open on the server (HOLD). Old pages can still save an unreviewed day.
+- **Order:** the page must not be published before migration `20261222110000`.
+- **Not verified:** the Supabase image itself, GitHub CI, a hosted project, a real phone.
+- **Deferred:** repin and CI wiring (list in the notes), the default privilege risk of `sandbox_exec`, proof of the live version (7/8). Publish and Pilot stay on HOLD.
+- **Rollback:** revert the UI-WIRE-01 commit; no data step.
+
+---
+
 ## SERVER-DATE-01 — server date contract (local branch, awaiting independent review), 2026-12-22
 
 - **Independent review relayed by the owner:** REPAIR-01 at `bc54e5c` has a conditional source PASS and Finding 1 is closed. The browser suite was not rebuilt independently. Finding 2 (repin and CI) waits until the page is linked to the server.

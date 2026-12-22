@@ -1,3 +1,12 @@
+## 2026-12-22 — SERVER-DATE-01: add a dated close beside the old one
+
+Owner direction relayed in the Claude session, after the independent reviewer recommended moving to the server date contract: local only, additive, no page, CI or repin change, no push, merge or release.
+- **Decided:** a new function `close_day_for_date` that calls `close_day`, so the money rules stay in one place. A wrong day is an exception, not a `success: false` result, because the current client only checks for errors.
+- **Decided:** read the real clock after the store row is locked and again after the write. `now()` alone is fixed before a lock wait.
+- **Not decided here:** when to link the page, and when to close `close_day` and direct writes to `day_closes` to clients.
+
+---
+
 ## 2026-12-11 — Owner: close the Lovable gap before production; reviews by the owner
 
 - The owner reviewed #109 (accepted) and #108 (accepted as a review record only, not approval for production) in his own words. Those receipts are posted in the PRs.

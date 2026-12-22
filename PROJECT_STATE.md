@@ -1,3 +1,15 @@
+## SERVER-DATE-01 — server date contract (local branch, awaiting independent review), 2026-12-22
+
+- **Independent review relayed by the owner:** REPAIR-01 at `bc54e5c` has a conditional source PASS and Finding 1 is closed. The browser suite was not rebuilt independently. Finding 2 (repin and CI) waits until the page is linked to the server.
+- **Change:** migration `20261222110000_close_day_for_date_01.sql` adds `close_day_for_date(date, text)`. It saves the expected store day by the server clock or writes nothing, also after a lock wait across midnight. `close_day(text)` is unchanged. Design, limits and rollout order: `docs/server-date-01/DESIGN.md`.
+- **Author's results (isolated, synthetic; not an independent acceptance):** clean chain and upgrade 23/23 each on PostgreSQL 17.12, 22/22 on 16 without HTTP; 7/7 broken copies caught; catalog guard 56/56 and financial rules 17/17 before and after.
+- **Not solved:** the page still calls `close_day`, so the midnight defect remains for users until the page is linked and the old path is fenced. Owners can also write `day_closes` directly; this existed before.
+- **Not verified:** the Supabase image itself (17.6), GitHub CI, a hosted project, a real phone.
+- **For the linking phase:** keep the "not confirmed" notice when the user leaves the screen; regenerate the database types.
+- **Rollback:** drop the new function; no data step. Publish and Pilot stay on HOLD.
+
+---
+
 ## DAY-CLOSE-DAY-GUARD — client mitigation (local branch, awaiting independent review), 2026-12-21
 
 - **Defect confirmed in the lab on `249323d`:** a day-close preview opened before midnight (Africa/Tripoli) and pressed after it stored the next day with zeros and showed success.
@@ -5,7 +17,7 @@
 - **REPAIR-01 (2026-12-22):** the independent source review found that a double tap on the review button could reach the close button in the same place, and that a healthy close had no in-flight lock. The review button now sits in the alert, away from the fixed close button, which stays disabled and says why. One synchronous lock covers the request and, after any reply, the re-read of saved closes and at least one second. A failure is shown as unconfirmed and is never resent automatically.
 - **Author's results on `2873fb0` (isolated, synthetic; not an independent acceptance):** day-close-midnight 19/19 (6/19 with the `3887f4f` sources; each removed guard is detected), app-financial-read 43/43 and 11/11, day-close-clock 4/4, trial-status 13/13, unit 114/0, browser transport 67/0, typecheck, changed-file lint and full `ci` build exit 0; built app with taps 6/6 twice. No SQL, 9/9 finance, real phone or GitHub CI run.
 - **Low, recorded only:** the toast is always green and covers the failure notice title for two seconds; the preview refreshes on `focus` and every 30 s, with no `visibilitychange` listener of its own; the lab backend imitates `close_day` and is not SQL; after a failed re-read the close button stays disabled until the existing retry succeeds.
-- **Not closed:** a request delayed across midnight, a wrong device clock, and older clients. These need a server guard in `close_day`, which is not started. No database, migration or server contract change.
+- **Not closed:** a request delayed across midnight, a wrong device clock, and older clients. The server contract is now a separate candidate, SERVER-DATE-01; the page does not use it yet.
 - **Before any PR:** `src/routes/_authenticated/app.tsx` is pinned in `tests/g01-acceptance/candidate-63-source.json`; it needs a reviewed repin.
 - **Rollback:** revert the commits of this branch after `249323d`; no data step. Publish and Pilot stay on HOLD.
 

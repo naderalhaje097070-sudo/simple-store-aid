@@ -2,11 +2,12 @@
 
 - **Defect confirmed in the lab on `249323d`:** a day-close preview opened before midnight (Africa/Tripoli) and pressed after it stored the next day with zeros and showed success.
 - **Change:** the screen shows the closing date; a press re-reads the store day after the existing financial-read guard and sends nothing if it differs; any day change needs an explicit new review. Regression: `tests/day-close-midnight/browser.py` (not wired into a workflow yet).
-- **REPAIR-01 (2026-12-22):** the independent source review found that a double tap on the review button could reach the close button in the same place, and that a healthy close had no in-flight lock. The review button now sits in the alert, away from the fixed close button; one synchronous lock covers the whole request and, after a failure, the re-read of saved closes. A failure is shown as unconfirmed and is never resent automatically. This is the author's result, not an independent acceptance.
-- **Low, recorded only:** the toast is always green; the preview refreshes on `focus` and every 30 s, not on `visibilitychange`; the lab backend imitates `close_day` and is not SQL; a press made while offline needs its own review with the server guard.
+- **REPAIR-01 (2026-12-22):** the independent source review found that a double tap on the review button could reach the close button in the same place, and that a healthy close had no in-flight lock. The review button now sits in the alert, away from the fixed close button, which stays disabled and says why. One synchronous lock covers the request and, after any reply, the re-read of saved closes and at least one second. A failure is shown as unconfirmed and is never resent automatically.
+- **Author's results on `2873fb0` (isolated, synthetic; not an independent acceptance):** day-close-midnight 19/19 (6/19 with the `3887f4f` sources; each removed guard is detected), app-financial-read 43/43 and 11/11, day-close-clock 4/4, trial-status 13/13, unit 114/0, browser transport 67/0, typecheck, changed-file lint and full `ci` build exit 0; built app with taps 6/6 twice. No SQL, 9/9 finance, real phone or GitHub CI run.
+- **Low, recorded only:** the toast is always green and covers the failure notice title for two seconds; the preview refreshes on `focus` and every 30 s, with no `visibilitychange` listener of its own; the lab backend imitates `close_day` and is not SQL; after a failed re-read the close button stays disabled until the existing retry succeeds.
 - **Not closed:** a request delayed across midnight, a wrong device clock, and older clients. These need a server guard in `close_day`, which is not started. No database, migration or server contract change.
 - **Before any PR:** `src/routes/_authenticated/app.tsx` is pinned in `tests/g01-acceptance/candidate-63-source.json`; it needs a reviewed repin.
-- **Rollback:** revert this commit; no data step. Publish and Pilot stay on HOLD.
+- **Rollback:** revert the commits of this branch after `249323d`; no data step. Publish and Pilot stay on HOLD.
 
 ---
 

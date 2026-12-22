@@ -5,7 +5,7 @@
  "b50_manifest_sha": "71895f740a9519b0d2399ed0c55c9f7d3b44f05e",
  "a41_manifest_sha": "b79640f400a32924f114e19ec51a728be94b6afd",
  "b50_base_source": "59c8a0c7920e58a02cb885b382f6ac5f1cb168f1",
- "migration_count": 63,
+ "migration_count": 64,
  "migration_ledger": [
   {
    "path": "supabase/migrations/20260626142422_e1e5cd70-ffee-4f24-b2ae-eebd0db18705.sql",
@@ -321,6 +321,11 @@
    "path": "supabase/migrations/20261120150000_close_day_courier_debt_balance.sql",
    "sha": "ea8e76a54f0eccef2a031bfaff3171a1eac893a4",
    "mode": "100644"
+  },
+  {
+   "path": "supabase/migrations/20261222110000_close_day_for_date_01.sql",
+   "sha": "a74f5f69869f2fa646cdd7f6b63c769aefdbe1ab",
+   "mode": "100644"
   }
  ],
  "protected_blobs": [
@@ -432,6 +437,11 @@
   {
    "path": ".github/workflows/c5-stored-finance.yml",
    "sha": "d83baf987ccbf8a664cd43270d143cc3d881790a",
+   "mode": "100644"
+  },
+  {
+   "path": ".github/workflows/day-close.yml",
+   "sha": "986eaaff21040e095f6eaeba80bb960da3ffe955",
    "mode": "100644"
   },
   {
@@ -1100,6 +1110,16 @@
    "mode": "100644"
   },
   {
+   "path": "src/features/day-close/DayCloseRecovery.tsx",
+   "sha": "51be9d08313abc16b3b10ca8f56fbc48a12cc3f7",
+   "mode": "100644"
+  },
+  {
+   "path": "src/features/day-close/useDayCloseAttempt.ts",
+   "sha": "31924053181e425f3a200766cd43bb835fec045c",
+   "mode": "100644"
+  },
+  {
    "path": "src/features/home/HomeScreen.tsx",
    "sha": "9f37278a10607613843c89e0ea8939c5c0da13c7",
    "mode": "100644"
@@ -1210,6 +1230,11 @@
    "mode": "100644"
   },
   {
+   "path": "src/features/shared/day-close-guard.ts",
+   "sha": "bdf413350ce85c8c434952c4036e4563d7fc1d70",
+   "mode": "100644"
+  },
+  {
    "path": "src/features/shared/financial-read-state.ts",
    "sha": "ece80c5ee61835c9933bbf169f4c0248dac3f93a",
    "mode": "100644"
@@ -1271,7 +1296,7 @@
   },
   {
    "path": "src/integrations/supabase/types.ts",
-   "sha": "230d2081192b5504262978b8538b80056d7b52b0",
+   "sha": "ac5ac0fe3714805823d5be3d60d28dc9b9def0e6",
    "mode": "100644"
   },
   {
@@ -1295,13 +1320,18 @@
    "mode": "100644"
   },
   {
+   "path": "src/lib/day-close-operation.ts",
+   "sha": "0c08f506602821078754587d3f2b4674be55223a",
+   "mode": "100644"
+  },
+  {
    "path": "src/lib/day-close-report.ts",
    "sha": "41b36b2cc78bb4bfae992307531fed9dbb137d9f",
    "mode": "100644"
   },
   {
    "path": "src/lib/db.ts",
-   "sha": "677e009ba7b133232559288bce3aa29035c1fc8d",
+   "sha": "c74d7ef134bc35396fabd1365fa1e4bd3445aefa",
    "mode": "100644"
   },
   {
@@ -1426,7 +1456,7 @@
   },
   {
    "path": "src/routes/_authenticated/app.tsx",
-   "sha": "736500fc809a380658dea9656033e31ae0ac6570",
+   "sha": "89a8230079971010b7ccd3896540622b2527fc6b",
    "mode": "100644"
   },
   {
@@ -1830,6 +1860,11 @@
    "mode": "100644"
   },
   {
+   "path": "supabase/migrations/20261222110000_close_day_for_date_01.sql",
+   "sha": "a74f5f69869f2fa646cdd7f6b63c769aefdbe1ab",
+   "mode": "100644"
+  },
+  {
    "path": "tests/account-lifecycle/correction_probe.py",
    "sha": "7c2e5e57935f07cd27758ff0c75e0d21d86890e2",
    "mode": "100644"
@@ -2126,7 +2161,7 @@
   },
   {
    "path": "tests/b5-lifecycle/billing_probe.py",
-   "sha": "8710f4a6f916418c05730349ffe12e03d1336ad6",
+   "sha": "ea4072429966a44d32648091acb2f276b48488ab",
    "mode": "100644"
   },
   {
@@ -2136,32 +2171,32 @@
   },
   {
    "path": "tests/b5-lifecycle/candidate_surface.py",
-   "sha": "2e978d89736314920e68c46c46de0c40a065fecc",
+   "sha": "710fb942eb1f1357a24c0fa1b2042ba45b8db4d7",
    "mode": "100644"
   },
   {
    "path": "tests/b5-lifecycle/composed.py",
-   "sha": "c042de0b1ceaa626baf649992c4f83c1843f1608",
+   "sha": "8e9221a40f47d9a39f2e85b6a30bcb7a07e19cac",
    "mode": "100644"
   },
   {
    "path": "tests/b5-lifecycle/inventory.py",
-   "sha": "8672e71d275941eb2d936adc2e4071c94291fa4e",
+   "sha": "5c41b6ea6cdcab25ec0a329e7bf4b570b9a6bd48",
    "mode": "100644"
   },
   {
    "path": "tests/b5-lifecycle/ssr_runtime.py",
-   "sha": "ffe419b736979eac5f5272e4febb009a0f4b9419",
+   "sha": "c5fc72b7908cd12adee580ef418704506bf325f8",
    "mode": "100644"
   },
   {
    "path": "tests/b5-lifecycle/test_contract.py",
-   "sha": "66fa893acd39582ae4d053c41ecf52e963796b1b",
+   "sha": "80842638e5c1c1e295aa7d39671e3fb971142e72",
    "mode": "100644"
   },
   {
    "path": "tests/b50-natural-expiry/probe.py",
-   "sha": "d488a4a40f8149f6f31f5bc01a0799727bfe9671",
+   "sha": "dbff6973d50dd83acc6aca3de6869314fa883816",
    "mode": "100644"
   },
   {
@@ -2496,7 +2531,7 @@
   },
   {
    "path": "tests/c5-journey/browser.py",
-   "sha": "3b3f422e8d0b8531aaafda6ca0403b7abeaa22af",
+   "sha": "c6862b46bc83d4cc19d4f1a5a87f90d713d6549e",
    "mode": "100644"
   },
   {
@@ -2825,8 +2860,68 @@
    "mode": "100644"
   },
   {
+   "path": "tests/close-day-for-date/bootstrap.sql",
+   "sha": "a391499ae50bb167eb1587db14c7d90822a1bea9",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/close-day-for-date/contract.py",
+   "sha": "d46f4a062b8cc73f2f1536c9b97c26c05e5a0d37",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/close-day-for-date/lab.py",
+   "sha": "c4e90e08eb7bc44165ec46e0aedb784aeac68ebb",
+   "mode": "100644"
+  },
+  {
    "path": "tests/day-close-clock/replay.mjs",
-   "sha": "e6379f3a65548cfa32dada6313d2f54370d2e9f3",
+   "sha": "192f36dec4aefb8e61fe6ce645fcd80379681705",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/day-close-midnight/browser.py",
+   "sha": "e1394a7c95b571e2367b55557dd6d9893fb8fde6",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/day-close-wire/broken-unit.mjs",
+   "sha": "021a3fc19f9664e6367d7932caefd37eb564e301",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/day-close-wire/broken.mjs",
+   "sha": "e1a930eaeda4c595688ad35494c640555e5c6cc9",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/day-close-wire/browser.py",
+   "sha": "a43ca1f74092d585e76205d16316017b791ddecc",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/day-close-wire/journey.py",
+   "sha": "b35c698a8f6f2be35b4f53cd051d3e8a774ab9b6",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/day-close-wire/required.json",
+   "sha": "2ec1a89b919b827ca527f0a5747fb22d91fd4356",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/day-close-wire/stack.py",
+   "sha": "713e53cb070c83204a79e733a6f870dbd894a684",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/day-close-wire/test_verdict.py",
+   "sha": "da2aa3ef9a6be428519cb2b85459e77a90585cec",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/day-close-wire/verdict.py",
+   "sha": "6156391c7994c8b9a7396aa77afe67fdcf4b4c39",
    "mode": "100644"
   },
   {
@@ -2981,7 +3076,7 @@
   },
   {
    "path": "tests/g01-acceptance/candidate_identity.py",
-   "sha": "df88ba574086fb090fcf090d75b04137ff97a011",
+   "sha": "44d6efc6782835a155492a83a8932b43aaa05bc6",
    "mode": "100644"
   },
   {
@@ -3041,7 +3136,7 @@
   },
   {
    "path": "tests/g01-acceptance/test_candidate_identity.py",
-   "sha": "c435735fb5e3ea35463938c9cf23d2d205dc57e6",
+   "sha": "508a6025f4159b517d295334a14197553b67f88a",
    "mode": "100644"
   },
   {
@@ -3116,7 +3211,7 @@
   },
   {
    "path": "tests/release/gate.py",
-   "sha": "b7b3b5c0739bbbf8b5828da73a7c6da1fee189c8",
+   "sha": "993fde2849a8b0db1ca1eadc8a152811464fb068",
    "mode": "100644"
   },
   {
@@ -3191,7 +3286,17 @@
   },
   {
    "path": "tests/release/test_gate.py",
-   "sha": "294b961a2517a7f028f4d55706ccd0317334ccb0",
+   "sha": "08c409b29c2c75ad42198bb6b5afee6309591452",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/release/types-known-differences.json",
+   "sha": "654f8289f499b687c87b4753b34ea23840bd84ef",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/release/types-match.cjs",
+   "sha": "15d7da2029f01d0ba37a9dc5ad3b04a88700916c",
    "mode": "100644"
   },
   {
@@ -3312,6 +3417,11 @@
   {
    "path": "tests/unit/account-state.test.ts",
    "sha": "98311c164de2697ce52d78392f69ec0b5fd08a30",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/unit/day-close-operation.test.ts",
+   "sha": "49d8002b43f24ffaf8fa7293f0f8d338e845d5d3",
    "mode": "100644"
   },
   {

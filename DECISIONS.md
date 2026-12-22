@@ -1,3 +1,13 @@
+## 2026-12-22 — INTEGRATE-01: one candidate with the integration branch
+
+Owner direction relayed in the Claude session: local only; no push, merge, release, live permission, SQL or finance workflow change.
+- **Decided:** merge integration `64a05e5` whole. All five files have a review record and there is no conflict, so moving one file alone would only keep two bases.
+- **Decided:** the seed of the upgrade test chooses by the grant alone, with no second try. The old functions are not opened again.
+- **Decided:** a broken copy counts as caught only by its own wrong result in a full run. A lab fault is red.
+- **Not decided here:** the push and its time, required checks on GitHub, closing the old paths, when to publish.
+
+---
+
 ## 2026-12-22 — CI-PIN-01: pin the dated close and add its checks beside the existing ones
 
 Owner direction relayed in the Claude session: local only, no push, merge, release, live permission or interface change; nothing removed or relaxed.

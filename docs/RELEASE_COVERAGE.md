@@ -25,6 +25,7 @@
 | `day-close-stack` | الدالة `close_day_for_date` والصفحة على Supabase معزول: قبل الـMigration وبعدها، الأنواع، النسخ المكسورة، ودور `sandbox_exec` |
 
 الحكم بالاسم من `tests/day-close-wire/required.json`: أي حالة ناقصة أو متجاوزة أو زائدة تُفشل الفحص. لم يعمل على GitHub بعد.
+يشمل `day-close-page` أيضًا `tests/release/test_upgrade_seed.py`: بذرة الترقية تختار دوالها حسب صلاحية الفرع الأساسي فقط.
 جعلهما مطلوبين إعداد عند المالك. `release-finance.yml` لم يتغير. التفاصيل: `docs/ci-pin-01/NOTES.md`.
 
 ## ما انتقل وأين

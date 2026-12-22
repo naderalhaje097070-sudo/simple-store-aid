@@ -1,3 +1,16 @@
+## INTEGRATE-01 — one candidate with the integration branch (local branch, awaiting independent review), 2026-12-22
+
+- **Independent review relayed by the owner:** CI-PIN-01 at `5d75a55` has a conditional source PASS. No GitHub CI and no exact image were run. It recommends joining the candidate with integration first and closing the old paths later.
+- **Change:** a local merge of integration `64a05e5` (pull requests 115 and 113, five files, all with a review record) into the candidate. The upgrade seed now uses the functions `main` grants. New tests prove that only the grant decides and that the old sale and collection functions stay closed. Two low notes of the reviewer are fixed in their own commit. Details and the GitHub run contract: `docs/integrate-01/NOTES.md`.
+- **Unchanged:** SQL, page, types, permissions, financial expectations, `release-finance.yml`, the real `main` and `integration`.
+- **Author's results (isolated, synthetic, PostgreSQL 17.12; not an independent acceptance):** see the receipt of the delivered package for exact counts and the source commit.
+- **Not verified:** the Supabase image 17.6.1.106 and GitHub CI, so there is no new 9/9. Both need a push with the owner's permission.
+- **Found, not changed:** a race in the money journey test (`report_read_404_recovered`), proven, with a one-line fix proposed in the notes. The owner decides.
+- **Next, separate:** close `close_day` and direct writes to `day_closes`. Publish and Pilot stay on HOLD; the live version is still unproven (7/8).
+- **Rollback:** drop the branch; no data step.
+
+---
+
 ## CI-PIN-01 — pins and CI for the dated day close (local branch, awaiting independent review), 2026-12-22
 
 - **Independent review relayed by the owner:** UI-WIRE-01 at `66bde3d` has a conditional source PASS with no High or Critical finding. The parts that need `node_modules` or PostgreSQL were not rerun independently and stay author-run. It recommends CI and repin before the old paths are closed.

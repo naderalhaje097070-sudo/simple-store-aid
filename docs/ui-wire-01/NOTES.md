@@ -45,7 +45,7 @@ A repeat for the same day is safe: the server accepts only that day and keeps on
 
 ## Later repin (not done)
 
-`src/routes/_authenticated/app.tsx`, `src/lib/db.ts`, `src/integrations/supabase/types.ts`, `tests/c5-journey/browser.py`, the new source files and the new migration.
+`src/routes/_authenticated/app.tsx`, `src/lib/db.ts`, `src/integrations/supabase/types.ts`, `tests/c5-journey/browser.py`, `tests/day-close-clock/replay.mjs`, the new source files and the new migration.
 
 ## Tests
 
@@ -54,7 +54,7 @@ A repeat for the same day is safe: the server accepts only that day and keeps on
 - `tests/day-close-wire/browser.py`: the real page against real Auth, PostgREST and PostgreSQL, with a moved database clock for midnight. `broken.mjs` builds broken pages for `--broken`.
 - `tests/day-close-wire/journey.py`: the CI money journey on the same local stack.
 
-None of them is wired into CI yet.
+None of these is wired into CI yet, except that `bun run test:unit` picks up the unit test. `tests/day-close-clock/replay.mjs`, which CI runs, got a neutral stand-in for the new page hook; its expectations are unchanged.
 
 ## Rollback
 

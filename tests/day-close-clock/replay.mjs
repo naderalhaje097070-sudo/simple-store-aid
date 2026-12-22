@@ -137,6 +137,8 @@ const bindings = {
   useTenant: () => ({ data: { timezone } }),
   useDayCloses: () => ({ data: empty }),
   useMyRole: () => ({ data: "owner" }),
+  // No unresolved close here; day-close-wire covers that hook with the real page.
+  useDayCloseAttempt: () => ({ attempt: null, allows: () => true }),
 };
 for (const name of [...source.matchAll(/\b(use[A-Z]\w+)\(tenantId\)/g)].map((x) => x[1]))
   if (!bindings[name])

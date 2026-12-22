@@ -1,4 +1,9 @@
-"""Admit only the owner-approved glob/minimatch refresh from the reviewed #110 head."""
+"""Admit only the reviewed dependency changes made after the reviewed #110 head.
+
+SEC-DEP-20261210-B: the owner-approved glob/minimatch refresh.
+SEC-DEP-20261222:   Vite 8.1.7 (GHSA-p4f5-76q4-ffq7) with the Rolldown ~1.1.7 it requires, and
+                    semver 6.3.2 / 7.8.6 (GHSA-rfgr-cjwv-66j6).
+"""
 import argparse
 import hashlib
 import importlib.util
@@ -15,8 +20,8 @@ BASE = '6527c41a8f2240313f44082c913bb212c9451c93'
 BASE_BLOBS = {'package.json': '72cb85f6bee9200801d1e17463e2d37e755cb62b',
               'bun.lock': '85ed1ecf832eaf08e46a628f953f5a2eea4020db'}
 EXPECTED = {
-    'package.json': 'eb9f079c23218c2688699df4e2e6f0562eff216d5eda29f7bff106e98cfad67c',
-    'bun.lock': 'bf59c6807426486f3fcf77333c9cca48a10df33bf31f58b656f01edd12cef3e6',
+    'package.json': 'ca213f6b262dbb7ddc52c58e39bd9b1dd0ebc4c95f211d1088539d2d223175b1',
+    'bun.lock': 'a76e7949f9e6fa5b330780ea0e99eddd0f54b11ca97c5fbbc7e6be1668ba6ec7',
     'patches/minimatch@11.0.12.patch': '2680539772a5bce1f37f2e1e778c4a525014604586e1e9c201358a605738a22e',
     'tests/sec-dep-20261102/engine.json': 'df0526737b3fac23d512920d7bc5c21873a7b844b5c6d3f1df2b50c8f7f43f22',
 }
@@ -24,6 +29,15 @@ VERSIONS = {'glob': '14.0.9', 'minimatch': '11.0.12', '@isaacs/nonrecursive-glob
 PUBLISHED = {'glob': '2026-12-08T18:26:02.858+00:00', 'minimatch': '2026-12-08T18:07:54.116+00:00',
              '@isaacs/nonrecursive-glob-match': '2026-11-05T21:38:25.286+00:00'}
 PATCH = 'patches/minimatch@11.0.12.patch'
+# SEC-DEP-20261222: lock path -> (version, npm publish time). Rolldown holds the vulnerable Vite resolver.
+REFRESH = {
+    'vite': ('8.1.7', '2026-11-09T11:02:32.994+00:00'),
+    'vite/rolldown': ('1.1.7', '2026-11-09T10:05:36.446+00:00'),
+    'semver': ('6.3.2', '2026-11-02T19:47:36.521+00:00'),
+    '@typescript-eslint/typescript-estree/semver': ('7.8.6', '2026-11-02T17:05:43.359+00:00'),
+}
+BINDING = 'vite/rolldown/@rolldown/binding-'  # one row for each platform, always at Rolldown's version
+WASM = {'vite/rolldown/@rolldown/binding-wasm32-wasi/@napi-rs/wasm-runtime': '@napi-rs/wasm-runtime@1.1.6'}
 require = preceding.require
 
 
@@ -37,20 +51,30 @@ def verify(base_package, base_lock, package, lock, patch, engine):
     for group in ('overrides', 'resolutions'):
         expected_package[group].update({name: VERSIONS[name] for name in ('glob', 'minimatch')})
     expected_package['patchedDependencies'] = {'minimatch@11.0.12': PATCH}
+    expected_package['devDependencies']['vite'] = REFRESH['vite'][0]
     require(json.loads(package) == expected_package, 'Unreviewed package configuration')
     rows = preceding.graph_20261102.rows
     old, new = rows(base_lock), rows(lock)
     require(len(old) == len(new) == 1070 and set(old) == set(new), 'Lock path set changed')
     changed = {path for path in old if old[path] != new[path]}
-    require(changed == set(VERSIONS), 'Unexpected lock row change')
+    rolldown = REFRESH['vite/rolldown'][0]
+    refreshed = {path: f"{path.rsplit('/', 1)[-1]}@{version}" for path, (version, _) in REFRESH.items()} | WASM
+    refreshed |= {path: f"{path.removeprefix('vite/rolldown/')}@{rolldown}" for path in new
+                  if path.startswith(BINDING) and path.count('/') == 3}
+    require(changed == set(VERSIONS) | set(refreshed), 'Unexpected lock row change')
+    require(all(new[path][0] == resolution for path, resolution in refreshed.items()), 'Unreviewed refresh')
+    for name in ('vite', 'semver'):
+        copies = {path for path in new if new[path][0].startswith(name + '@')}
+        require(copies <= set(REFRESH), f'Unreviewed copy: {name}')
     for name, version in VERSIONS.items():
         copies = [path for path in new if path == name or path.endswith('/' + name)]
         require(copies == [name] and new[name][0] == f'{name}@{version}', f'Unreviewed resolution: {name}')
-    return {'base': BASE, 'entries': len(new), 'changed': sorted(changed), 'versions': VERSIONS}
+    return {'base': BASE, 'entries': len(new), 'changed': sorted(changed), 'versions': VERSIONS,
+            'refreshed': refreshed}
 
 
 def verify_release_age(now):
-    for name, published in PUBLISHED.items():
+    for name, published in [*PUBLISHED.items(), *((path, time) for path, (_, time) in REFRESH.items())]:
         require(now - datetime.fromisoformat(published) >= timedelta(hours=24), f'Release age: {name}')
 
 
@@ -60,6 +84,12 @@ def installed():
         manifest = json.loads((ROOT / 'node_modules' / name / 'package.json').read_text())
         require((manifest['name'], manifest['version']) == (name, version), f'Installed resolution drift: {name}')
         result[name] = version
+    for path, (version, _) in REFRESH.items():
+        parent, _, name = path.rpartition('/')
+        folder = ROOT / 'node_modules' / (f'{parent}/node_modules/{name}' if parent else name)
+        manifest = json.loads((folder / 'package.json').read_text())
+        require((manifest['name'], manifest['version']) == (name, version), f'Installed resolution drift: {path}')
+        result[path] = version
     return result
 
 

@@ -1,4 +1,4 @@
-"""Exact source and rejection checks for the approved glob/minimatch refresh."""
+"""Exact source and rejection checks for the reviewed changes after the #110 head."""
 from datetime import datetime, timezone
 from pathlib import Path
 import sys
@@ -15,7 +15,8 @@ args.extend((graph.ROOT / name).read_bytes() for name in (graph.PATCH, 'tests/se
 class Graph(unittest.TestCase):
     def test_exact_delta(self):
         result = graph.verify(*args)
-        self.assertEqual(result['changed'], sorted(graph.VERSIONS))
+        self.assertEqual(result['changed'], sorted([*graph.VERSIONS, *result['refreshed']]))
+        self.assertEqual(len(result['refreshed']), 20)  # vite, rolldown, 15 bindings, wasm-runtime, 2 semver
         self.assertEqual(result['entries'], 1070)
 
     def test_reject_every_mutated_input(self):

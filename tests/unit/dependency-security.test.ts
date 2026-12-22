@@ -12,7 +12,8 @@ const patchedPackages = [
   { name: "seroval", minimum: [1, 6, 11] },
   // PRIMARY-SEC-002: registry Critical/High dependency advisories triaged on 2026-10-10.
   { name: "@modelcontextprotocol/sdk", minimum: [1, 32, 0] },
-  { name: "vite", minimum: [8, 1, 6] },
+  // SEC-DEP-20261222: GHSA-p4f5-76q4-ffq7 (critical) is fixed in Vite 8.1.7.
+  { name: "vite", minimum: [8, 1, 7] },
   { name: "launch-editor", minimum: [2, 14, 2] },
   { name: "browserslist", minimum: [4, 28, 7] },
   { name: "fast-uri", minimum: [3, 1, 8] },
@@ -46,6 +47,14 @@ const patchedPackageMajors = new Map([
   ["dompurify", new Map([[3, [3, 5, 0]]])],
   // G0-QS-01: preserve the reviewed stable 6.x parser/serializer security floor.
   ["qs", new Map([[6, [6, 16, 0]]])],
+  // SEC-DEP-20261222: GHSA-rfgr-cjwv-66j6 (moderate) is fixed in 6.3.2 and 7.8.6.
+  [
+    "semver",
+    new Map([
+      [6, [6, 3, 2]],
+      [7, [7, 8, 6]],
+    ]),
+  ],
   // G0-HONO-01: all copies must stay on the reviewed, patched stable 4.x line.
   // SEC-DEP-HONO-01: five 4.x advisories (GHSA-4m76-xfj5-7975 and others) are fixed in 4.13.16.
   ["hono", new Map([[4, [4, 13, 16]]])],

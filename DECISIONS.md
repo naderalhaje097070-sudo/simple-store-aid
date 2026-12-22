@@ -1,3 +1,13 @@
+## 2026-12-22 — SEC-DEP-20261222: patch Vite and semver, nothing else
+
+Owner direction relayed in the Claude session: security fix first, apart from the crash of `day-close-stack`; local only.
+- **Decided:** start from candidate `2d886e1`, not from integration `64a05e5` as the reviewer suggested. The lock is identical on both, and the fix is one commit that can move.
+- **Decided:** Rolldown 1.1.7, the version the advisory names, not the newer 1.1.8.
+- **Decided:** extend the existing admission layer instead of adding another one. The workflows stay as they are.
+- **Not decided here:** the push, moving the fix to integration, updating the old `package-lock.json`.
+
+---
+
 ## 2026-12-22 — INTEGRATE-01: one candidate with the integration branch
 
 Owner direction relayed in the Claude session: local only; no push, merge, release, live permission, SQL or finance workflow change.

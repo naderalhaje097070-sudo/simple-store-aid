@@ -1,3 +1,15 @@
+## AUDIT-FIX-01 / SEC-DEP-20261222 — Vite and semver advisories (local branch, awaiting independent review), 2026-12-22
+
+- **State before, confirmed by the owner's reviewer:** draft pull request 116 at `2d886e1`: 13 of 15 checks green, finance 9/9 on GitHub. `audit` and `day-close-stack` are red, so it is blocked from merging.
+- **Change:** Vite 8.1.7 with the Rolldown 1.1.7 it requires, semver 6.3.2 and 7.8.6. 20 of 1070 lock rows. The existing admission layer and version floors require exactly these. Details, tables and rollback: `changes/sec-dep-20261222/INTAKE.md`.
+- **Unchanged:** page, SQL, workflows, `contract.py`, financial expectations, permissions, every existing branch.
+- **Author's results (local, not an independent acceptance):** `bun audit` exit 1 before, exit 0 and `{}` after. Exact counts are in the receipt of the delivered package.
+- **Not verified:** GitHub CI on this head. It needs a push with the owner's permission.
+- **Next, separate:** STACK-CRASH-DIAG-01, the crash of the Supabase test image in `day-close-stack`. Publish and Pilot stay on HOLD.
+- **Rollback:** drop the branch, or revert its two commits; no data step.
+
+---
+
 ## INTEGRATE-01 — one candidate with the integration branch (local branch, awaiting independent review), 2026-12-22
 
 - **Independent review relayed by the owner:** CI-PIN-01 at `5d75a55` has a conditional source PASS. No GitHub CI and no exact image were run. It recommends joining the candidate with integration first and closing the old paths later.

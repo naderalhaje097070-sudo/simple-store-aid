@@ -9,11 +9,34 @@
 - **Out of scope:** page, calculations, `main`, other tables that `sandbox_exec` can write.
 - **Reproduced first:** at 64 migrations four of the five new cases fail and the two old "known exposure" cases pass.
 - **Design, impact, release condition, rollback, tests:** `docs/legacy-day-close-01/DESIGN.md`.
-- **Results:** in the receipt of the delivered package. They are the author's, not an independent acceptance.
+- **Results:** below. They are the author's, not an independent acceptance.
+
+## Results (2026-12-23, isolated, synthetic data)
+Tested commit `a74467b37e253ded228fef9412d2bc03e67dc230`, tree `912087bda7f0a5e830ad983d41b7140e28f46292`. The commit after it changes only records.
+
+| Run | Result |
+|---|---|
+| Day close on the Supabase image 17.6.1.106, `verdict.py stack` | passed: 7 cases at 63, 28 at 64, 30 at 65, 6 comparisons; 7 broken copies of the dated close; 11 incomplete copies of the fence and 14 rights or policies given back, all caught; platform role 11 of 11 |
+| Real page across a real midnight (20:00 UTC) | 21 scenarios passed, 13 broken pages caught; before the migration 1 of 1 |
+| Screen across midnight without a database, `verdict.py page` | passed: 21, 21 on the broken page, 15 broken units |
+| `lab.py` on PostgreSQL 17.12, all six modes | clean 30, upgrade 28, fence 30 and 6 comparisons, negative 7, fence_negative 25, role 11 |
+| B5 lifecycle | fresh at 65: 445 checks, 0 failed. Upgrade 41 to 65: 450 checks, 0 failed |
+| Finance, nine jobs | 0 failed: journey 197 and 197, collection 108, 88 and 111, sale 58, 38 and 59, quantity 69 |
+| Backup and restore, database advisors, catalogue guard (56), committed types | passed |
+| Identity 46, integrated 29, G1 17, B5 contract 22, gate 55, verdict 21, refusals 14, seed 2, unit 124, typecheck, lint | passed |
+
+Eight of the nine finance jobs and the first catalogue guard ran on the draft `9541ef24d34f5eaf27498ee5ffa09e18b31f8268`. The tested commit differs from it in `tests/close-day-for-date/lab.py` and its line in the manifest only. Collection fresh was run again on the tested commit, with the guard on the restored database.
+
+Three runs failed first, for reasons outside the migration, and are repeated above:
+- The identity fixture has one addition of its own and must count for itself; it now does.
+- `role` on an empty cluster had no store and no close to protect. It now makes them. No check was relaxed.
+- B5 stopped before its stack started: a temporary file of the Supabase tool in the test clone. The identity contract refused it, correctly. The file was removed.
 
 ## Also corrected
 The comparison of default privileges in `lab.py` depended on the order in which the server returned equal keys, and once called identical privileges different. Both queries now sort by the whole text. Nothing is left out of the comparison.
 
 ## Limits
 - GitHub CI has not run on this commit.
+- The B5 jobs `billing` and `ssr`, and the workflows G0, B1 and B50, were not run as jobs here.
+- Differences from GitHub: `edge-runtime` cannot start here and was left out of the stack; Node 22.24.0 instead of 24.22.1; the preinstalled Chromium instead of the pinned build; no firewall for the test users of the day-close and finance runs. B5 had its own.
 - `sandbox_exec` is rebuilt from what was read in production in November 2026. Its memberships were never read. If one of them gives it a right, the migration stops.

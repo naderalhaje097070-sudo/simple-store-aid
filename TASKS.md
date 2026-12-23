@@ -4,7 +4,7 @@
 - **Change:** migration 65 takes these rights away from every role but the owner of the objects and drops the three owner write policies. Reading, calculations and rows are untouched. The migration checks itself and stops if a way is left open. Tests, the identity contract (65) and `day-close.yml` follow. Design, rollback and callers: `docs/legacy-day-close-01/DESIGN.md`.
 - **RELEASE CONDITION, not met:** migration 65 must not reach production before it is proven that the live page calls the dated close only. `main` at `249323d` still calls `close_day`; applied behind it, no store could close a day.
 - **Unchanged:** `src`, migrations 1 to 64, `types.ts`, dependencies, `release-finance.yml`, live permissions, every existing branch.
-- **Author's results (isolated, synthetic; not an independent acceptance):** see the receipt of the delivered package.
+- **Author's results (isolated, synthetic; not an independent acceptance), on `a74467b`:** day close on Supabase passed its verdict, also across a real midnight; all six lab modes; B5 fresh at 65 445 of 445 and upgrade 41 to 65 450 of 450; the nine finance jobs without a failure, eight of them on a draft that differs in one lab file. Table, first failures and limits: `changes/legacy-day-close-01/INTAKE.md`.
 - **Not verified:** GitHub CI on this commit, production, what uses `sandbox_exec`. Publish and Pilot stay on HOLD.
 - **Next:** an independent review (Gemini Antigravity), then the owner decides on the push.
 - **Rollback:** drop the branch; no data step. After an application: `docs/legacy-day-close-01/rollback.sql` as a new migration.

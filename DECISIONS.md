@@ -1,3 +1,13 @@
+## 2026-12-23 — B5-COUNT-01: one number for the ledger size
+
+The coordinator's direction in the Claude session: fix the source of the stale number; local only.
+- **Decided:** the workflow step reads `CANDIDATE_COUNT` instead of getting a new literal, so a reviewed migration has no second number to miss.
+- **Decided:** the test runs the step's own script from the workflow, not a copy of it.
+- **Decided:** historical check names that say 63 or 50 stay; evidence refers to them.
+- **Not decided here:** the push, the merge, running B5 on pull requests into integration.
+
+---
+
 ## 2026-12-23 — SEC-HONO-01: Hono 4.13.28, nothing else
 
 Nader's direction in the Claude session: remove the Hono blocker only; local only.

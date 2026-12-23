@@ -381,7 +381,7 @@
   },
   {
    "path": ".github/workflows/b5-lifecycle.yml",
-   "sha": "5e8b8e283d4a1693e6492ee58af6e452043d1d25",
+   "sha": "895ec49e6a1c6a29d65b3ced00074f1c66d3e7d9",
    "mode": "100644"
   },
   {
@@ -2191,7 +2191,7 @@
   },
   {
    "path": "tests/b5-lifecycle/test_contract.py",
-   "sha": "80842638e5c1c1e295aa7d39671e3fb971142e72",
+   "sha": "95bd92a77ace4039857ae74f58d52eea7e73f98b",
    "mode": "100644"
   },
   {

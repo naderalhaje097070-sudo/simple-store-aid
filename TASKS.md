@@ -1,3 +1,15 @@
+## B5-COUNT-01 — the fresh B5 job counts with the identity contract (local branch, awaiting independent review), 2026-12-23
+
+- **State before:** pull request 116 is merged into integration, `46d8d6d`. In B5 run 51338014372 upgrade, ssr and billing pass; `lifecycle (fresh)` stops before its stack, at a stale 63 in the workflow. The reviewed ledger has 64.
+- **Change:** the step uses `CANDIDATE_COUNT` of the identity contract. Seven new tests run that step's own script and its negative controls. The manifest is regenerated. Details and rollback: `changes/b5-count-01/INTAKE.md`.
+- **Unchanged:** `src`, SQL, dependencies, permissions, the identity verifier, the frozen A41 and B50 records, every earlier test, every existing branch.
+- **Author's results (local, not an independent acceptance):** see the receipt of the delivered package.
+- **Not verified:** GitHub CI on this commit. Publish and Pilot stay on HOLD.
+- **Next:** an independent review (Gemini Antigravity), then the owner decides on the push. Closing the old `close_day` is a separate task, not started.
+- **Rollback:** drop the branch, or revert the commit; no data step.
+
+---
+
 ## SEC-HONO-01 — Hono advisories (local branch, awaiting independent review), 2026-12-23
 
 - **State before:** draft pull request 116 at `6a5bca5`: 14 of 15 GitHub checks green, finance 9/9. Only `audit` is red, because of Hono 4.13.16.

@@ -121,9 +121,9 @@ jobs:
         \ python - <<'PYCONFIG'\nimport os\nfrom pathlib import Path\np=Path(os.environ['STACK_CONFIG']);s=p.read_text()\n\
         old='[auth.oauth_server]\\n# Enable OAuth server functionality\\nenabled = false'\nassert old in s\np.write_text(s.replace(old,old.replace('enabled\
         \ = false','enabled = true'),1))\nPYCONFIG\nB5_STACK=\"$stack\" python - <<'PYMIGRATIONS'\nimport json,os,shutil\n\
-        from pathlib import Path\nimport sys\nsys.path.insert(0,'tests/b5-lifecycle')\nfrom inventory import inventory\n\
+        from pathlib import Path\nimport sys\nsys.path.insert(0,'tests/b5-lifecycle')\nfrom inventory import CANDIDATE_COUNT,inventory\n\
         inv=inventory();up=os.environ['CONTRACT_MODE']=='upgrade'\npaths=inv['original_paths'] if up else inv['all_paths']\n\
-        assert len(paths)==(41 if up else 63)\nout=Path(os.environ['B5_STACK'])/'supabase/migrations';out.mkdir(parents=True,exist_ok=True)\n\
+        assert len(paths)==(41 if up else CANDIDATE_COUNT)\nout=Path(os.environ['B5_STACK'])/'supabase/migrations';out.mkdir(parents=True,exist_ok=True)\n\
         for path in paths:shutil.copy2(path,out/Path(path).name)\nPYMIGRATIONS\nif ! supabase --workdir \"$stack\"\
         \ start > \"$RUNNER_TEMP/b5-start-private.log\" 2>&1; then\n  echo 'B5_DISPOSABLE_STACK_FAILED_PRIVATE_LOG_WITHHELD'\n\
         \  exit 1\nfi\nsupabase --workdir \"$stack\" status -o json > \"$RUNNER_TEMP/route-status.json\"\nchmod\

@@ -7,6 +7,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'account-lifecycle'))
 from owner_closure_probe import explicit_inactive
 from mcp_probe import account_tool_denial
 import candidate_surface as surface
+import os,re,subprocess
 import shutil,tempfile,json as _json
 import billing_probe
 import candidate_evidence as evidence
@@ -197,5 +198,122 @@ class StrictEvidence(unittest.TestCase):
         self.assertNotIn('response',probe.controls[-1])
         probe.record('old_full_route_denial_list_customers',True,status=200)
         self.assertNotIn('response',probe.controls[-1])
+
+class StackMigrations(unittest.TestCase):
+    """Runs the script the lifecycle job itself runs before `supabase start`, on a throwaway clone of this commit.
+
+    Every forgery is committed with a regenerated manifest, its strongest form, and tried in both modes."""
+    ADDITION='supabase/migrations/20261222110000_close_day_for_date_01.sql'
+    FOREIGN='supabase/migrations/20261231100000_foreign.sql'
+
+    @classmethod
+    def setUpClass(cls):
+        repo=Path(__file__).resolve().parents[2]
+        cls.tmp=Path(tempfile.mkdtemp(prefix='b5-stack-'));cls.addClassCleanup(shutil.rmtree,cls.tmp)
+        cls.root=cls.tmp/'repo'
+        subprocess.run(['git','clone','-q','--shared',str(repo),str(cls.root)],check=True,capture_output=True)
+        url=subprocess.check_output(['git','-C',str(repo),'config','--get','remote.origin.url'],text=True).strip()
+        cls.git('remote','set-url','origin',url)
+        cls.reviewed=cls.git('rev-parse','HEAD').strip()
+        cls.script=cls.step_script((cls.root/'.github/workflows/b5-lifecycle.yml').read_text())
+        cls.original=sorted(_json.loads((cls.root/'tests/g01-acceptance/integrated-source.json').read_text())['original54_migrations'])
+        cls.b50=sorted(_json.loads((cls.root/'tests/g01-acceptance/integrated-b-source.json').read_text())['integrated_migrations'])
+
+    @classmethod
+    def git(cls,*args):
+        return subprocess.check_output(['git','-C',str(cls.root),*args],text=True,stderr=subprocess.DEVNULL)
+
+    @staticmethod
+    def step_script(text):
+        """The PYMIGRATIONS heredoc out of its double-quoted YAML scalar (the runner's Python has no YAML parser)."""
+        [raw]=re.findall(r"<<'PYMIGRATIONS'\\n(.*?)\\nPYMIGRATIONS\\n",text,re.S)
+        folded=re.sub(r'(?<!\\)\n *',' ',re.sub(r'\\\n *','',raw))
+        return re.sub(r'\\(.)',lambda m:{'n':'\n','"':'"','\\':'\\',' ':' '}[m[1]],folded)+'\n'
+
+    def setUp(self):
+        self.git('reset','-q','--hard',self.reviewed);self.git('clean','-fdxq')
+
+    def commit(self):
+        self.git('add','-A')
+        self.git('-c','user.name=B5 Fixture','-c','user.email=fixture@example.invalid','commit','--allow-empty','--no-gpg-sign','-qm','fixture')
+
+    def forge(self):
+        self.commit()
+        manifest=subprocess.check_output([sys.executable,'tests/g01-acceptance/candidate_identity.py','--print-manifest'],cwd=self.root,text=True)
+        (self.root/'tests/g01-acceptance/candidate-63-source.json').write_text(manifest)
+        self.commit()
+
+    def stage(self,mode,script=None):
+        """Exit code, error text and the staged files (name -> bytes); None when nothing was staged."""
+        stack=Path(tempfile.mkdtemp(dir=self.tmp));out=stack/'supabase/migrations'
+        run=subprocess.run([sys.executable,'-'],input=script or self.script,cwd=self.root,text=True,capture_output=True,
+                           env={**os.environ,'CONTRACT_MODE':mode,'B5_STACK':str(stack),'PYTHONDONTWRITEBYTECODE':'1'})
+        return run.returncode,run.stderr,{p.name:p.read_bytes() for p in out.iterdir()} if out.exists() else None
+
+    def expect(self,paths):
+        return {Path(p).name:(self.root/p).read_bytes() for p in paths}
+
+    def refused(self,message):
+        for mode in ('fresh','upgrade'):
+            with self.subTest(mode=mode):
+                code,error,staged=self.stage(mode)
+                self.assertNotEqual(code,0);self.assertIn(message,error);self.assertIsNone(staged)
+
+    def test_reviewed_ledger_is_staged_exactly(self):
+        paths=sorted(p.relative_to(self.root).as_posix() for p in (self.root/'supabase/migrations').iterdir())
+        self.assertEqual((len(paths),paths[-1]),(64,self.ADDITION))
+        self.assertEqual((len(self.original),len(self.b50)),(41,50))
+        self.assertEqual(paths[:41],self.original);self.assertEqual([p for p in paths if p in set(self.b50)],self.b50)
+        for mode,expected in (('fresh',paths),('upgrade',self.original)):
+            with self.subTest(mode=mode):
+                code,error,staged=self.stage(mode)
+                self.assertEqual((code,error),(0,''));self.assertEqual(staged,self.expect(expected))
+
+    def test_count_of_the_step_is_the_identity_count(self):
+        # A private number in the step, below or above the ledger, stops the fresh job: the failure of run 51338014372.
+        self.assertEqual(self.script.count('CANDIDATE_COUNT)'),1)
+        for stale in (63,65):
+            with self.subTest(stale=stale):
+                code,error,staged=self.stage('fresh',self.script.replace('CANDIDATE_COUNT)',str(stale)+')'))
+                self.assertNotEqual(code,0);self.assertIn('AssertionError',error);self.assertIsNone(staged)
+
+    def test_missing_migration_refused(self):
+        for path in (self.ADDITION,self.b50[-1],self.original[0]):
+            with self.subTest(path=path):
+                self.setUp();(self.root/path).unlink();self.forge()
+                self.refused('Candidate ledger size changed')
+
+    def test_extra_migration_refused(self):
+        (self.root/self.FOREIGN).write_text('select 1;\n');self.forge()
+        self.refused('Candidate ledger size changed')
+
+    def test_same_count_substitution_refused(self):
+        for path,message in ((self.ADDITION,'Migration added after the candidate base is not the reviewed one'),
+                             (self.b50[-1],'Candidate63 ledger differs from fixed candidate base'),
+                             (self.original[0],'Candidate63 ledger differs from fixed candidate base')):
+            with self.subTest(path=path,change='replaced'):
+                self.setUp();(self.root/path).unlink();(self.root/self.FOREIGN).write_text('select 1;\n');self.forge()
+                self.refused(message)
+            with self.subTest(path=path,change='edited'):
+                self.setUp();f=self.root/path;f.write_text(f.read_text()+'\n-- edited\n');self.forge()
+                self.refused(message)
+
+    def test_frozen_a41_and_b50_records_refused_when_changed(self):
+        for name in ('integrated-source.json','integrated-b-source.json'):
+            with self.subTest(name=name):
+                self.setUp();f=self.root/'tests/g01-acceptance'/name;f.write_text(f.read_text()+'\n');self.forge()
+                self.refused('Frozen manifest identity changed')
+
+    def test_reviewed_addition_needs_no_second_number(self):
+        # Growth goes only through REVIEWED_ADDITIONS (path and blob); the step follows, original41 does not move.
+        f=self.root/self.FOREIGN;f.write_text('select 1;\n')
+        sha=self.git('hash-object',str(f)).strip()
+        identity=self.root/'tests/g01-acceptance/candidate_identity.py';text=identity.read_text()
+        pin='"%s": "%s"'%(self.ADDITION,self.git('rev-parse','HEAD:'+self.ADDITION).strip());self.assertEqual(text.count(pin+','),1)
+        identity.write_text(text.replace(pin+',',pin+',\n    "%s": "%s",'%(self.FOREIGN,sha)));self.forge()
+        code,error,staged=self.stage('fresh')
+        self.assertEqual((code,error,len(staged or {})),(0,'',65))
+        code,error,staged=self.stage('upgrade')
+        self.assertEqual((code,error),(0,''));self.assertEqual(staged,self.expect(self.original))
 
 if __name__=='__main__':unittest.main()

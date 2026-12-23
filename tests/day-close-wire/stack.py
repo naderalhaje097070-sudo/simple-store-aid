@@ -9,7 +9,7 @@ wait for it, up to an hour.
 
 usage: stack.py STATUS.json --pg-bin DIR --auth DIR --postgrest FILE [--absent] -- COMMAND...
 Runs COMMAND beside a local stand-in for a CLI stack: same ports, same status file, real clock.
---absent leaves the new migration out.
+--absent leaves the dated close out, and with it the fence, which refuses to be without it.
 """
 import argparse
 import base64
@@ -113,7 +113,7 @@ class Stack(lab.Lab):
 
     def up(self, absent=False):
         self.start()
-        self.migrate([x.name for x in sorted(lab.MIGRATIONS.glob('*.sql')) if not (absent and x.name == lab.NEW)])
+        self.migrate([x.name for x in sorted(lab.MIGRATIONS.glob('*.sql')) if not (absent and x.name in (lab.NEW, lab.FENCE))])
         if self.a.faketime:
             subprocess.run([self.tool('pg_ctl'), '-D', self.data, '-w', '-m', 'fast', 'stop'], check=True, capture_output=True)
             self.clock_file.write_text('+0')

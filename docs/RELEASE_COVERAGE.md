@@ -22,9 +22,9 @@
 | الفحص | ما يثبته |
 |---|---|
 | `day-close-page` | الشاشة الفعلية عبر منتصف الليل بلا قاعدة بيانات، والنسخ المكسورة يجب أن تفشل |
-| `day-close-stack` | الدالة `close_day_for_date` والصفحة على Supabase معزول: قبل الـMigration وبعدها، الأنواع، النسخ المكسورة، ودور `sandbox_exec` |
+| `day-close-stack` | الدالة `close_day_for_date` والصفحة على Supabase معزول: قبل الـMigration وبعدها، ثم بعد السياج (Migration 65) الذي يغلق `close_day` والكتابة المباشرة، الأنواع، النسخ المكسورة، ودور `sandbox_exec` |
 
-الحكم بالاسم من `tests/day-close-wire/required.json`: أي حالة ناقصة أو متجاوزة أو زائدة تُفشل الفحص. لم يعمل على GitHub بعد.
+الحكم بالاسم من `tests/day-close-wire/required.json`: أي حالة ناقصة أو متجاوزة أو زائدة تُفشل الفحص. عمل على GitHub على دمج `8316d15`، أما مرحلة السياج فلم تعمل هناك بعد.
 يشمل `day-close-page` أيضًا `tests/release/test_upgrade_seed.py`: بذرة الترقية تختار دوالها حسب صلاحية الفرع الأساسي فقط.
 جعلهما مطلوبين إعداد عند المالك. `release-finance.yml` لم يتغير. التفاصيل: `docs/ci-pin-01/NOTES.md`.
 

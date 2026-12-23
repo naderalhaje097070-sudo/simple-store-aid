@@ -38,6 +38,8 @@ If `server_date` equals `expected_date` in a mismatch, the request started befor
 
 The later steps are to release the linked page, wait until old pages are gone, then close `close_day` and the direct table writes to clients. **None of that is done, and the midnight defect is not solved for users until it is.**
 
+Later: the last step exists as local candidate migration 65, not applied. Its release condition is in `docs/legacy-day-close-01/DESIGN.md`.
+
 ## Notes for the later page work
 
 Done in the UI-WIRE-01 candidate, see `docs/ui-wire-01/NOTES.md`.

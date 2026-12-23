@@ -1,3 +1,15 @@
+## 2026-12-23 — LEGACY-DAY-CLOSE-01: take the rights, keep the function
+
+The coordinator's direction in the Claude session: close the old ways with one new migration; local only.
+- **Decided:** `close_day` stays and loses its callers. The dated close still uses its calculation, so there is no second copy of the money rules.
+- **Decided:** `service_role` loses the same rights. The task named the client roles and asked for least privilege elsewhere; nothing uses them.
+- **Decided:** `sandbox_exec` loses only its writes on `day_closes` and still reads. Its other tables are a separate question.
+- **Decided:** the migration checks the catalogue at its end and undoes itself if any other role can still write, also a role nobody has listed.
+- **Decided:** the workflow keeps the stage at 64 with the cases that prove the old ways open, and adds the stage at 65.
+- **Not decided here:** the push, the merge, when to apply. The release condition is in `docs/legacy-day-close-01/DESIGN.md`.
+
+---
+
 ## 2026-12-23 — B5-COUNT-01: one number for the ledger size
 
 The coordinator's direction in the Claude session: fix the source of the stale number; local only.

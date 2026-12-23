@@ -1,4 +1,27 @@
-## B5-COUNT-01 — the fresh B5 job counts with the identity contract (local branch, awaiting independent review), 2026-12-23
+## LEGACY-DAY-CLOSE-01 — only the dated close can close a day (local branch, awaiting independent review), 2026-12-23
+
+- **State before:** integration `8316d15`. `close_day_for_date` exists, but a signed-in user can still call `close_day` or write to `day_closes` directly, and `sandbox_exec` can insert there.
+- **Change:** migration 65 takes these rights away from every role but the owner of the objects and drops the three owner write policies. Reading, calculations and rows are untouched. The migration checks itself and stops if a way is left open. Tests, the identity contract (65) and `day-close.yml` follow. Design, rollback and callers: `docs/legacy-day-close-01/DESIGN.md`.
+- **RELEASE CONDITION, not met:** migration 65 must not reach production before it is proven that the live page calls the dated close only. `main` at `249323d` still calls `close_day`; applied behind it, no store could close a day.
+- **Unchanged:** `src`, migrations 1 to 64, `types.ts`, dependencies, `release-finance.yml`, live permissions, every existing branch.
+- **Author's results (isolated, synthetic; not an independent acceptance):** see the receipt of the delivered package.
+- **Not verified:** GitHub CI on this commit, production, what uses `sandbox_exec`. Publish and Pilot stay on HOLD.
+- **Next:** an independent review (Gemini Antigravity), then the owner decides on the push.
+- **Rollback:** drop the branch; no data step. After an application: `docs/legacy-day-close-01/rollback.sql` as a new migration.
+
+---
+
+## B5-COUNT-01 — merged into integration, 2026-12-23
+
+- **State:** pull request 117 merged into integration as `8316d1521a1bf7e2a07a1e6e54700df2f7f13347`, tree `799d4e96f7969485bfd6fa9e1e72b9943b14feb6`, parents `46d8d6d` and `019657f`. `main` stays at `249323d`.
+- **GitHub on the merge commit:** the 6 workflows that apply to this push passed, 19 of 19 jobs, first attempt. B5 run 51384085346: 4 of 4, four artifacts. Finance 9 of 9 jobs.
+- **Not nine workflows:** 3 did not run, on purpose, because their path filters do not match. Their 16 watched inputs are unchanged (16 of 16), and the G0 contracts were run again.
+- **Independent review relayed by the coordinator:** Gemini Antigravity gave B5 a PASS at `8316d15`.
+- **Not decided:** `main`, publishing and Pilot stay on HOLD.
+
+---
+
+## B5-COUNT-01 — the fresh B5 job counts with the identity contract (as delivered; merged since, see above), 2026-12-23
 
 - **State before:** pull request 116 is merged into integration, `46d8d6d`. In B5 run 51338014372 upgrade, ssr and billing pass; `lifecycle (fresh)` stops before its stack, at a stale 63 in the workflow. The reviewed ledger has 64.
 - **Change:** the step uses `CANDIDATE_COUNT` of the identity contract. Seven new tests run that step's own script and its negative controls. The manifest is regenerated. Details and rollback: `changes/b5-count-01/INTAKE.md`.

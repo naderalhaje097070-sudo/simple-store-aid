@@ -196,6 +196,74 @@
     }
    ]
   },
+  "fence.json": {
+   "server": "postgresql",
+   "facts": {
+    "ok": true,
+    "stand_in_extensions": [],
+    "http": true
+   },
+   "lists": [
+    {
+     "key": "results",
+     "name": "name",
+     "passed": "passed",
+     "cases": [
+      "every row of every table is unchanged, and there are day closes among them",
+      "columns, constraints, triggers and default privileges are unchanged",
+      "the rights of close_day(text) changed, its body did not, and no other function changed",
+      "the rights of day_closes changed and those of no other table or view",
+      "the three owner write policies are gone and every other policy is unchanged",
+      "rollback.sql gives back exactly what was there"
+     ]
+    }
+   ]
+  },
+  "fence-contract.json": {
+   "server": "server",
+   "facts": {
+    "skipped": []
+   },
+   "lists": [
+    {
+     "key": "results",
+     "name": "name",
+     "passed": "passed",
+     "cases": [
+      "correct date saves one row; money, report and date agree",
+      "same numbers as the old contract on the same shop",
+      "past, future and infinite dates are refused",
+      "NULL and missing dates are refused",
+      "note is optional",
+      "repeating the same day keeps one row and follows new sales",
+      "two devices at once: both told the same day, one row",
+      "old and new contract at once on one day: one row",
+      "lock wait across midnight: old date is refused",
+      "lock wait across midnight: new date is refused, then a new request saves it",
+      "legacy close held across midnight: nothing is written",
+      "late request: the day reviewed before midnight is refused after it",
+      "time zone change during the request cannot move the day",
+      "store time zone decides, not the device or session time zone",
+      "unauthorised callers are refused and write nothing",
+      "roles without the right to execute are refused by the server and write nothing",
+      "owner role removed while waiting for the lock is refused",
+      "stores are isolated from each other",
+      "execute is granted to authenticated only",
+      "sales are not blocked while a close is open",
+      "old contract: anonymous callers are refused by the server",
+      "old sale and collection functions: closed to every client role",
+      "old sale and collection functions: a signed-in owner is refused by the server and nothing is written",
+      "HTTP: save, refusals and two parallel requests",
+      "HTTP: an anonymous caller is refused and writes nothing",
+      "fence: the old close keeps its signature and its numbers, and only its owner may run it",
+      "fence: no role but the owner may write day closes, and only one function does",
+      "fence: everyone is refused the old close by the server and nothing is written",
+      "fence: everyone is refused a direct write to day closes by the server and no row changes",
+      "fence: the owner and the employee read the closes of their own store and no other"
+     ]
+    }
+   ]
+  },
   "negative.json": {
    "server": "postgresql",
    "facts": {
@@ -219,6 +287,54 @@
     }
    ]
   },
+  "fence_negative.json": {
+   "server": "postgresql",
+   "facts": {
+    "ok": true,
+    "reviewed_rights_put_back": true
+   },
+   "lists": [
+    {
+     "key": "missing_steps",
+     "name": "broken",
+     "passed": "ok",
+     "cases": [
+      "function_step_missing",
+      "table_step_missing",
+      "role_function_step_missing",
+      "role_table_step_missing",
+      "insert_policy_step_missing",
+      "update_policy_step_missing",
+      "delete_policy_step_missing",
+      "unknown_role_can_write",
+      "unknown_role_can_write_one_column",
+      "dated_close_not_granted",
+      "dated_close_missing"
+     ]
+    },
+    {
+     "key": "given_back",
+     "name": "broken",
+     "passed": "ok",
+     "cases": [
+      "close_to_authenticated",
+      "close_to_everyone",
+      "close_to_service_role",
+      "insert_to_authenticated",
+      "update_to_authenticated",
+      "delete_to_authenticated",
+      "truncate_to_authenticated",
+      "one_column_to_authenticated",
+      "insert_to_anon",
+      "insert_to_service_role",
+      "policy_alone",
+      "right_and_policy",
+      "read_of_every_store",
+      "read_taken_away"
+     ]
+    }
+   ]
+  },
   "role.json": {
    "server": "postgresql",
    "facts": {
@@ -230,13 +346,16 @@
      "name": "name",
      "passed": "passed",
      "cases": [
+      "before the fence the role can insert a day close directly",
+      "the fence takes every right to write day closes from the role and leaves it reading",
+      "direct writes by the role are refused by the server and no row changes",
+      "the old close is refused to the role by the server",
       "the whole contract passes while the role exists",
       "the default privileges of the role do not reach the new function",
       "a call by the role is refused and writes nothing",
       "the role gained nothing else from the migration",
       "negative control: a default EXECUTE grant would be detected",
       "even then the function refuses a caller who is not a signed-in owner",
-      "KNOWN EXPOSURE, not fixed: the role can insert a day close directly",
       "role removed, default privileges and function as before"
      ]
     }

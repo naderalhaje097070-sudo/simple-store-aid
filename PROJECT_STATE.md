@@ -1,3 +1,15 @@
+## SEC-HONO-01 — Hono advisories (local branch, awaiting independent review), 2026-12-23
+
+- **State before:** draft pull request 116 at `6a5bca5`: 14 of 15 GitHub checks green, finance 9/9. Only `audit` is red, because of Hono 4.13.16.
+- **Change:** Hono 4.13.28 in the existing pins and its one lock row. The active admission layer and the version floor require it. Details, advisories and rollback: `changes/sec-hono-01/INTAKE.md`.
+- **Unchanged:** `@hono/node-server` 2.1.6, `src`, SQL, workflows, financial expectations, permissions, the release-age guard, the historical dependency layers, every existing branch.
+- **Author's results (local, not an independent acceptance):** `bun audit` exit 1 before, exit 0 and `{}` after. Exact counts are in the receipt of the delivered package.
+- **Not verified:** GitHub CI on this commit, including the finance suites and `day-close-stack` on a real database. Publish and Pilot stay on HOLD.
+- **Next:** an independent review (Gemini Antigravity), then the owner decides on the push.
+- **Rollback:** drop the branch, or revert the commit; no data step.
+
+---
+
 ## STACK-CRASH-DIAG-01 — the crash in `day-close-stack` (local branch, awaiting independent review), 2026-12-22
 
 - **Independent review relayed by the owner:** AUDIT-FIX-01 at `b1ec5b8` has a source and offline PASS. Install, audit and build were not rerun independently. One Low note: its row-level negative controls are not part of `test_graph.py`; recorded, not changed here.

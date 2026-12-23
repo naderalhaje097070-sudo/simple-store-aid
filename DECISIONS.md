@@ -1,3 +1,13 @@
+## 2026-12-23 — SEC-HONO-01: Hono 4.13.28, nothing else
+
+Nader's direction in the Claude session: remove the Hono blocker only; local only.
+- **Decided:** 4.13.28, not 4.13.26. The older one satisfies the audit today but leaves two advisories that Hono has already published.
+- **Decided:** stay on 4.x. 5.0.5 has the same fixes but is a major change.
+- **Decided:** the active admission layer replaces the Hono version of the earlier layers; those files stay as they are.
+- **Not decided here:** the push, the merge, updating the old `package-lock.json`.
+
+---
+
 ## 2026-12-22 — STACK-CRASH-DIAG-01: test the refusal where clients meet it
 
 Owner direction relayed in the Claude session: diagnosis and test only, local only; no version change, no relaxed gate.

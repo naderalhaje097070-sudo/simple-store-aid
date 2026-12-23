@@ -57,7 +57,8 @@ const patchedPackageMajors = new Map([
   ],
   // G0-HONO-01: all copies must stay on the reviewed, patched stable 4.x line.
   // SEC-DEP-HONO-01: five 4.x advisories (GHSA-4m76-xfj5-7975 and others) are fixed in 4.13.16.
-  ["hono", new Map([[4, [4, 13, 16]]])],
+  // SEC-HONO-01: GHSA-fchq-xxfc-3c5m, GHSA-mw99-gmf7-9h45 (high) and GHSA-c3fr-c59r-vjqg are fixed by 4.13.28.
+  ["hono", new Map([[4, [4, 13, 28]]])],
   [
     "brace-expansion",
     new Map([

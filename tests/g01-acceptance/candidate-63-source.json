@@ -641,7 +641,7 @@
   },
   {
    "path": "bun.lock",
-   "sha": "e95318f0daa7acd1c8cf586e00935025e548959f",
+   "sha": "68f7d0309b46074883edabc84120f3fb6c5f9b50",
    "mode": "100644"
   },
   {
@@ -746,7 +746,7 @@
   },
   {
    "path": "package.json",
-   "sha": "651d21832930d51caf70737a0de6ba4a19ddcf06",
+   "sha": "c3c8eae11f50814f134a61234ff79ad79871f528",
    "mode": "100644"
   },
   {
@@ -3391,12 +3391,12 @@
   },
   {
    "path": "tests/sec-dep-20261210-glob/graph.py",
-   "sha": "a14333590d5e43741666f8bbb81f49b5c3d271d6",
+   "sha": "9cfe5d4cff8b1b814680658f325a2dc4b07f4e52",
    "mode": "100644"
   },
   {
    "path": "tests/sec-dep-20261210-glob/test_graph.py",
-   "sha": "8e4d09149dbff41b650c3aa8dbc7342b1801d8a6",
+   "sha": "86fd3b56c75eed17ada6b76180229ffd2927555d",
    "mode": "100644"
   },
   {
@@ -3446,7 +3446,7 @@
   },
   {
    "path": "tests/unit/dependency-security.test.ts",
-   "sha": "8bc814842f51fe7b6aafd576a39f5ea194217aea",
+   "sha": "abe592589cc1c74a5026523de71fbbc681bae2a0",
    "mode": "100644"
   },
   {

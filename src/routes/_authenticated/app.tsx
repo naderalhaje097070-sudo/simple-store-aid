@@ -80,6 +80,7 @@ import {
   useSettleCourier,
   useUpdateCourierState,
   useDayCloses,
+  useCheckDayClose,
   useCloseDay,
   useTenant,
   useUpdateTenantName,
@@ -166,6 +167,20 @@ import {
   requireFinancialReads,
   type FinancialRead,
 } from "@/features/shared/financial-read-state";
+import {
+  DayCloseBusyError,
+  dayCloseFailureText,
+  requireSameStoreDay,
+  storeDayLabel,
+} from "@/features/shared/day-close-guard";
+import {
+  DayCloseNotSentError,
+  DayCloseRefusedError,
+  DayCloseUnconfirmedError,
+  type DayCloseInput,
+} from "@/lib/day-close-operation";
+import { DayCloseRecovery } from "@/features/day-close/DayCloseRecovery";
+import { useDayCloseAttempt } from "@/features/day-close/useDayCloseAttempt";
 import { TopBar } from "@/features/layout/TopBar";
 import { BottomNav } from "@/features/layout/BottomNav";
 import { DesktopSidebar } from "@/features/layout/DesktopSidebar";
@@ -183,11 +198,23 @@ import { CouriersScreen } from "@/features/couriers/CouriersScreen";
 import { InvoiceDetailScreen } from "@/features/invoices/InvoiceDetailScreen";
 import { InvoicesScreen } from "@/features/invoices/InvoicesScreen";
 
-type AppScreenContext = Omit<AppCtx, "addCustomerAsync" | "createSaleAsync" | "closeDayAsync"> & {
+type ToastKind = "success" | "warn";
+type AppScreenContext = Omit<
+  AppCtx,
+  "addCustomerAsync" | "createSaleAsync" | "closeDayAsync" | "showToast"
+> & {
+  showToast: (text: string, kind?: ToastKind) => void;
   customersLoading: ReturnType<typeof useCustomers>["isLoading"];
   addCustomerAsync: ReturnType<typeof useAddCustomer>["mutateAsync"];
   createSaleAsync: ReturnType<typeof useCreateSale>["mutateAsync"];
-  closeDayAsync: ReturnType<typeof useCloseDay>["mutateAsync"];
+  closeDayAsync: (input: DayCloseInput) => Promise<void>;
+  closingDay: boolean;
+  /** False while an earlier close is unresolved, unless its own day was approved again. */
+  closeAllowed: boolean;
+  closeUnresolved: boolean;
+  /** The last close the server refused for its date; needs a new review. */
+  closeRefusal: { day: string; serverDay: string } | null;
+  clearCloseRefusal: () => void;
 };
 
 type PaymentDetails = Omit<CreateSaleInput, "items" | "total" | "operationId" | "expectedActorId">;
@@ -231,6 +258,7 @@ function MongezzApp() {
   const { data: dbDayCloses } = dayClosesQuery;
   const dayClosesRead = financialReadState(dayClosesQuery, !!tenantId, tenantQuery.isError);
   const closeDayMut = useCloseDay(tenantId);
+  const checkDayCloseMut = useCheckDayClose(tenantId);
   const { data: myRole } = useMyRole(tenantId);
   const tenantSettingsQuery = useTenant(tenantId);
   const { data: tenantSettings } = tenantSettingsQuery;
@@ -290,6 +318,12 @@ function MongezzApp() {
 
   const [quickExpenseOpen, setQuickExpenseOpen] = useState(false);
   const [moneyDetailsOpen, setMoneyDetailsOpen] = useState(false);
+  // The ref refuses a second press in the same tick; the state only draws it. Both
+  // live here, not in the screen, so leaving and reopening it cannot drop the lock.
+  const closeDayLock = useRef(false);
+  const [closingDay, setClosingDay] = useState(false);
+  const [sendingClose, setSendingClose] = useState(false);
+  const [closeRefusal, setCloseRefusal] = useState<AppScreenContext["closeRefusal"]>(null);
   const [clockNow, setClockNow] = useState(() => Date.now());
   useEffect(() => {
     const refreshClock = () => setClockNow(Date.now());
@@ -301,6 +335,7 @@ function MongezzApp() {
     };
   }, []);
   const todayKey = tenantTimezoneRead.hasData ? tenantTodayKey(tenantTz, new Date(clockNow)) : "";
+  const closeAttempt = useDayCloseAttempt(tenantId, todayKey, checkDayCloseMut.mutateAsync);
   const dayCloses = dbDayCloses ?? [];
   const closedToday =
     tenantTimezoneRead.complete && dayClosesRead.complete
@@ -308,9 +343,11 @@ function MongezzApp() {
       : null;
   const setClosedToday = (_: boolean) => {};
   const [toast, setToast] = useState<string | null>(null);
+  const [toastKind, setToastKind] = useState<ToastKind>("success");
 
-  const showToast = (t: string) => {
+  const showToast = (t: string, kind: ToastKind = "success") => {
     setToast(t);
+    setToastKind(kind);
     setTimeout(() => setToast(null), 2000);
   };
 
@@ -533,10 +570,63 @@ function MongezzApp() {
     tenantTz,
     todayKey,
     tenantSettings,
-    closeDayAsync: async (input: Parameters<ReturnType<typeof useCloseDay>["mutateAsync"]>[0]) => {
+    closeDayAsync: async (input: DayCloseInput) => {
+      if (closeDayLock.current) throw new DayCloseBusyError();
       requireFinancialReads(closeFinancialReads);
-      return closeDayMut.mutateAsync(input);
+      if (!closeAttempt.allows(input.expectedDate)) throw new DayCloseNotSentError("unresolved");
+      try {
+        // Re-read the store day at press time: the shown day can lag the timer.
+        requireSameStoreDay(input.expectedDate, todayKey);
+        requireSameStoreDay(input.expectedDate, tenantTodayKey(tenantTz));
+      } catch (error) {
+        setClockNow(Date.now());
+        void retryFinancialReads();
+        throw error;
+      }
+      closeDayLock.current = true;
+      setClosingDay(true);
+      setSendingClose(true);
+      setCloseRefusal(null);
+      try {
+        await closeDayMut.mutateAsync({
+          ...input,
+          retryUnconfirmed: closeAttempt.attempt?.retryApproved === true,
+        });
+        closeAttempt.clear();
+      } catch (error) {
+        if (error instanceof DayCloseNotSentError) {
+          void closeAttempt.reload();
+          throw error;
+        }
+        if (error instanceof DayCloseRefusedError) {
+          setClockNow(Date.now());
+          if (error.refusal.reason === "date_changed")
+            setCloseRefusal({ day: input.expectedDate, serverDay: error.refusal.serverDay });
+          // This refusal does not say what happened to the earlier attempt.
+          if (error.earlierUnresolved) void closeAttempt.check(input.expectedDate);
+          throw error;
+        }
+        // The close may be stored despite the failure, so it is never resent from here.
+        void closeAttempt.check(input.expectedDate);
+        throw error instanceof DayCloseUnconfirmedError
+          ? error
+          : new DayCloseUnconfirmedError(error);
+      } finally {
+        setSendingClose(false);
+        // Whatever the reply, keep the lock until the saved closes are read again, and at
+        // least a second so the rest of a double tap on a fast reply cannot send another.
+        const settle = new Promise((resolve) => setTimeout(resolve, 1000));
+        void Promise.allSettled([retryFinancialReads(), settle]).then(() => {
+          closeDayLock.current = false;
+          setClosingDay(false);
+        });
+      }
     },
+    closingDay,
+    closeAllowed: closeAttempt.allows(todayKey),
+    closeUnresolved: closeAttempt.attempt !== null && !sendingClose,
+    closeRefusal,
+    clearCloseRefusal: () => setCloseRefusal(null),
     go,
     back,
     setOpenInvoiceId,
@@ -694,6 +784,21 @@ function MongezzApp() {
                 go("invoice_detail");
               }}
             />
+            <DayCloseRecovery
+              attempt={sendingClose ? null : closeAttempt.attempt}
+              onCloseScreen={screen === "day_close"}
+              canApprove={
+                closeFinancialReads.every((read) => read.complete) &&
+                closeAttempt.attempt?.day === todayKey &&
+                !closingDay
+              }
+              onCheck={() => {
+                if (closeAttempt.attempt) void closeAttempt.check(closeAttempt.attempt.day);
+              }}
+              onApprove={closeAttempt.approveRetry}
+              onAcknowledge={() => void closeAttempt.acknowledge()}
+              onOpen={() => go("day_close")}
+            />
             {screen === "home" && <HomeScreen {...ctx} />}
             {screen === "invoices" &&
               financialScreen(<InvoicesScreen {...ctx} />, [financialReads.invoices])}
@@ -756,7 +861,7 @@ function MongezzApp() {
               />
             )}
 
-            {toast && <Toast text={toast} kind="success" />}
+            {toast && <Toast text={toast} kind={toastKind} />}
           </div>
         </div>
       </div>
@@ -2565,8 +2670,19 @@ function SaleQuickScreen(p: AppScreenContext) {
 /* --------------- DAY CLOSE --------------- */
 function DayCloseScreen(p: AppScreenContext) {
   const savedClose = p.dayCloses.find((close) => close.closedFor === p.todayKey);
+  // The day this person has actually looked at. If the store day moves, by timer,
+  // focus or a refused press, closing waits for an explicit new review.
+  const [reviewedDay, setReviewedDay] = useState(p.todayKey);
+  const needsReview = reviewedDay !== p.todayKey || p.closeRefusal !== null;
+  const shown = useRef(true);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
   // Day close always reflects TODAY only — independent of dashboard period filter.
-  // This matches the close_day RPC which computes today's snapshot server-side.
+  // The server computes the saved snapshot itself and refuses any day but this one.
   const tenantTz: string = p.tenantTz ?? "Africa/Tripoli";
   const t = useMemo(() => {
     const tzKey = (iso?: string) =>
@@ -2627,6 +2743,10 @@ function DayCloseScreen(p: AppScreenContext) {
       <Money v={v} className={`text-base font-bold ${color ?? ""}`} />
     </div>
   );
+  const readsComplete =
+    p.dayClosesRead.complete &&
+    p.tenantTimezoneRead.complete &&
+    Object.values(p.financialReads).every((read) => read.complete);
   return (
     <div className="min-h-[100dvh] bg-background">
       <TopBar title="إقفال اليوم" onBack={p.back} onHome={p.goHome} />
@@ -2637,6 +2757,55 @@ function DayCloseScreen(p: AppScreenContext) {
             ملخص نهاية اليوم. الأرقام مأخوذة من نفس النموذج المالي — بدون أي تأثير على البيانات.
           </span>
         </div>
+
+        <div className="rounded-2xl bg-card border border-border p-4 flex items-center justify-between gap-3">
+          <span className="text-sm font-medium">تاريخ الإقفال</span>
+          <time dateTime={p.todayKey} className="text-sm font-bold">
+            {storeDayLabel(p.todayKey)}
+          </time>
+        </div>
+
+        {needsReview && (
+          <div
+            role="alert"
+            className="rounded-2xl bg-warn-soft border border-warn/30 p-4 space-y-1"
+          >
+            {p.closeRefusal ? (
+              <>
+                <div className="text-sm font-bold">رفض الخادم الإقفال ولم يحفظه</div>
+                <p className="text-xs text-muted-foreground">
+                  أُرسل ليوم {storeDayLabel(p.closeRefusal.day)}، ويوم المحل على الخادم{" "}
+                  {storeDayLabel(p.closeRefusal.serverDay)}. الأرقام المعروضة الآن ليوم{" "}
+                  {storeDayLabel(p.todayKey)}.
+                </p>
+                {p.closeRefusal.serverDay !== p.todayKey && (
+                  <p className="text-xs font-bold">
+                    تاريخ هذا الجهاز لا يطابق الخادم. صحّح ساعة الجهاز قبل المحاولة.
+                  </p>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="text-sm font-bold">تغيّر يوم المحل — راجع اليوم الجديد</div>
+                <p className="text-xs text-muted-foreground">
+                  كنت تراجع {storeDayLabel(reviewedDay)}. الأرقام المعروضة الآن ليوم{" "}
+                  {storeDayLabel(p.todayKey)}. راجعها قبل التثبيت.
+                </p>
+              </>
+            )}
+            {/* Kept away from the fixed close button so a double tap cannot reach it. */}
+            <button
+              disabled={!readsComplete}
+              onClick={() => {
+                setReviewedDay(p.todayKey);
+                p.clearCloseRefusal();
+              }}
+              className="w-full rounded-xl border border-warn/40 bg-card py-3 text-sm font-bold disabled:opacity-40"
+            >
+              راجعت أرقام اليوم الجديد
+            </button>
+          </div>
+        )}
 
         <div className="rounded-2xl bg-card border border-border px-4 divide-y divide-border">
           <Row
@@ -2706,6 +2875,17 @@ function DayCloseScreen(p: AppScreenContext) {
       </div>
       <div className="fixed bottom-0 inset-x-0 z-30">
         <div className="mx-auto max-w-md bg-card border-t border-border p-3 pb-[max(env(safe-area-inset-bottom),12px)]">
+          {p.closeUnresolved && !p.closedToday && (
+            <div
+              role="alert"
+              className="rounded-2xl bg-warn-soft border border-warn/30 mb-2 p-3 space-y-1"
+            >
+              <div className="text-sm font-bold">لم يتأكد حفظ الإقفال</div>
+              <p className="text-xs text-muted-foreground">
+                قد يكون حُفظ وقد لا يكون، ولم نُعد إرساله. التفاصيل والتحقق أعلى الصفحة.
+              </p>
+            </div>
+          )}
           {p.closedToday ? (
             <button
               onClick={() => p.back()}
@@ -2715,23 +2895,29 @@ function DayCloseScreen(p: AppScreenContext) {
             </button>
           ) : (
             <button
-              disabled={
-                !p.dayClosesRead.complete ||
-                !p.tenantTimezoneRead.complete ||
-                !Object.values(p.financialReads).every((read) => read.complete)
-              }
+              disabled={!readsComplete || needsReview || p.closingDay || !p.closeAllowed}
               onClick={async () => {
+                if (needsReview) return;
                 try {
-                  await p.closeDayAsync({});
+                  await p.closeDayAsync({ expectedDate: reviewedDay });
                   p.showToast("تم حفظ إقفال اليوم");
-                  p.back();
-                } catch {
-                  p.showToast("تعذّر الحفظ");
+                  // The person may have moved to another screen while it was being saved.
+                  if (shown.current) p.back();
+                } catch (error) {
+                  const text = dayCloseFailureText(error);
+                  if (!text) return;
+                  p.showToast(text, "warn");
                 }
               }}
-              className="w-full rounded-2xl bg-primary text-primary-foreground py-3 font-bold"
+              className="w-full rounded-2xl bg-primary text-primary-foreground py-3 font-bold disabled:opacity-40"
             >
-              تثبيت إقفال اليوم
+              {p.closingDay
+                ? "جارٍ الحفظ والتحقق…"
+                : !p.closeAllowed
+                  ? "احسم محاولة الإقفال السابقة أعلى الصفحة"
+                  : needsReview
+                    ? "راجع اليوم الجديد أعلى الصفحة أولًا"
+                    : "تثبيت إقفال اليوم"}
             </button>
           )}
         </div>

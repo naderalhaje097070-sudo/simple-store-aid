@@ -1,3 +1,74 @@
+## 2026-12-23 — SEC-HONO-01: Hono 4.13.28, nothing else
+
+Nader's direction in the Claude session: remove the Hono blocker only; local only.
+- **Decided:** 4.13.28, not 4.13.26. The older one satisfies the audit today but leaves two advisories that Hono has already published.
+- **Decided:** stay on 4.x. 5.0.5 has the same fixes but is a major change.
+- **Decided:** the active admission layer replaces the Hono version of the earlier layers; those files stay as they are.
+- **Not decided here:** the push, the merge, updating the old `package-lock.json`.
+
+---
+
+## 2026-12-22 — STACK-CRASH-DIAG-01: test the refusal where clients meet it
+
+Owner direction relayed in the Claude session: diagnosis and test only, local only; no version change, no relaxed gate.
+- **Decided:** refused calls sign in as `authenticator` and are repeated over HTTP. The old route through `postgres` is one no client uses, and it crashes this image. It stays available as an option that reproduces the crash.
+- **Decided:** a crash is recognised by an ended connection or a new checkpointer. `pg_postmaster_start_time()` is recorded but does not change in such a crash.
+- **Decided:** a refusal needs the exact code and message of a missing right on that function. A 404, a crash or a refusal from inside the function does not count.
+- **Not decided here:** the push, a report to the vendor, a check of the hosted project.
+
+---
+
+## 2026-12-22 — SEC-DEP-20261222: patch Vite and semver, nothing else
+
+Owner direction relayed in the Claude session: security fix first, apart from the crash of `day-close-stack`; local only.
+- **Decided:** start from candidate `2d886e1`, not from integration `64a05e5` as the reviewer suggested. The lock is identical on both, and the fix is one commit that can move.
+- **Decided:** Rolldown 1.1.7, the version the advisory names, not the newer 1.1.8.
+- **Decided:** extend the existing admission layer instead of adding another one. The workflows stay as they are.
+- **Not decided here:** the push, moving the fix to integration, updating the old `package-lock.json`.
+
+---
+
+## 2026-12-22 — INTEGRATE-01: one candidate with the integration branch
+
+Owner direction relayed in the Claude session: local only; no push, merge, release, live permission, SQL or finance workflow change.
+- **Decided:** merge integration `64a05e5` whole. All five files have a review record and there is no conflict, so moving one file alone would only keep two bases.
+- **Decided:** the seed of the upgrade test chooses by the grant alone, with no second try. The old functions are not opened again.
+- **Decided:** a broken copy counts as caught only by its own wrong result in a full run. A lab fault is red.
+- **Not decided here:** the push and its time, required checks on GitHub, closing the old paths, when to publish.
+
+---
+
+## 2026-12-22 — CI-PIN-01: pin the dated close and add its checks beside the existing ones
+
+Owner direction relayed in the Claude session: local only, no push, merge, release, live permission or interface change; nothing removed or relaxed.
+- **Decided:** keep the 63-migration base frozen and add the one reviewed migration by its exact blob, instead of moving the base.
+- **Decided:** a separate workflow. `release-finance.yml` and its nine jobs stay as they are.
+- **Decided:** the required cases are a written list. A count would stay green when a test is deleted.
+- **Decided:** wait for a real midnight in CI, because the clock of the Supabase image cannot be moved.
+- **Decided:** `types.ts` is not regenerated. Its known differences are pinned and a new one fails.
+- **Not decided here:** the way in (through integration, which has the repaired `upgrade.py`, or straight to `main` with that file first), making the new checks required on GitHub, closing the old paths, when to push or publish.
+
+---
+
+## 2026-12-22 — UI-WIRE-01: link the page to the dated close, fail closed on doubt
+
+Owner direction relayed in the Claude session: page and types only, local, no SQL, CI, repin, permission, push, merge or release change.
+- **Decided:** no fallback to `close_day`. A missing function is shown as unavailable, because a fallback would bring the midnight defect back silently.
+- **Decided:** an unconfirmed attempt blocks new closes until the record of that exact day is read. A repeat needs an explicit approval and is allowed only for the same day, which the server keeps to one row.
+- **Decided:** the browser keeps only the attempted day, not money or notes.
+- **Not decided here:** when to publish the page, close the old paths, repin and wire the new suites into CI.
+
+---
+
+## 2026-12-22 — SERVER-DATE-01: add a dated close beside the old one
+
+Owner direction relayed in the Claude session, after the independent reviewer recommended moving to the server date contract: local only, additive, no page, CI or repin change, no push, merge or release.
+- **Decided:** a new function `close_day_for_date` that calls `close_day`, so the money rules stay in one place. A wrong day is an exception, not a `success: false` result, because the current client only checks for errors.
+- **Decided:** read the real clock after the store row is locked and again after the write. `now()` alone is fixed before a lock wait.
+- **Not decided here:** when to link the page, and when to close `close_day` and direct writes to `day_closes` to clients.
+
+---
+
 ## 2026-12-11 — Owner: close the Lovable gap before production; reviews by the owner
 
 - The owner reviewed #109 (accepted) and #108 (accepted as a review record only, not approval for production) in his own words. Those receipts are posted in the PRs.

@@ -103,6 +103,11 @@ def run(p, state, private):
                     number=p.query(f"select to_jsonb(coalesce(tenant_number::text,number::text)) from public.orders where id='{oid}';")
                     page.get_by_role('button').filter(has=page.get_by_text('#'+number,exact=True)).last.click()
                     page.get_by_role('heading',name='فاتورة #'+number,exact=True).wait_for()
+                def opened(oid):
+                    # A recovered sale or collection opens its invoice once the reply is handled.
+                    # A click before that is undone by the page's own move, so wait for it.
+                    number=p.query(f"select to_jsonb(coalesce(tenant_number::text,number::text)) from public.orders where id='{oid}';")
+                    page.get_by_role('heading',name='فاتورة #'+number,exact=True).wait_for()
                 def collect(oid,amount,drop=False):
                     p.stage=label+'_collect'
                     invoice(oid)
@@ -163,7 +168,8 @@ def run(p, state, private):
                     ui_row('دخل فعلًا اليوم',collected);ui_row('ديون لم تُحصّل',debt);ui_row('عند المندوب (لم تُسوَّ)',custody_value)
                     if close:
                         ui_row('مصروفات اليوم',5);ui_row('صافي الكاش اليوم',220)
-                        before=len(calls('close_day'));click('تثبيت إقفال اليوم');completed('close_day',before)
+                        before=len(calls('close_day_for_date'));click('تثبيت إقفال اليوم');saved=completed('close_day_for_date',before)
+                        control('day_close_is_dated_and_never_the_old_rpc',saved['payload']['p_expected_date']==saved['result']['closed_for'] and not calls('close_day'))
 
                 page.get_by_text('إجراءات سريعة',exact=True).wait_for()
                 page.evaluate('(rpc)=>window.journeyDrop[rpc]=1',SALE)
@@ -174,7 +180,7 @@ def run(p, state, private):
                 checkpoint('sale_recovery_wait');page.get_by_role('button',name='استعادة البيع المحفوظ',exact=True).wait_for()
                 page.reload();page.wait_for_function('window.journeyReady===true')
                 page.get_by_role('button',name='استعادة البيع المحفوظ',exact=True).wait_for()
-                n=len(calls(SALE));click('استعادة البيع المحفوظ');replay=completed(SALE,n)
+                n=len(calls(SALE));click('استعادة البيع المحفوظ');replay=completed(SALE,n);opened(quick)
                 control('quarter_reload_same_key_payload_actor_one_effect',replay['payload']==first['payload'] and p.stock(pid)==9.75 and p.query(f"select count(*) from public.financial_idempotency where operation='sale.create.v2' and idempotency_key='{first['payload']['p_idempotency_key']}' and created_by='{actor['uid']}';")==1 and p.effect(quick)['payment_count']==1)
                 debt,_=start_sale(1,advanced=True)
                 lost=collect(debt,20,True)
@@ -182,7 +188,7 @@ def run(p, state, private):
                 page.get_by_role('button',name='استعادة التحصيل المحفوظ',exact=True).wait_for()
                 page.reload();page.wait_for_function('window.journeyReady===true')
                 page.get_by_role('button',name='استعادة التحصيل المحفوظ',exact=True).wait_for()
-                n=len(calls(COLLECT));click('استعادة التحصيل المحفوظ');again=completed(COLLECT,n)
+                n=len(calls(COLLECT));click('استعادة التحصيل المحفوظ');again=completed(COLLECT,n);opened(debt)
                 control('partial_reload_same_key_payload_one_effect',again['payload']==lost['payload'] and p.effect(debt)['paid']==20 and p.effect(debt)['payment_count']==1)
                 collect(debt,80)
                 control('full_collection_after_partial',p.effect(debt)=={'total':100,'paid':100,'payment_count':2,'payment_sum':100,'debt_payment_count':2,'debt_payment_sum':100})

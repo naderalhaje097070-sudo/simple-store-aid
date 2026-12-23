@@ -1,3 +1,103 @@
+## SEC-HONO-01 — Hono advisories (local branch, awaiting independent review), 2026-12-23
+
+- **State before:** draft pull request 116 at `6a5bca5`: 14 of 15 GitHub checks green, finance 9/9. Only `audit` is red, because of Hono 4.13.16.
+- **Change:** Hono 4.13.28 in the existing pins and its one lock row. The active admission layer and the version floor require it. Details, advisories and rollback: `changes/sec-hono-01/INTAKE.md`.
+- **Unchanged:** `@hono/node-server` 2.1.6, `src`, SQL, workflows, financial expectations, permissions, the release-age guard, the historical dependency layers, every existing branch.
+- **Author's results (local, not an independent acceptance):** `bun audit` exit 1 before, exit 0 and `{}` after. Exact counts are in the receipt of the delivered package.
+- **Not verified:** GitHub CI on this commit, including the finance suites and `day-close-stack` on a real database. Publish and Pilot stay on HOLD.
+- **Next:** an independent review (Gemini Antigravity), then the owner decides on the push.
+- **Rollback:** drop the branch, or revert the commit; no data step.
+
+---
+
+## STACK-CRASH-DIAG-01 — the crash in `day-close-stack` (local branch, awaiting independent review), 2026-12-22
+
+- **Independent review relayed by the owner:** AUDIT-FIX-01 at `b1ec5b8` has a source and offline PASS. Install, audit and build were not rerun independently. One Low note: its row-level negative controls are not part of `test_graph.py`; recorded, not changed here.
+- **Cause, proven on the exact image `17.6.1.106`:** its extension `supautils` crashes the server when a session signed in as `postgres` takes a client role and calls a function that role may not execute. Clients come through PostgREST as `authenticator` and get a clean refusal. It is a defect of the image, not of the migrations.
+- **Change:** tests, their workflow and documents only. Refused calls use the client's route, by SQL and HTTP, after a catalogue proof. Each has its own witness. The report is always written and names a crash. Details: `docs/stack-crash-diag-01/NOTES.md`.
+- **Unchanged:** `src`, SQL, financial rules, `release-finance.yml`, `verdict.py`, `required.json`, the image version, every existing branch. Pull request 116 stays at `2d886e1`.
+- **Author's results (isolated, synthetic, the exact image and CLI 2.101.0; not an independent acceptance):** see the receipt of the delivered package.
+- **Not verified:** GitHub CI on this commit, and whether the hosted project has the same defect. Publish and Pilot stay on HOLD.
+- **Rollback:** drop the branch; no data step.
+
+---
+
+## AUDIT-FIX-01 / SEC-DEP-20261222 — Vite and semver advisories (local branch, awaiting independent review), 2026-12-22
+
+- **State before, confirmed by the owner's reviewer:** draft pull request 116 at `2d886e1`: 13 of 15 checks green, finance 9/9 on GitHub. `audit` and `day-close-stack` are red, so it is blocked from merging.
+- **Change:** Vite 8.1.7 with the Rolldown 1.1.7 it requires, semver 6.3.2 and 7.8.6. 20 of 1070 lock rows. The existing admission layer and version floors require exactly these. Details, tables and rollback: `changes/sec-dep-20261222/INTAKE.md`.
+- **Unchanged:** page, SQL, workflows, `contract.py`, financial expectations, permissions, every existing branch.
+- **Author's results (local, not an independent acceptance):** `bun audit` exit 1 before, exit 0 and `{}` after. Exact counts are in the receipt of the delivered package.
+- **Not verified:** GitHub CI on this head. It needs a push with the owner's permission.
+- **Next, separate:** STACK-CRASH-DIAG-01, the crash of the Supabase test image in `day-close-stack`. Publish and Pilot stay on HOLD.
+- **Rollback:** drop the branch, or revert its two commits; no data step.
+
+---
+
+## INTEGRATE-01 — one candidate with the integration branch (local branch, awaiting independent review), 2026-12-22
+
+- **Independent review relayed by the owner:** CI-PIN-01 at `5d75a55` has a conditional source PASS. No GitHub CI and no exact image were run. It recommends joining the candidate with integration first and closing the old paths later.
+- **Change:** a local merge of integration `64a05e5` (pull requests 115 and 113, five files, all with a review record) into the candidate. The upgrade seed now uses the functions `main` grants. New tests prove that only the grant decides and that the old sale and collection functions stay closed. Two low notes of the reviewer are fixed in their own commit. Details and the GitHub run contract: `docs/integrate-01/NOTES.md`.
+- **Unchanged:** SQL, page, types, permissions, financial expectations, `release-finance.yml`, the real `main` and `integration`.
+- **Author's results (isolated, synthetic, PostgreSQL 17.12; not an independent acceptance):** see the receipt of the delivered package for exact counts and the source commit.
+- **Not verified:** the Supabase image 17.6.1.106 and GitHub CI, so there is no new 9/9. Both need a push with the owner's permission.
+- **Found, not changed:** a race in the money journey test (`report_read_404_recovered`), proven, with a one-line fix proposed in the notes. The owner decides.
+- **Next, separate:** close `close_day` and direct writes to `day_closes`. Publish and Pilot stay on HOLD; the live version is still unproven (7/8).
+- **Rollback:** drop the branch; no data step.
+
+---
+
+## CI-PIN-01 — pins and CI for the dated day close (local branch, awaiting independent review), 2026-12-22
+
+- **Independent review relayed by the owner:** UI-WIRE-01 at `66bde3d` has a conditional source PASS with no High or Critical finding. The parts that need `node_modules` or PostgreSQL were not rerun independently and stay author-run. It recommends CI and repin before the old paths are closed.
+- **Change:** the live pins accept exactly migration `20261222110000` on top of the frozen 63. The release gate lists the day-close files as financial and refuses a page that calls a function no migration creates. A new workflow, `day-close.yml`, runs the page, the SQL contract, the broken copies, the types and the `sandbox_exec` role; its verdict is by name. `release-finance.yml` is unchanged. Details: `docs/ci-pin-01/NOTES.md`.
+- **Author's results (isolated, synthetic, PostgreSQL 17.12; not an independent acceptance):** see the receipt of the delivered package for exact counts and the source commit.
+- **Not verified:** the Supabase image 17.6.1.106 and GitHub CI, so there is no new 9/9. Both need a push with the owner's permission.
+- **Found, not caused here and not changed:** the three `upgrade` jobs of `release-finance` fail on `main` as it is, because their seed uses a sale function `main` has closed. The integration branch has the repair (pull request 115). It must arrive before or with this branch.
+- **Known:** `types.ts` is not identical to the generated types; the reviewed differences are pinned.
+- **Not solved:** `close_day` and direct writes to `day_closes` stay open on the server. The fence is a later contract. Publish and Pilot stay on HOLD; the live version is still unproven (7/8).
+- **Rollback:** revert the CI-PIN-01 commits; no data step.
+
+---
+
+## UI-WIRE-01 — the day-close page uses the server date contract (local branch, awaiting independent review), 2026-12-22
+
+- **Independent review relayed by the owner:** SERVER-DATE-01 at `b59fc4a` has a conditional source PASS with no High or Critical finding, and recommends linking. PostgreSQL was not rerun independently, so those results stay author-run.
+- **Change:** `useCloseDay` calls only `close_day_for_date` with the date the person reviewed. The reply is checked exactly. An unconfirmed attempt stays above every screen, blocks new closes and is settled only by a complete read of that exact day, or by an explicit decision. There is no automatic resend and no fallback. Rules and limits: `docs/ui-wire-01/NOTES.md`.
+- **Author's results (isolated, synthetic; not an independent acceptance):** see the receipt of the delivered package for exact counts and the source commit.
+- **Not solved:** `close_day` and direct writes to `day_closes` stay open on the server (HOLD). Old pages can still save an unreviewed day.
+- **Order:** the page must not be published before migration `20261222110000`.
+- **Not verified:** the Supabase image itself, GitHub CI, a hosted project, a real phone.
+- **Deferred:** repin and CI wiring (list in the notes), the default privilege risk of `sandbox_exec`, proof of the live version (7/8). Publish and Pilot stay on HOLD.
+- **Rollback:** revert the UI-WIRE-01 commit; no data step.
+
+---
+
+## SERVER-DATE-01 — server date contract (local branch, awaiting independent review), 2026-12-22
+
+- **Independent review relayed by the owner:** REPAIR-01 at `bc54e5c` has a conditional source PASS and Finding 1 is closed. The browser suite was not rebuilt independently. Finding 2 (repin and CI) waits until the page is linked to the server.
+- **Change:** migration `20261222110000_close_day_for_date_01.sql` adds `close_day_for_date(date, text)`. It saves the expected store day by the server clock or writes nothing, also after a lock wait across midnight. `close_day(text)` is unchanged. Design, limits and rollout order: `docs/server-date-01/DESIGN.md`.
+- **Author's results (isolated, synthetic; not an independent acceptance):** clean chain and upgrade 23/23 each on PostgreSQL 17.12, 22/22 on 16 without HTTP; 7/7 broken copies caught; catalog guard 56/56 and financial rules 17/17 before and after.
+- **Not solved:** the page still calls `close_day`, so the midnight defect remains for users until the page is linked and the old path is fenced. Owners can also write `day_closes` directly; this existed before.
+- **Not verified:** the Supabase image itself (17.6), GitHub CI, a hosted project, a real phone.
+- **For the linking phase:** keep the "not confirmed" notice when the user leaves the screen; regenerate the database types.
+- **Rollback:** drop the new function; no data step. Publish and Pilot stay on HOLD.
+
+---
+
+## DAY-CLOSE-DAY-GUARD — client mitigation (local branch, awaiting independent review), 2026-12-21
+
+- **Defect confirmed in the lab on `249323d`:** a day-close preview opened before midnight (Africa/Tripoli) and pressed after it stored the next day with zeros and showed success.
+- **Change:** the screen shows the closing date; a press re-reads the store day after the existing financial-read guard and sends nothing if it differs; any day change needs an explicit new review. Regression: `tests/day-close-midnight/browser.py` (not wired into a workflow yet).
+- **REPAIR-01 (2026-12-22):** the independent source review found that a double tap on the review button could reach the close button in the same place, and that a healthy close had no in-flight lock. The review button now sits in the alert, away from the fixed close button, which stays disabled and says why. One synchronous lock covers the request and, after any reply, the re-read of saved closes and at least one second. A failure is shown as unconfirmed and is never resent automatically.
+- **Author's results on `2873fb0` (isolated, synthetic; not an independent acceptance):** day-close-midnight 19/19 (6/19 with the `3887f4f` sources; each removed guard is detected), app-financial-read 43/43 and 11/11, day-close-clock 4/4, trial-status 13/13, unit 114/0, browser transport 67/0, typecheck, changed-file lint and full `ci` build exit 0; built app with taps 6/6 twice. No SQL, 9/9 finance, real phone or GitHub CI run.
+- **Low, recorded only:** the toast is always green and covers the failure notice title for two seconds; the preview refreshes on `focus` and every 30 s, with no `visibilitychange` listener of its own; the lab backend imitates `close_day` and is not SQL; after a failed re-read the close button stays disabled until the existing retry succeeds.
+- **Not closed:** a request delayed across midnight, a wrong device clock, and older clients. The server contract is now a separate candidate, SERVER-DATE-01; the page does not use it yet.
+- **Before any PR:** `src/routes/_authenticated/app.tsx` is pinned in `tests/g01-acceptance/candidate-63-source.json`; it needs a reviewed repin.
+- **Rollback:** revert the commits of this branch after `249323d`; no data step. Publish and Pilot stay on HOLD.
+
+---
+
 ## Checkpoint — 2026-12-11
 
 - Integration `7d7d421` contains #110, #107 and #109; post-merge release-finance on `9dbd17f` 9/9.

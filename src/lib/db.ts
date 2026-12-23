@@ -1,5 +1,18 @@
-import { decodeDayCloseReports, type DBDayClose } from "@/lib/day-close-report";
+import {
+  decodeDayCloseReport,
+  decodeDayCloseReports,
+  type DBDayClose,
+} from "@/lib/day-close-report";
 export type { DBDayClose } from "@/lib/day-close-report";
+import {
+  dayCloseKey,
+  DayCloseNotSentError,
+  executeDayClose,
+  readDayCloseCheck,
+  withDeadline,
+  type DayCloseCheck,
+  type DayCloseInput,
+} from "@/lib/day-close-operation";
 import { isQuantity, QUANTITY_ERROR } from "@/domain/finance/quantity";
 import {
   executeCollection,
@@ -21,7 +34,7 @@ import type { Database, Json } from "@/integrations/supabase/types";
 
 // Refine only JSON results and SQL-nullable arguments missing from generated
 // types. Definitions: 20260627201534 (today/sale), 20260628105459
-// (delete_product_safe), 20260704105413 (close_day), and the unchanged
+// (delete_product_safe), and the unchanged
 // update_courier_order_state SQL contract. This is the same client and wire API.
 type GeneratedRpcs = Database["public"]["Functions"];
 type RpcResults = {
@@ -46,7 +59,6 @@ type RpcResults = {
 };
 type NullableRpcArguments = {
   create_sale_with_items: "p_customer_id" | "p_courier_id";
-  close_day: "p_note";
   update_courier_order_state: "p_collected";
 };
 type ApplicationRpcs = {
@@ -798,6 +810,9 @@ export function useUpdateCourierState(tenantId: string | null | undefined) {
 }
 
 /* ---------- day close snapshots ---------- */
+const DAY_CLOSE_COLUMNS =
+  "id,tenant_id,closed_for,sales,collected,expenses,realized_profit,realized_margin_before_expenses,realized_net_profit,customer_debts,unsettled_custody,note,created_at";
+
 export function useDayCloses(tenantId: string | null | undefined) {
   return useQuery({
     queryKey: ["day_closes", tenantId],
@@ -805,9 +820,7 @@ export function useDayCloses(tenantId: string | null | undefined) {
     queryFn: async (): Promise<DBDayClose[]> => {
       const { data, error } = await supabase
         .from("day_close_profit_report")
-        .select(
-          "id,tenant_id,closed_for,sales,collected,expenses,realized_profit,realized_margin_before_expenses,realized_net_profit,customer_debts,unsettled_custody,note,created_at",
-        )
+        .select(DAY_CLOSE_COLUMNS)
         .order("closed_for", { ascending: false })
         .limit(30);
       if (error) throw error;
@@ -816,19 +829,59 @@ export function useDayCloses(tenantId: string | null | undefined) {
   });
 }
 
+async function dayCloseActor(tenantId: string): Promise<string> {
+  const { data, error } = await withDeadline(() => supabase.auth.getUser());
+  if (error || !data.user) throw error ?? new Error("no user");
+  return dayCloseKey(saleScope(SALE_ENVIRONMENT, tenantId, data.user.id));
+}
+
 export function useCloseDay(tenantId: string | null | undefined) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { note?: string }) => {
-      if (!tenantId) throw new Error("no tenant");
-      const { error } = await rpcClient.rpc("close_day", {
-        p_note: input.note ?? null,
-      });
-      if (error) throw new Error(rpcMessage(error));
+    // The default mode would hold an offline close and send it by itself later.
+    networkMode: "always",
+    retry: false,
+    mutationFn: async (input: DayCloseInput) => {
+      let key: string;
+      try {
+        if (!tenantId) throw new Error("no tenant");
+        key = await dayCloseActor(tenantId);
+      } catch (error) {
+        throw new DayCloseNotSentError("unprepared", error);
+      }
+      return executeDayClose(window.localStorage, key, input, (request, signal) =>
+        rpcClient.rpc("close_day_for_date", request).abortSignal(signal),
+      );
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["day_closes", tenantId] });
       qc.invalidateQueries({ queryKey: ["today_estimate", tenantId] });
+    },
+  });
+}
+
+/** Reads one exact day from the server, past the query cache and the 30-row list. Writes nothing. */
+export function useCheckDayClose(tenantId: string | null | undefined) {
+  return useMutation({
+    networkMode: "always",
+    retry: false,
+    mutationFn: async (day: string): Promise<DayCloseCheck<DBDayClose>> => {
+      if (!tenantId) throw new Error("no tenant");
+      const server = await withDeadline((signal) =>
+        rpcClient.rpc("get_tenant_today_estimate").abortSignal(signal),
+      );
+      const rows = await withDeadline((signal) =>
+        supabase
+          .from("day_close_profit_report")
+          .select(DAY_CLOSE_COLUMNS)
+          .eq("tenant_id", tenantId)
+          .eq("closed_for", day)
+          .abortSignal(signal),
+      );
+      const check = readDayCloseCheck(day, tenantId, server, rows);
+      return check.state === "saved"
+        ? { ...check, row: decodeDayCloseReport(rows.data![0]) }
+        : check;
     },
   });
 }

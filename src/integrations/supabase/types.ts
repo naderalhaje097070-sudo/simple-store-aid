@@ -960,6 +960,10 @@ export type Database = {
         Returns: undefined
       }
       close_day: { Args: { p_note: string }; Returns: Json }
+      close_day_for_date: {
+        Args: { p_expected_date: string; p_note?: string }
+        Returns: Json
+      }
       collect_order_debt: {
         Args: {
           p_amount: number

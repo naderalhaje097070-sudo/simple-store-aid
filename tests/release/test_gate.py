@@ -84,6 +84,25 @@ class GateTests(unittest.TestCase):
         legacy = {M + '20260815000000_old.sql': blob}
         self.assertEqual(gate.verify_migrations(self.repo.root, 'HEAD', 'origin/main', legacy)[0], '20260815000000')
 
+    # a page may not ship ahead of the function it calls
+    def test_called_function_created_by_a_migration_passes(self):
+        self.repo.write(M + '20261101000000_c.sql', 'create function public.save_day(d date) returns void as $$ $$ language sql;\n')
+        self.repo.write('src/lib/db.ts', 'client\n  .rpc(\n    "save_day", { d });\n')
+        self.repo.commit('page and function')
+        self.assertEqual(self.repo.verify()['called_functions'], ['save_day'])
+
+    def test_page_without_its_migration_rejected(self):
+        self.repo.write('src/lib/db.ts', 'client.rpc("save_day", { d });\n')
+        self.repo.commit('page only')
+        self.assertRejects('is created by no migration: save_day')
+        self.assertRejects('is created by no migration: save_day', mode='objects')
+
+    def test_function_with_a_longer_name_does_not_count(self):
+        self.repo.write(M + '20261101000000_c.sql', 'create function public.save_day_old() returns void as $$ $$ language sql;\n')
+        self.repo.write('src/lib/db.ts', 'client.rpc("save_day", { d });\n')
+        self.repo.commit('near miss')
+        self.assertRejects('is created by no migration: save_day')
+
     # negative controls: migrations
     def test_edited_base_migration_rejected(self):
         self.repo.write(M + '20261001000000_a.sql', 'select 1; -- edited\n')
@@ -234,6 +253,9 @@ class GovernanceTests(unittest.TestCase):
 
     def test_financial_core_files_need_approval(self):
         for path in ('src/lib/db.ts', 'src/lib/sale-operation.ts', 'src/lib/collection-operation.ts',
+                     'src/lib/day-close-operation.ts', 'src/features/day-close/useDayCloseAttempt.ts',
+                     'src/features/day-close/DayCloseRecovery.tsx', 'src/features/day-close/new-file.ts',
+                     'src/features/shared/day-close-guard.ts',
                      'src/domain/finance/quantity.ts', 'src/lib/account-state.server.ts',
                      'src/integrations/supabase/auth-middleware.ts', 'src/integrations/supabase/client.server.ts',
                      'src/lib/paddle.server.ts', 'src/lib/subscription-webhook.server.ts',
@@ -372,6 +394,16 @@ class CliTests(unittest.TestCase):
 
 
 class CurrentRepository(unittest.TestCase):
+    def test_every_function_the_app_calls_is_in_the_migrations(self):
+        root = Path(__file__).resolve().parents[2]
+        self.assertIn('close_day_for_date', gate.verify_functions(root, 'HEAD'))
+
+    def test_listed_financial_files_exist(self):
+        # A renamed or deleted file would leave its protection pointing at nothing.
+        root = Path(__file__).resolve().parents[2]
+        for path in gate.FINANCIAL_CORE:
+            self.assertTrue((root / path).exists(), path)
+
     def test_candidate_migrations_pass_against_main(self):
         root = Path(__file__).resolve().parents[2]
         if subprocess.run(['git', '-C', str(root), 'rev-parse', '--verify', 'origin/main'],

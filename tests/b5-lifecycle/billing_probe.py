@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT / 'tests/account-lifecycle'))
 from webhook_persistence_probe import WebhookProbe, PRIVATE
 from live_probe import HarnessFailure, FINANCE_TABLES
 from write_harness_guard import _psql_command, _psql_env
+import candidate_surface as surface
 
 WEBHOOK = ('_webhook_persistence_01.sql', '_webhook_bootstrap_01.sql', '_webhook_errors_01.sql')
 
@@ -83,7 +84,7 @@ def candidate_source(root=ROOT):
     ledger = json.loads((root / 'tests/g01-acceptance/candidate-63-source.json').read_text())['migration_ledger']
     b50 = sorted(json.loads((root / 'tests/g01-acceptance/integrated-b-source.json').read_text())['integrated_migrations'])
     disk = sorted((root / 'supabase/migrations').glob('*.sql'))
-    exact = (len(ledger) == 63 and [x['path'] for x in ledger] == ['supabase/migrations/' + p.name for p in disk]
+    exact = (len(ledger) == surface.CANDIDATE and [x['path'] for x in ledger] == ['supabase/migrations/' + p.name for p in disk]
              and all(blob(p.read_bytes()) == x['sha'] for p, x in zip(disk, ledger))
              and [x['path'] for x in ledger if x['path'] in set(b50)] == b50
              and all(b50[47 + i].endswith(s) for i, s in enumerate(WEBHOOK)))

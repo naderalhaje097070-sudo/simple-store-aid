@@ -39,5 +39,38 @@ There is one reader, `src/lib/read-all.ts`; every list uses it.
 - `tests/read-limit/broken.mjs`: 13 broken copies. Each must fail the tests that are named for it.
 - Workflows: the unit part runs in Quality, the browser part in the stack job of Day close. No existing step, test or limit was removed or relaxed.
 
+## Results
+Measured on the tested commit (see the receipt of the package), local PostgreSQL 17.6 and PostgREST with `max_rows = 1000`. The shop has 400 collected today and 300 of open debts, whatever its size.
+
+| Rows in each list | Before: collected, debts | After: collected, debts | Requests per list, after |
+|---|---|---|---|
+| 999 | 400, 300 | 400, 300 | 1 |
+| 1000 | 400, 300 | 400, 300 | 1 |
+| 1001 | **390, 240** | 400, 300 | 3 |
+| 2500 | **0, 0** | 400, 300 | 4 |
+
+- Before: 0 of 13 scenarios pass. At 999 and 1000 rows only "آخر الفواتير" is wrong. From 1001 rows on, the oldest customer and product are missing too. The figures looked final; there was no warning.
+- After: 13 of 13, and 10 of 10 broken pages are caught. The phone, SQL and the saved day report agree.
+- The saved day report was right before the change too. The server computes it. The preview above the button was wrong: at 2500 rows it said 0, 0, 0.
+- Time until the figures were complete, in the lab: 2500 rows, 2.0 s before and 3.0 s after; up to 1000 rows, no difference that can be told from noise.
+- Unit tests: 154 pass, 140 before and 14 new.
+- Finance: the nine jobs pass, each in its last run (see below), and the restore check with its 108 checks.
+- Day close: the SQL contract, the fence, the rollback, the broken SQL copies and the role pass; the real page passes 34 of 34 across one real midnight; the verdict passes. The long lists ran inside this job too, in the order of the workflow: 23 of 23.
+- Three of the nine finance jobs of the local lab stopped at first, before they reached any product code: the first synthetic sign-up got 502. After a database reset, Auth and Storage had swapped their addresses, and the local gateway kept the old ones. They were run again after a restart of the gateway. The receipt has all runs.
+
+## What went wrong on the way
+- The first version of the check asked for whole invoices with their lines. It took about 200 ms on the server; it now asks for three columns and takes about 10 ms.
+- Two broken copies were not caught by the browser at first. In one, the check after the pages hid the fault, so that copy now has both parts removed. In the other, the scenario stopped for a reason that is not a finding, so it now looks for the "not complete" notice first.
+- The first unit file used `node:test`. When two such files run in one `bun test` (1.2.14), the tests of one of them vanish without an error: 145 instead of 154. The new file uses `bun:test`. **This corrects the cause recorded for VERCEL-ENV-FENCE-01**, which named a top-level `await`. A second `node:test` file would bring it back; nothing guards against that yet.
+
+## For the reviewer
+- Merging with ONBOARD-FIRST-LOGIN-01, AUTH-SSR-FORM-01 or LOVABLE-BUILD-TARGET-01 conflicts in the record files and in the generated `candidate-63-source.json`, and with ONBOARD also in `day-close.yml`. No product file of this change conflicts with them. Regenerate the manifest after each merge and test the result again.
+- `src/lib/db.ts` is on the list of financial files, so the release gate asks for the owner's approval of the exact commit.
+
+## Before a release
+- GitHub CI on the exact commit.
+- One look at the real site: the answer to a list request must carry `Content-Range` with a total. Without it, the page refuses to show figures instead of showing wrong ones.
+- How many rows the largest real shop has. This was not looked up; production was not contacted.
+
 ## Rollback
 Revert the commits. No data step and no setting to undo.

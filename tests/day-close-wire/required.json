@@ -511,5 +511,93 @@
     "passed": true
    }
   }
+ },
+ "first-login": {
+  "first-login.json": {
+   "server": "postgresql",
+   "facts": {
+    "clock": "real"
+   },
+   "lists": [
+    {
+     "key": "results",
+     "name": "name",
+     "passed": "passed",
+     "cases": [
+      "first sign-in, phone 1",
+      "first sign-in, phone 2",
+      "first sign-in, phone 3",
+      "first sign-in, phone 4",
+      "first sign-in, phone 5",
+      "first sign-in, phone 6",
+      "first sign-in, phone 7",
+      "first sign-in, phone 8",
+      "first sign-in, phone 9",
+      "first sign-in, phone 10",
+      "first sign-in, desktop 1",
+      "first sign-in, desktop 2",
+      "first sign-in, desktop 3",
+      "first sign-in, desktop 4",
+      "first sign-in, desktop 5",
+      "first sign-in, desktop 6",
+      "first sign-in, desktop 7",
+      "first sign-in, desktop 8",
+      "first sign-in, desktop 9",
+      "first sign-in, desktop 10",
+      "an owner signs in to the one store, phone",
+      "an owner signs in to the one store, desktop",
+      "an owner who opens the create page is taken to the store",
+      "owner, user check: 503",
+      "owner, user check: disconnected",
+      "owner, user check: silent",
+      "owner, store read: 503",
+      "owner, store read: disconnected",
+      "owner, store read: silent",
+      "owner, store read: hidden",
+      "an owner on the create page while reads fail is not offered to create",
+      "a slow read shows loading, never the form",
+      "a new person whose first read fails gets the form after a retry",
+      "create, user check: 503",
+      "create, user check: disconnected",
+      "create, user check: silent",
+      "create, store read: 503",
+      "create, store read: disconnected",
+      "create, store read: silent",
+      "create, owned stores read: 503",
+      "create, owned stores read: disconnected",
+      "create, owned stores read: silent",
+      "nothing is created while the reads of a press are still running",
+      "two presses in one tick send one create",
+      "the answer of a create is lost: the next press finds the store",
+      "a refused create is said so and a new press creates one store",
+      "a form left open in another tab finds the store created meanwhile",
+      "an owned store the profile does not point to is linked",
+      "linking an owned store fails: said so, nothing created",
+      "unchanged: an administrator without a store opens the platform page",
+      "unchanged: others are refused on the platform page",
+      "unchanged: without a session every page leads to sign-in",
+      "unchanged: a refused session leads to sign-in"
+     ]
+    },
+    {
+     "key": "broken",
+     "name": "broken",
+     "passed": "caught",
+     "cases": [
+      "decides_by_the_address",
+      "remembers_no_store_after_creating",
+      "layout_takes_a_failure_for_no_store",
+      "failed_reads_count_as_answers",
+      "a_hidden_profile_is_no_store",
+      "waits_forever",
+      "a_server_in_trouble_means_signed_out",
+      "creates_without_reading_the_profile_again",
+      "creates_without_looking_for_an_owned_store",
+      "says_nothing_when_linking_fails",
+      "two_presses_run_twice"
+     ]
+    }
+   ]
+  }
  }
 }

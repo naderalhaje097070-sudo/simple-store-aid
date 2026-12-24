@@ -446,7 +446,7 @@
   },
   {
    "path": ".github/workflows/day-close.yml",
-   "sha": "ac46f3033a3cf1d13d1299b13739e4d84e2378e1",
+   "sha": "2b858b46badfadae2c3efbf099d874a7d19d407e",
    "mode": "100644"
   },
   {
@@ -1415,6 +1415,11 @@
    "mode": "100644"
   },
   {
+   "path": "src/lib/store-membership.ts",
+   "sha": "ff7025b58d70efbf209d0645539219babe5ec73d",
+   "mode": "100644"
+  },
+  {
    "path": "src/lib/subscription-webhook.server.ts",
    "sha": "9333457594afe25d90ce2d63bdc4f2c7db000fb3",
    "mode": "100644"
@@ -1471,7 +1476,7 @@
   },
   {
    "path": "src/routes/_authenticated/onboarding.tsx",
-   "sha": "bb89aa6d939d5d0316eb6dd4d31c59596896477c",
+   "sha": "5b27da34a147f1e5673712ed9b97635d612ddca8",
    "mode": "100644"
   },
   {
@@ -1481,7 +1486,7 @@
   },
   {
    "path": "src/routes/_authenticated/route.tsx",
-   "sha": "0eb206f28305c00fa0f9722cdfb7185e88673f1c",
+   "sha": "41805511441805f121149c54dce464aafa2ce68f",
    "mode": "100644"
   },
   {
@@ -2931,7 +2936,7 @@
   },
   {
    "path": "tests/day-close-wire/required.json",
-   "sha": "904f617c42aa46999f351d6077d8029c7749b06f",
+   "sha": "b34afe864932301b48ae979041c1b44f57d4fbc9",
    "mode": "100644"
   },
   {
@@ -2941,7 +2946,7 @@
   },
   {
    "path": "tests/day-close-wire/test_verdict.py",
-   "sha": "0c406619ba059391f8953818cd53819f0556d5c1",
+   "sha": "773303ab63101dac6c5376464a79cab49576d71a",
    "mode": "100644"
   },
   {
@@ -2993,6 +2998,21 @@
    "path": "tests/financial-rules/run.sh",
    "sha": "47553eedbd86c8d4984b59ac5287220d141931e2",
    "mode": "100755"
+  },
+  {
+   "path": "tests/first-login/browser.py",
+   "sha": "1a8eaaa93d67bc755d592d22a7303d937050ff6b",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/first-login/build.mjs",
+   "sha": "aa1fd79c9677dd816bf40ec5e4959ae34364ddbb",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/first-login/serve.mjs",
+   "sha": "ec99503074e465e6f959ce60d95d7205df06ced3",
+   "mode": "100644"
   },
   {
    "path": "tests/g0-babel/contracts.test.cjs",

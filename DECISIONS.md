@@ -1,3 +1,14 @@
+## 2026-12-24 — ONBOARD-FIRST-LOGIN-01: "not known" is its own answer
+
+The coordinator's direction in the Claude session; local only.
+- **Decided:** a read that failed is never read as "no store". It is said to the person, with a retry button.
+- **Decided:** one helper holds the rule for both screens, since two copies had the same defect.
+- **Decided:** a create follows only on fresh answers from the same press.
+- **Decided:** the browser test runs in the existing job `day-close-stack` and under its verdict, not in a new workflow.
+- **Not decided here:** an atomic create on the server, several stores for one owner, the push, the merge.
+
+---
+
 ## 2026-12-24 — VERCEL-ENV-FENCE-01: what Vercel says about itself decides
 
 The coordinator's direction in the Claude session; local only.

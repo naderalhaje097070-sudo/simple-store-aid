@@ -9,6 +9,7 @@ import { renderErrorPage } from "./lib/error-page";
 import { boundMcpRequest } from "./lib/mcp/request-boundary";
 
 declare const __MONGEZZ_BUILD_DEPLOY_TARGET__: string;
+declare const __MONGEZZ_BUILD_VERCEL_ENV__: string | undefined;
 declare const __MONGEZZ_BUILD_SUPABASE_URL__: string;
 declare const __MONGEZZ_BUILD_SUPABASE_PUBLISHABLE_KEY__: string;
 declare const __MONGEZZ_BUILD_SUPABASE_PROJECT_ID__: string;
@@ -26,13 +27,20 @@ const SERVER_ENV_KEYS = [
   "SUPABASE_PUBLISHABLE_KEY",
   "SUPABASE_PROJECT_ID",
   "SUPABASE_SERVICE_ROLE_KEY",
+  "VERCEL",
+  "VERCEL_ENV",
 ] as const;
+
+// Empty or not baked means "not built on Vercel", and such a bundle is refused on Vercel.
+const BUILD_VERCEL_ENV =
+  typeof __MONGEZZ_BUILD_VERCEL_ENV__ === "string" ? __MONGEZZ_BUILD_VERCEL_ENV__ : "";
 
 const BAKED_BUILD_ENV = Object.freeze({
   MONGEZZ_DEPLOY_TARGET: __MONGEZZ_BUILD_DEPLOY_TARGET__,
   VITE_SUPABASE_URL: __MONGEZZ_BUILD_SUPABASE_URL__,
   VITE_SUPABASE_PUBLISHABLE_KEY: __MONGEZZ_BUILD_SUPABASE_PUBLISHABLE_KEY__,
   VITE_SUPABASE_PROJECT_ID: __MONGEZZ_BUILD_SUPABASE_PROJECT_ID__,
+  ...(BUILD_VERCEL_ENV ? { VERCEL_ENV: BUILD_VERCEL_ENV } : {}),
 });
 
 let serverEntryPromise: Promise<ServerEntry> | undefined;

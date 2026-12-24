@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { runMatrix } from "./vercel-fence";
 
 // Execute the real server wrapper with a stub application entry. No database,
 // browser, or production request is made by this integration probe.
@@ -95,3 +96,11 @@ try {
   }
   await rm(directory, { recursive: true, force: true });
 }
+
+// The same wrapper under Vercel's variables. The exact counts keep a lost case from passing.
+const fence = await runMatrix(process.cwd());
+const counts = fence.summary.map((s) => `${s.kind} ${s.cases}/${s.accepted}/${s.violations}`);
+if (counts.join(", ") !== "build 120/6/0, runtime 600/6/0, non_vercel 7/7/0, edge 94/7/0") {
+  throw new Error(`Vercel fence failed (cases/accepted/violations): ${counts.join(", ")}`);
+}
+console.log(`SEC_ENV_VERCEL_FENCE_GREEN: ${counts.join(", ")} (cases/accepted/violations)`);

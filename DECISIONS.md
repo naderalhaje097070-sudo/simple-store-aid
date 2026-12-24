@@ -1,3 +1,14 @@
+## 2026-12-24 — READ-LIMIT-01: whole or not at all
+
+The coordinator's direction in the Claude session, on the owner's request; local only.
+- **Decided:** the limit of the server stays. The page reads several pages and does not assume how large they are.
+- **Decided:** a page starts after the last row (`created_at`, `id`), not at a row number, so new rows cannot shift it.
+- **Decided:** a list of several pages is compared with the server before it is used. If it kept changing, the page says that it is not complete. It does not show the part.
+- **Decided:** couriers use the same reader, although they were not named in the order. It costs nothing and leaves no list with the old way.
+- **Not decided here:** sums from the server for very large shops, the push, the merge.
+
+---
+
 ## 2026-12-24 — VERCEL-ENV-FENCE-01: what Vercel says about itself decides
 
 The coordinator's direction in the Claude session; local only.

@@ -446,7 +446,7 @@
   },
   {
    "path": ".github/workflows/day-close.yml",
-   "sha": "ac46f3033a3cf1d13d1299b13739e4d84e2378e1",
+   "sha": "6690ce3c00aff496f70c8c48167e5e8794194c81",
    "mode": "100644"
   },
   {
@@ -576,7 +576,7 @@
   },
   {
    "path": ".github/workflows/quality.yml",
-   "sha": "0730862c39917c9fde932a2f7e633933a645c3f5",
+   "sha": "10164bdde2629b6e75d55eac2b508a90fbcd1216",
    "mode": "100644"
   },
   {
@@ -1126,7 +1126,7 @@
   },
   {
    "path": "src/features/home/HomeScreen.tsx",
-   "sha": "9f37278a10607613843c89e0ea8939c5c0da13c7",
+   "sha": "9f66f8b4e683c28f10624442493cef1bf1546478",
    "mode": "100644"
   },
   {
@@ -1207,6 +1207,11 @@
   {
    "path": "src/features/shared/FinancialReadBoundary.tsx",
    "sha": "380c76602ab39604fb739dfb73b4974466d4afa1",
+   "mode": "100644"
+  },
+  {
+   "path": "src/features/shared/ListReadNotice.tsx",
+   "sha": "e674931bb36283f0f4147df04c3acf1f11373804",
    "mode": "100644"
   },
   {
@@ -1336,7 +1341,7 @@
   },
   {
    "path": "src/lib/db.ts",
-   "sha": "c74d7ef134bc35396fabd1365fa1e4bd3445aefa",
+   "sha": "17d6e1a648738d683de2264f0b673cc13f21a584",
    "mode": "100644"
   },
   {
@@ -1410,6 +1415,11 @@
    "mode": "100644"
   },
   {
+   "path": "src/lib/read-all.ts",
+   "sha": "8c9450aaef3063095decee03917c345824de3005",
+   "mode": "100644"
+  },
+  {
    "path": "src/lib/sale-operation.ts",
    "sha": "b59b186cac80b59aa714dee6a2e2bf63e8647e35",
    "mode": "100644"
@@ -1461,7 +1471,7 @@
   },
   {
    "path": "src/routes/_authenticated/app.tsx",
-   "sha": "89a8230079971010b7ccd3896540622b2527fc6b",
+   "sha": "04f3190717a83a14bf9fd262c4fe093dd19bf662",
    "mode": "100644"
   },
   {
@@ -3235,6 +3245,16 @@
    "mode": "100644"
   },
   {
+   "path": "tests/read-limit/broken.mjs",
+   "sha": "c705bf0d561a893afa4270a9d4027d1615bad206",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/read-limit/browser.py",
+   "sha": "d417477cdc5f860b63e0ef929b7bec24c202f26f",
+   "mode": "100644"
+  },
+  {
    "path": "tests/release/collect_evidence.sh",
    "sha": "90f64511ff3f4534a1e39ef2b72e29582a101362",
    "mode": "100755"
@@ -3502,6 +3522,11 @@
   {
    "path": "tests/unit/mcp-request-boundary.test.ts",
    "sha": "224282f9d5946c52e8b437aea6ab5563e4945274",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/unit/read-all.test.ts",
+   "sha": "1fafd60bdf4803cdcfb9a5e1ebdc0b9aa4b058b4",
    "mode": "100644"
   },
   {

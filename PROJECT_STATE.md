@@ -1,3 +1,14 @@
+## READ-LIMIT-01 — a long list is read whole, or it is not shown as a number (local branch, awaiting independent review), 2026-12-24
+
+- **State before:** integration `c95e22c`. The page read each list with one request. Above the row limit of the API (1000 by default) the oldest invoices, customers and products and the newest payments and expenses vanished without a warning. With 2500 rows a phone showed 0 collected and 0 debts instead of 400 and 300.
+- **Change:** one shared reader, `src/lib/read-all.ts`, reads every list page by page in a fixed order and checks it against the server. A list that cannot be read whole is an error on the screen, never a figure. "آخر الفواتير" shows the newest three; it showed the oldest. A failed read of products, customers or couriers is said on the screen. Contract, limits and results: `changes/read-limit-01/INTAKE.md`.
+- **Unchanged:** money formulas, database, migrations, permissions, the limit of the server, dependencies, AUTH, ONBOARD and BUILD work, every existing branch.
+- **Not verified:** GitHub CI on this commit, production and its real row limit. Publish and Pilot stay on HOLD.
+- **Next:** an independent review (Gemini), then the owner decides on the push.
+- **Rollback:** drop the branch, or revert the commits; no data step.
+
+---
+
 ## VERCEL-ENV-FENCE-01 — a Vercel build and its runtime must belong to the same environment (local branch, awaiting independent review), 2026-12-24
 
 - **State before:** pull request 118 is merged into integration as `8de2d95`. The coordinator relayed an independent PASS of the B5 gate on it (Gemini). `main` stays at `249323d`.

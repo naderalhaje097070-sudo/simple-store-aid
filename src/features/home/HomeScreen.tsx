@@ -37,7 +37,7 @@ export function HomeScreen(p: AppCtx) {
     await supabase.auth.signOut();
     window.location.href = "/auth";
   };
-  const recent = invoices.slice(-3).reverse();
+  const recent = invoices.slice(0, 3); // newest first
 
   // Status: needs attention if there are debt/custody alerts, otherwise ok
   const status: "good" | "ok" | "attention" = alerts.some((a: AppAlert) => a.tone === "debt")

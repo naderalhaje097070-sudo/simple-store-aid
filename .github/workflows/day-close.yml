@@ -113,6 +113,7 @@ jobs:
         run: |
           node tests/c5-journey/build.mjs /tmp/day-close-pages/main
           node tests/day-close-wire/broken.mjs /tmp/day-close-pages/broken
+          node tests/read-limit/broken.mjs /tmp/day-close-pages/read-limit
       - name: Pinned browser and tools
         run: |
           sudo apt-get update -qq
@@ -213,6 +214,14 @@ jobs:
           node tests/release/types-match.cjs "$RUNNER_TEMP/generated-types.ts" "$RUNNER_TEMP/types-match.json"
       - name: The emergency rollback, broken SQL copies and the platform role
         run: '"$RUNNER_TEMP/sql-lab" --only rollback,negative,fence_negative,role'
+      - name: Long lists, on the same page and stack (READ-LIMIT-01)
+        # 999 to 2500 rows behind the row limit of the API, changes and failures during a read, broken copies.
+        # Decided by its own exit code, not by the verdict below.
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/as-tester" tests/read-limit/browser.py --bundle /tmp/day-close-pages/main --broken /tmp/day-close-pages/read-limit 2> "$RUNNER_TEMP/read-limit-private.log" \
+            | grep --line-buffered -E '^(PASS|FAIL|CAUGHT|MISSED|read-limit)'
       - name: The real page and its broken copies, across one real midnight
         shell: bash
         run: |

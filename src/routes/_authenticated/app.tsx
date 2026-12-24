@@ -180,6 +180,7 @@ import {
   type DayCloseInput,
 } from "@/lib/day-close-operation";
 import { DayCloseRecovery } from "@/features/day-close/DayCloseRecovery";
+import { ListReadNotice } from "@/features/shared/ListReadNotice";
 import { useDayCloseAttempt } from "@/features/day-close/useDayCloseAttempt";
 import { TopBar } from "@/features/layout/TopBar";
 import { BottomNav } from "@/features/layout/BottomNav";
@@ -233,9 +234,12 @@ type PaymentSheetProps = Pick<AppScreenContext, "customers" | "couriers" | "addC
 function MongezzApp() {
   const tenantQuery = useTenantId();
   const { data: tenantId } = tenantQuery;
-  const { data: dbProducts } = useProducts(tenantId);
-  const { data: dbCustomers, isLoading: customersLoading } = useCustomers(tenantId);
-  const { data: dbCouriers } = useCouriers(tenantId);
+  const productsQuery = useProducts(tenantId);
+  const { data: dbProducts } = productsQuery;
+  const customersQuery = useCustomers(tenantId);
+  const { data: dbCustomers, isLoading: customersLoading } = customersQuery;
+  const couriersQuery = useCouriers(tenantId);
+  const { data: dbCouriers } = couriersQuery;
   const invoicesQuery = useInvoices(tenantId);
   const { data: dbInvoices } = invoicesQuery;
   const paymentsQuery = usePayments(tenantId);
@@ -295,6 +299,15 @@ function MongezzApp() {
       tenantSettingsQuery.refetch(),
       dayClosesQuery.refetch(),
     ]);
+  };
+  const retryLists = async () => {
+    if (!tenantId || tenantQuery.isError) await tenantQuery.refetch();
+    else
+      await Promise.allSettled([
+        productsQuery.refetch(),
+        customersQuery.refetch(),
+        couriersQuery.refetch(),
+      ]);
   };
 
   const [screen, setScreen] = useState<Screen>("home");
@@ -798,6 +811,26 @@ function MongezzApp() {
               onApprove={closeAttempt.approveRetry}
               onAcknowledge={() => void closeAttempt.acknowledge()}
               onOpen={() => go("day_close")}
+            />
+            <ListReadNotice
+              lists={[
+                {
+                  name: "المنتجات",
+                  read: financialReadState(productsQuery, !!tenantId, tenantQuery.isError),
+                  shown: ["inventory", "sale", "sale_quick"].includes(screen),
+                },
+                {
+                  name: "العملاء",
+                  read: financialReadState(customersQuery, !!tenantId, tenantQuery.isError),
+                  shown: ["customers", "sale"].includes(screen),
+                },
+                {
+                  name: "المندوبين",
+                  read: financialReadState(couriersQuery, !!tenantId, tenantQuery.isError),
+                  shown: ["couriers", "sale"].includes(screen),
+                },
+              ]}
+              onRetry={retryLists}
             />
             {screen === "home" && <HomeScreen {...ctx} />}
             {screen === "invoices" &&

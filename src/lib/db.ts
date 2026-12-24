@@ -29,6 +29,7 @@ import {
 } from "@/lib/sale-operation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { readAll } from "@/lib/read-all";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/integrations/supabase/types";
 
@@ -300,13 +301,20 @@ export function useProducts(tenantId: string | null | undefined) {
   return useQuery({
     queryKey: ["products", tenantId],
     enabled: !!tenantId,
-    queryFn: async (): Promise<DBProduct[]> => {
-      const { data, error } = await supabase
-        .from("products")
-        .select("id,name,price,cost,stock,sku,category,is_active,is_discount")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return (data ?? []).map((r) => ({
+    queryFn: async ({ signal }): Promise<DBProduct[]> => {
+      const rows = await readAll({
+        query: () =>
+          supabase
+            .from("products")
+            .select(
+              "id,name,price,cost,stock,sku,category,is_active,is_discount,created_at,updated_at",
+              { count: "exact" },
+            ),
+        newestFirst: true,
+        changed: "updated_at",
+        signal,
+      });
+      return rows.map((r) => ({
         id: r.id,
         name: r.name,
         price: Number(r.price),
@@ -420,13 +428,17 @@ export function useCustomers(tenantId: string | null | undefined) {
   return useQuery({
     queryKey: ["customers", tenantId],
     enabled: !!tenantId,
-    queryFn: async (): Promise<DBCustomer[]> => {
-      const { data, error } = await supabase
-        .from("customers")
-        .select("id,name,phone")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return (data ?? []).map((r) => ({
+    queryFn: async ({ signal }): Promise<DBCustomer[]> => {
+      const rows = await readAll({
+        query: () =>
+          supabase
+            .from("customers")
+            .select("id,name,phone,created_at,updated_at", { count: "exact" }),
+        newestFirst: true,
+        changed: "updated_at",
+        signal,
+      });
+      return rows.map((r) => ({
         id: r.id,
         name: r.name,
         phone: r.phone ?? undefined,
@@ -463,14 +475,18 @@ export function useCouriers(tenantId: string | null | undefined) {
   return useQuery({
     queryKey: ["couriers", tenantId],
     enabled: !!tenantId,
-    queryFn: async (): Promise<DBCourier[]> => {
-      const { data, error } = await supabase
-        .from("couriers")
-        .select("id,name,phone")
-        .eq("is_active", true)
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return (data ?? []).map((r) => ({
+    queryFn: async ({ signal }): Promise<DBCourier[]> => {
+      const rows = await readAll({
+        query: () =>
+          supabase
+            .from("couriers")
+            .select("id,name,phone,created_at,updated_at", { count: "exact" })
+            .eq("is_active", true),
+        newestFirst: true,
+        changed: "updated_at",
+        signal,
+      });
+      return rows.map((r) => ({
         id: r.id,
         name: r.name,
         phone: r.phone ?? undefined,
@@ -530,15 +546,35 @@ export function useInvoices(tenantId: string | null | undefined) {
   return useQuery({
     queryKey: ["invoices", tenantId],
     enabled: !!tenantId,
-    queryFn: async (): Promise<DBInvoice[]> => {
-      const { data, error } = await supabase
-        .from("orders")
-        .select(
-          "id,number,tenant_number,total,paid,customer_id,status,delivery,courier_id,courier_state,collected_by_courier,created_at,order_items(product_id,name,qty,unit_price,unit_cost)",
-        )
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return (data ?? []).map((r) => ({
+    queryFn: async ({ signal }): Promise<DBInvoice[]> => {
+      const rows = await readAll({
+        query: () =>
+          supabase
+            .from("orders")
+            .select(
+              "id,number,tenant_number,total,paid,customer_id,status,delivery,courier_id,courier_state,collected_by_courier,created_at,updated_at,order_items(product_id,name,qty,unit_price,unit_cost),lines:order_items(count)",
+              { count: "exact" },
+            ),
+        newestFirst: true,
+        changed: "updated_at",
+        signal,
+      });
+      // The row limit also cuts the lines inside an invoice; those are then read as a list.
+      for (const r of rows)
+        if (r.order_items.length !== r.lines[0]?.count)
+          r.order_items = await readAll({
+            query: () =>
+              supabase
+                .from("order_items")
+                .select("id,created_at,product_id,name,qty,unit_price,unit_cost", {
+                  count: "exact",
+                })
+                .eq("order_id", r.id),
+            newestFirst: false,
+            changed: "created_at",
+            signal,
+          });
+      return rows.map((r) => ({
         id: r.id,
         number: String(r.tenant_number ?? r.number),
         total: Number(r.total),
@@ -581,15 +617,20 @@ export function usePayments(tenantId: string | null | undefined) {
   return useQuery({
     queryKey: ["payments", tenantId],
     enabled: !!tenantId,
-    queryFn: async (): Promise<DBPayment[]> => {
-      const { data, error } = await supabase
-        .from("payments")
-        .select(
-          "id,kind,method,amount,order_id,customer_id,courier_id,created_at,orders(number,tenant_number)",
-        )
-        .order("created_at", { ascending: true });
-      if (error) throw error;
-      return (data ?? []).map((r): DBPayment => {
+    queryFn: async ({ signal }): Promise<DBPayment[]> => {
+      const rows = await readAll({
+        query: () =>
+          supabase
+            .from("payments")
+            .select(
+              "id,kind,method,amount,order_id,customer_id,courier_id,created_at,orders(number,tenant_number)",
+              { count: "exact" },
+            ),
+        newestFirst: false,
+        changed: "created_at",
+        signal,
+      });
+      return rows.map((r): DBPayment => {
         const kind = r.kind === "courier_settlement" ? "settlement" : r.kind;
         const method = r.kind === "courier_settlement" ? "settlement" : r.method;
         const tnum = r.orders?.tenant_number ?? r.orders?.number;
@@ -625,13 +666,17 @@ export function useExpenses(tenantId: string | null | undefined) {
   return useQuery({
     queryKey: ["expenses", tenantId],
     enabled: !!tenantId,
-    queryFn: async (): Promise<DBExpense[]> => {
-      const { data, error } = await supabase
-        .from("expenses")
-        .select("id,type,amount,method,note,created_at")
-        .order("created_at", { ascending: true });
-      if (error) throw error;
-      return (data ?? []).map((r) => ({
+    queryFn: async ({ signal }): Promise<DBExpense[]> => {
+      const rows = await readAll({
+        query: () =>
+          supabase
+            .from("expenses")
+            .select("id,type,amount,method,note,created_at", { count: "exact" }),
+        newestFirst: false,
+        changed: "created_at",
+        signal,
+      });
+      return rows.map((r) => ({
         id: r.id,
         type: r.type,
         amount: Number(r.amount),

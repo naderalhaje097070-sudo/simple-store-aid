@@ -1,3 +1,15 @@
+## 2026-12-24 — AUTH-SSR-FORM-01: closed until the script runs
+
+The coordinator's direction in the Claude session; local only.
+- **Decided:** the form waits for its script. If the script never comes nobody can sign in, and the page says why.
+- **Decided:** two independent protections, disabled fields and fields without a name. Password managers get `autocomplete` hints instead.
+- **Decided:** no `method="post"`: the password would reach the app's server.
+- **Decided:** the console gets the code of an Auth error, not its text.
+- **Decided:** the test runs in the existing `quality` job without a database; its results never contain a typed value.
+- **Not decided here:** the push, the merge, what to do about addresses already in histories and logs.
+
+---
+
 ## 2026-12-24 — VERCEL-ENV-FENCE-01: what Vercel says about itself decides
 
 The coordinator's direction in the Claude session; local only.

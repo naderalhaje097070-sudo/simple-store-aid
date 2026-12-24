@@ -1,4 +1,17 @@
-## VERCEL-ENV-FENCE-01 — a Vercel build and its runtime must belong to the same environment (local branch, awaiting independent review), 2026-12-24
+## AUTH-SSR-FORM-01 — what is typed into the sign-in form never leaves in an address (local branch, awaiting independent review), 2026-12-24
+
+- **State before:** VERCEL-ENV-FENCE-01 is merged into integration as `c95e22c` (pull request 119). `main` stays at `249323d`. ONBOARD-FIRST-LOGIN-01 is a separate local branch under independent review; this one does not contain it.
+- **Defect:** submitted before the page's script had loaded, the sign-in form was sent by the browser itself, with the email and the password in the address. A failed sign-in also wrote the whole error to the console.
+- **Change:** the form is disabled until the script runs, and says so; its fields have no name at any time; only the code of an error is logged. A browser test on the Vercel build runs in the existing `quality` job. Contract, results and limits: `changes/auth-ssr-form-01/INTAKE.md`.
+- **Unchanged:** Google sign-in, creating a store, migrations, Auth settings, dependencies, every existing branch.
+- **Not verified:** GitHub CI on this commit, a real Vercel deployment, real password managers, Safari, Firefox, a real phone. Publish and Pilot stay on HOLD.
+- **For the owner:** the file is the same on `main`, so the live site may have the defect. Old addresses in histories and logs are not repaired by this.
+- **Next:** an independent review, then the owner decides on the push.
+- **Rollback:** drop the branch; no data step.
+
+---
+
+## VERCEL-ENV-FENCE-01 — a Vercel build and its runtime must belong to the same environment (as delivered; merged since as `c95e22c`), 2026-12-24
 
 - **State before:** pull request 118 is merged into integration as `8de2d95`. The coordinator relayed an independent PASS of the B5 gate on it (Gemini). `main` stays at `249323d`.
 - **Defect:** the build contract never read `VERCEL_ENV`. A production deployment could be built with the preview target, and a preview build could be started as production.

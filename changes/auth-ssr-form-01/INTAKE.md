@@ -61,3 +61,25 @@ That branch does not change `auth.tsx` or `quality.yml`. Both change the source 
 
 ## Rollback
 Revert the commit. No data step. It brings the defect back.
+
+## Results (2026-12-24, isolated, synthetic data; the author's, not an independent acceptance)
+Tested commit: `8fe4921526e6ee6e3b4693037a0b08ea1ddc646d`. The commit that adds this section changes this file only.
+
+| Check | Base (`c95e22c`, its form) | Tested commit |
+|---|---|---|
+| Submitted before or without the script: a typed value found in the address, the history, the referrer, a request address and the server log | 14 of 14 | 0 of 14 |
+| Refused sign-up: the email found in the console | 2 of 2 | 0 of 2 |
+| All scenarios, Auth answered by the browser, as in CI | 16 of 34 | 34 of 34 |
+| All scenarios, sign-in and sign-up on a disposable local Supabase | not run | 34 of 34 |
+| Broken copies caught | | 6 of 6, in both runs |
+
+- Two of the 18 failures of the base are not a leak: that scenario asks for fields without a name.
+- The runs used a restricted user that can reach only loopback, and the verdict of the CI step: passed. That verdict refused a missing result, a missing, failed or unlisted scenario, a copy that was not caught, other Auth, and results of another commit. The test refused to write a result that contained a typed value.
+- Three more full runs passed 40 of 40 each.
+- **Also passed:** unit 140, typecheck, lint (0 errors; 18 warnings, one more than the base, in the router stub, of a kind it already had), changed-file lint, identity 46, integrated 29, G1 17, B5 contract 22 and inventory, sale identity 18, release gate and its 55 tests, routing 17, verdict 22, refusals 14, upgrade seed 2, `tests/auth-signup` 56, the focused regressions, the server boundary and the financial read page of Quality, the Quality build.
+
+Failed first:
+- The first full run gave 37 of 39: both "JavaScript off" scenarios said the message was missing. It was on the screen; the text search of the test tool skips a `noscript` element. The test now looks at the element itself.
+- In the first run on the base, one sign-in with the right password failed with nothing sent and nothing leaked. The base cannot say when it is ready, so the test most likely typed before the script had run, and the values were wiped. It passed in the second run.
+
+Not run: GitHub CI on this commit, the finance and B5 jobs, a real Vercel deployment, real password managers, Safari, Firefox, a real phone. The local stack ran without `edge-runtime`, and confirms new accounts at once; the message for an account that waits for its confirmation was tested with the answer of the browser.

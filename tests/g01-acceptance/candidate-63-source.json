@@ -326,7 +326,7 @@
  "protected_blobs": [
   {
    "path": ".env.example",
-   "sha": "962d763602e1ecae0200f06b03e3ce9164614d25",
+   "sha": "7e3c22832fe792d74eadc4a96d1cfcec769719da",
    "mode": "100644"
   },
   {
@@ -561,7 +561,7 @@
   },
   {
    "path": ".github/workflows/quality.yml",
-   "sha": "0730862c39917c9fde932a2f7e633933a645c3f5",
+   "sha": "4b1e62168f6a23f98964808d319fdddef3c145b5",
    "mode": "100644"
   },
   {
@@ -631,7 +631,7 @@
   },
   {
    "path": "bun.lock",
-   "sha": "c4898a73c4b8fb8732e6cfe81a214f0e70ce2fc2",
+   "sha": "65cb1c498afb29071ac9a0c536afad53b6888225",
    "mode": "100644"
   },
   {
@@ -672,6 +672,11 @@
   {
    "path": "components.json",
    "sha": "f0817a84e832a693e7a79a911efe0b081bd97e06",
+   "mode": "100644"
+  },
+  {
+   "path": "config/lovable-build-adapter.ts",
+   "sha": "21e2df7764bbbf5d404035353b47871fa226aa65",
    "mode": "100644"
   },
   {
@@ -736,7 +741,7 @@
   },
   {
    "path": "package.json",
-   "sha": "13cde9af7bb3cea70c2b32cb9f1bd80593a3306d",
+   "sha": "6b3a15c8a3ff729b4123307c2f8952f6074087bb",
    "mode": "100644"
   },
   {
@@ -1266,12 +1271,12 @@
   },
   {
    "path": "src/integrations/supabase/previewAuthStorage.ts",
-   "sha": "5f007b8b30c4507698a5400fd5af1b75e69b1eeb",
+   "sha": "e35385594c50c2ba21ef2e6a33508c6a4b7adca1",
    "mode": "100644"
   },
   {
    "path": "src/integrations/supabase/types.ts",
-   "sha": "230d2081192b5504262978b8538b80056d7b52b0",
+   "sha": "c313d057f72d92f25d2eaea3226d0fef2608d68e",
    "mode": "100644"
   },
   {
@@ -1301,7 +1306,7 @@
   },
   {
    "path": "src/lib/db.ts",
-   "sha": "677e009ba7b133232559288bce3aa29035c1fc8d",
+   "sha": "a11a2205888b50c7079684434713c9014cff305f",
    "mode": "100644"
   },
   {
@@ -1486,7 +1491,7 @@
   },
   {
    "path": "src/server.ts",
-   "sha": "ea3c70442835f259d44466e7d3c9cba7c904327a",
+   "sha": "21ad2d5a50bc14a6ba0c8f0a445803058239222c",
    "mode": "100644"
   },
   {
@@ -3085,6 +3090,16 @@
    "mode": "100644"
   },
   {
+   "path": "tests/gate4/sec-env/lovable-build.mjs",
+   "sha": "9f4d74ff9679f0f21690c2a0de614f699dae0620",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/gate4/sec-env/lovable-runtime.ts",
+   "sha": "92506f94c22a1182677ba21db348a4ca99cbb304",
+   "mode": "100644"
+  },
+  {
    "path": "tests/gate4/sec-env/probe.ts",
    "sha": "992d3fa7cf62047e823818405cb4ca4e081f6d4b",
    "mode": "100644"
@@ -3266,12 +3281,12 @@
   },
   {
    "path": "tests/sec-dep-20261210-glob/graph.py",
-   "sha": "9d5c7722a93d9abc370050fa10bae5e5dfc0e8c7",
+   "sha": "cc75b3b75bcc4b4c396698e8bb4f93bbfdd36484",
    "mode": "100644"
   },
   {
    "path": "tests/sec-dep-20261210-glob/test_graph.py",
-   "sha": "adb46f16bdbcbc5426a3378a60a1400d67973b4d",
+   "sha": "2c340a52f7104c7e5507a05a83b4778adc8037f5",
    "mode": "100644"
   },
   {
@@ -3327,6 +3342,11 @@
   {
    "path": "tests/unit/ip-address-security.test.ts",
    "sha": "ec3f702cfbafa6efa9f1cde03dfba75863a62c49",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/unit/lovable-build-adapter.test.ts",
+   "sha": "9cc35cf19a493a659636737b89f99bf58a3380ae",
    "mode": "100644"
   },
   {
@@ -3386,7 +3406,7 @@
   },
   {
    "path": "vite.config.ts",
-   "sha": "9f86f07d89e56d33ad93cc0ec38b2731a0e158f2",
+   "sha": "4a15d1d41402fef7dccb41b5f78192ba34099821",
    "mode": "100644"
   }
  ]

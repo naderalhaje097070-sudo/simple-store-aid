@@ -1,5 +1,6 @@
 import "./lib/error-capture";
 
+import { completeLovableRuntime } from "../config/lovable-build-adapter";
 import {
   assertSupabaseRuntimeMatchesBuild,
   resolveAndHydrateSupabaseServerConfig,
@@ -12,6 +13,7 @@ declare const __MONGEZZ_BUILD_DEPLOY_TARGET__: string;
 declare const __MONGEZZ_BUILD_SUPABASE_URL__: string;
 declare const __MONGEZZ_BUILD_SUPABASE_PUBLISHABLE_KEY__: string;
 declare const __MONGEZZ_BUILD_SUPABASE_PROJECT_ID__: string;
+declare const __MONGEZZ_BUILD_ON_LOVABLE__: boolean | undefined;
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -36,6 +38,10 @@ const BAKED_BUILD_ENV = Object.freeze({
 });
 
 let serverEntryPromise: Promise<ServerEntry> | undefined;
+
+// Not baked means "not prepared by the Lovable adapter".
+const BUILT_ON_LOVABLE =
+  typeof __MONGEZZ_BUILD_ON_LOVABLE__ === "boolean" && __MONGEZZ_BUILD_ON_LOVABLE__;
 
 function hydrateServerProcessEnv(workerEnv: unknown): void {
   if (!workerEnv || typeof workerEnv !== "object") return;
@@ -62,6 +68,12 @@ function verifyServerEnvironment(workerEnv: unknown): void {
   // allowlisted Supabase/deployment strings into process.env so generated
   // server modules inherit the same runtime source without accepting conflicts.
   hydrateServerProcessEnv(workerEnv);
+
+  // Lovable's runtime can name neither the target nor the project ID. This fills only those two,
+  // for a bundle its adapter built; the URL and the key must still be there and match below.
+  if (BUILT_ON_LOVABLE) {
+    completeLovableRuntime(BAKED_BUILD_ENV.MONGEZZ_DEPLOY_TARGET, process.env);
+  }
 
   // A promoted bundle must run against exactly the public environment identity
   // it was built with. This prevents a production browser/server bundle from

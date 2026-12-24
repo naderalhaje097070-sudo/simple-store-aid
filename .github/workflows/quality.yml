@@ -40,6 +40,10 @@ jobs:
           python tests/test_changed_lint.py "$RUNNER_TEMP/changed-lint"
       - name: Offline server environment boundary
         run: bun tests/gate4/sec-env/server-boundary.ts
+      - name: Lovable adapter, runtime and the two builds Lovable runs
+        run: |
+          bun tests/gate4/sec-env/lovable-runtime.ts
+          node tests/gate4/sec-env/lovable-build.mjs
       - name: Setup Python for browser containment regression
         uses: actions/setup-python@v5
         with:

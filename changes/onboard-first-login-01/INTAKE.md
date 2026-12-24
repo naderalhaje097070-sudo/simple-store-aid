@@ -49,3 +49,27 @@ Revert the commit. No data step.
 ## Found on the way, not changed
 - **The password can end up in the address of the page.** `src/routes/auth.tsx` sends its form by the browser itself if "دخول" is pressed before the script has loaded, as a GET: `/auth?email=…&password=…`. The address can stay in the browser history and in server logs. Shown on the build of the base with the scripts held back; the file is the same on `main` at `249323d`. It needs its own task.
 - Google sign-in answers 404 outside Lovable's hosting (NEXT-LOCAL-01).
+
+## Results (2026-12-24, isolated, synthetic data; the author's, not an independent acceptance)
+Tested commit: `221ed8a3d151804d70ee53278ed308b02ddba28b`. The commit that adds this section changes this file only.
+
+| Check | Base (`c95e22c`, its two screens) | Tested commit |
+|---|---|---|
+| First sign-in without a reload, one store, one owner role: phone | 0 of 10 | 10 of 10 |
+| The same, desktop | 0 of 10 | 10 of 10 |
+| All browser scenarios | 10 of 53 | 53 of 53 |
+| A create after a failed read (user, profile or owned stores; 503, disconnected, silent) | sent in 4 of 9 cases | 0 of 9 |
+| Two presses in one tick | 2 creates | 1 |
+| Broken copies caught by their named scenarios | | 11 of 11 |
+
+- Not every failure of the base is a harmful one: with a failed user check it sent nothing, and some scenarios fail there only because the new texts do not exist. The scenarios for administrators and people without a session pass on both.
+- The run used the restricted user and the three loopback ports of the CI job, and the verdict of that job: passed.
+- **Also passed:** unit 140, typecheck, lint (0 errors), changed-file lint, identity 46, integrated 29, G1 17, B5 contract 22 and inventory, sale identity 18, release gate and its 55 tests, routing 17, verdict 23, refusals 14, upgrade seed 2, the focused regressions, the server boundary and the financial read page of Quality, the Quality build.
+
+Failed first:
+- The first run failed 53 of 53: the page server did not get the variables that the deployment guard wants at run time.
+- The first version of "two presses" did not catch its broken copy: the first create was finished before the second press read. The reads are now held until both presses are in.
+- One sign-in failed because the test typed before the page's script had loaded. That led to the finding on the address above. The test now waits for the script.
+- One of 64 failed on `c32b6cd`, an earlier draft: "a refused session leads to sign-in". It did not come back in 170 repeats of that scenario. The likely cause was found in the lab: several builds in one thread gave the page file names of another build, 182 of 200 requests in a direct test. Each build now has its own thread (0 of 800), and a file of another build fails the scenario and never counts as "caught". Two full runs after that passed 64 of 64. The link to that one failure is an inference.
+
+Not run: GitHub CI on this commit, the whole job `day-close-stack` with its midnight, the finance jobs, the B5 stacks, a real Vercel deployment, Safari or a real phone. The local stack ran without `edge-runtime`, which cannot start here, and Node 22, not the 24 of the job.

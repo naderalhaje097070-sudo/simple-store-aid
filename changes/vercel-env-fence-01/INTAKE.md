@@ -45,3 +45,27 @@ Revert the commit. No data step and no setting to undo.
 ## Follow-ups, not blocking
 - `bun test` 1.2.14 silently drops the tests of a `node:test` file, with exit code 0, when a unit test before it imports a module with a top-level `await`. A first version of the tests here made the nine tests of `tests/unit/day-close-operation.test.ts` disappear so. It was found by counting and is avoided here. Nothing in Quality checks the number of unit tests.
 - The C5 test helper `close()` in `tests/c5-collection/native.py` can fail if a store's midnight falls between its two requests (Graphify, P3, pull request 118; its thread was open when that was merged). Not changed here.
+
+## Results (2026-12-24, isolated, synthetic data; the author's, not an independent acceptance)
+Tested commit: `0d72a44157c03544b98b44016545228d3934a3d1`. The commit that adds this section changes this file only.
+
+| Check | Before (`8de2d95`) | Tested commit |
+|---|---|---|
+| 120 builds | 18 wrong | 0 wrong, 6 accepted |
+| 600 starts of the real server wrapper | 18 wrong | 0 wrong, 6 accepted |
+| 7 configurations without Vercel | 7 accepted | 7 accepted |
+| 94 edge cases: ambiguous values, promotion, other platforms, bindings | 85 wrong | 0 wrong |
+| Real Vite build, Vercel output, production with the preview target | builds and answers 200 | the build stops |
+| Real build for preview, started with `VERCEL_ENV=production` | 200 | 500 |
+
+- **Real builds on the tested commit:** two correct ones build and answer 200 in their own environment; four wrong ones stop. Six wrong starts of the two bundles answer 500, without a reason or a key in the answer.
+- **Outside Vercel, real server:** the B5 job `ssr` passed 42 checks: Cloudflare build, start, sign-in in a browser, refusal of a conflicting runtime. Both builds of the Quality workflow passed and left the tracked files alone.
+- **B5 lifecycle:** fresh 445 checks, upgrade 450, 0 failed.
+- **Finance, nine jobs:** 0 failed: journey 197 and 197, collection 108, 88 and 111, sale 58, 38 and 59, quantity 69; restore and advisors passed.
+- **Also passed:** unit 140 (124 before, 16 new), typecheck, lint (0 errors), SEC-ENV probe and boundary, MCP entry 3, identity 46, integrated 29, G1 17, B5 contract 22, release gate and its 55 tests, sale identity 18, day-close verdict 22 and refusals 14.
+
+Failed first:
+- Finance `sale fresh` stopped at its first request, creating a test user: the local Auth service answered with a server error. The job does not build or start the application. It passed when repeated whole, on the same commit. Three more resets did not show the error again; the cause is not known.
+- The first parallel real builds shared Nitro's work folder in one `node_modules` and mixed their bundles. Each build then got its own folder.
+
+Not run: GitHub CI on this commit, a real Vercel deployment or promotion, the B5 job `billing`, the day-close stack, the workflows G0, B1 and B50 as jobs. `edge-runtime` cannot start here and was left out of the stacks.

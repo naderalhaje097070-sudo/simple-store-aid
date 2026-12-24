@@ -1,8 +1,10 @@
-"""Exact source and rejection checks for the approved glob/minimatch refresh."""
+"""Exact source and rejection checks for the reviewed changes after the #110 head."""
 from datetime import datetime, timezone
+import hashlib
 from pathlib import Path
 import sys
 import unittest
+from unittest import mock
 
 import graph
 
@@ -31,6 +33,23 @@ class Graph(unittest.TestCase):
         mutated[3] = mutated[3].replace('"minimatch@11.0.12"', '"minimatch@11.0.1"')
         with self.assertRaises(ValueError):
             graph.verify(*mutated)
+
+    def test_reject_other_lovable_wrapper(self):
+        """The rules themselves refuse, even if the pinned hash of the changed file is updated with it."""
+        name, old = f'"{graph.LOVABLE}": ', f'"{graph.LOVABLE}@2.28.0"'
+        for index, before, after, message in [
+            (2, name + '"2.28.0"', name + '"2.26.5"', 'Unreviewed package configuration'),
+            (2, name + '"2.28.0"', name + '"^2.28.0"', 'Unreviewed package configuration'),
+            (3, old, f'"{graph.LOVABLE}@2.28.1"', 'Unreviewed resolution'),
+        ]:
+            with self.subTest(after=after):
+                self.assertEqual(args[index].count(before), 1)
+                mutated = list(args)
+                mutated[index] = args[index].replace(before, after)
+                digest = hashlib.sha256(mutated[index].encode()).hexdigest()
+                with mock.patch.dict(graph.EXPECTED, {paths[index - 2]: digest}):
+                    with self.assertRaisesRegex(ValueError, message):
+                        graph.verify(*mutated)
 
     def test_release_age_boundary(self):
         with self.assertRaises(ValueError):

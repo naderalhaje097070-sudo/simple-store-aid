@@ -214,7 +214,7 @@
       "the rights of close_day(text) changed, its body did not, and no other function changed",
       "the rights of day_closes changed and those of no other table or view",
       "the three owner write policies are gone and every other policy is unchanged",
-      "rollback.sql gives back exactly what was there"
+      "the list of old rights in this lab is exactly what the fence took"
      ]
     }
    ]
@@ -260,6 +260,94 @@
       "fence: everyone is refused the old close by the server and nothing is written",
       "fence: everyone is refused a direct write to day closes by the server and no row changes",
       "fence: the owner and the employee read the closes of their own store and no other"
+     ]
+    }
+   ]
+  },
+  "rollback.json": {
+   "server": "postgresql",
+   "facts": {
+    "ok": true
+   },
+   "lists": [
+    {
+     "key": "results",
+     "name": "name",
+     "passed": "passed",
+     "cases": [
+      "the fence is closed at the start and there are day closes",
+      "in a transaction that is not kept: one right is given back and nothing else changes",
+      "in the same transaction no role may insert, update, delete or truncate day closes",
+      "negative control: the same question finds TRUNCATE, DELETE and the orphan policy when they are given",
+      "that transaction left nothing behind",
+      "rollback.sql committed, twice: the same single right and no row changed",
+      "the whole contract passes after the rollback: the old page works and direct writes are refused",
+      "the fence applied again gives exactly the reviewed state and changes no row",
+      "the whole contract passes behind the fence again",
+      "negative control: a rollback without its one grant is caught"
+     ]
+    },
+    {
+     "key": "too_wide",
+     "name": "broken",
+     "passed": "ok",
+     "cases": [
+      "every_old_right",
+      "insert_to_service_role",
+      "update_to_service_role",
+      "delete_to_service_role",
+      "truncate_to_service_role",
+      "delete_to_authenticated",
+      "orphan_delete_policy",
+      "close_to_service_role",
+      "close_to_everyone"
+     ]
+    }
+   ]
+  },
+  "rollback-contract.json": {
+   "server": "server",
+   "facts": {
+    "skipped": []
+   },
+   "lists": [
+    {
+     "key": "results",
+     "name": "name",
+     "passed": "passed",
+     "cases": [
+      "correct date saves one row; money, report and date agree",
+      "same numbers as the old contract on the same shop",
+      "past, future and infinite dates are refused",
+      "NULL and missing dates are refused",
+      "note is optional",
+      "repeating the same day keeps one row and follows new sales",
+      "two devices at once: both told the same day, one row",
+      "old and new contract at once on one day: one row",
+      "lock wait across midnight: old date is refused",
+      "lock wait across midnight: new date is refused, then a new request saves it",
+      "legacy close held across midnight: nothing is written",
+      "late request: the day reviewed before midnight is refused after it",
+      "time zone change during the request cannot move the day",
+      "store time zone decides, not the device or session time zone",
+      "unauthorised callers are refused and write nothing",
+      "roles without the right to execute are refused by the server and write nothing",
+      "owner role removed while waiting for the lock is refused",
+      "stores are isolated from each other",
+      "execute is granted to authenticated only",
+      "sales are not blocked while a close is open",
+      "old contract: same signature, result, access and day",
+      "old contract: anonymous callers are refused by the server",
+      "old sale and collection functions: closed to every client role",
+      "old sale and collection functions: a signed-in owner is refused by the server and nothing is written",
+      "KNOWN EXPOSURE, not fixed: old contract after midnight saves the unreviewed day",
+      "HTTP: save, refusals and two parallel requests",
+      "HTTP: an anonymous caller is refused and writes nothing",
+      "fence: no role but the owner may write day closes, and only one function does",
+      "fence: everyone is refused a direct write to day closes by the server and no row changes",
+      "fence: the owner and the employee read the closes of their own store and no other",
+      "rollback: signed-in users get the old close back and no other role does",
+      "rollback: service_role is refused the old close by the server and nothing is written"
      ]
     }
    ]
@@ -356,7 +444,8 @@
       "the role gained nothing else from the migration",
       "negative control: a default EXECUTE grant would be detected",
       "even then the function refuses a caller who is not a signed-in owner",
-      "role removed, default privileges and function as before"
+      "role removed, default privileges and function as before",
+      "rollback.sql gives the role nothing: it still only reads and is refused the old close"
      ]
     }
    ]

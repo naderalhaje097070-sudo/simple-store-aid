@@ -57,7 +57,27 @@ Measured on the Supabase image 17.6.1.106 at 64 and at 65 migrations.
 - **Audit:** unchanged. The insert trigger still runs under the dated close.
 - **Types:** unchanged. The generator lists functions and tables whatever their rights, so `close_day` stays in `types.ts`; the comparison with the database decides.
 - **Rollout order:** migration 64, page, proof, this migration. Each needs its own approval.
-- **Rollback:** `rollback.sql` beside this file, as a new forward migration with its own approval. The lab proves that it gives back exactly the earlier rights and policies. It opens the old ways again. It does not give `sandbox_exec` anything.
+- **Rollback:** `rollback.sql` beside this file, as a new forward migration with its own approval. See the next section.
+
+## Emergency rollback
+
+For one case: the fence is applied and the live page still calls `close_day(text)`, so no store can close a day.
+
+It gives back **one right**: signed-in users may execute `close_day(text)`. The page of `main` needs no more: it calls that function (`src/lib/db.ts:824`) and otherwise only reads. The function refuses anyone but the owner of the store and writes as its own owner.
+
+| | before the fence | behind the fence | after the rollback |
+|---|---|---|---|
+| `authenticated`: execute `close_day` | yes | no | **yes** |
+| `service_role`: execute `close_day` | yes | no | no |
+| `authenticated`: insert, update on the table | yes | no | no |
+| `service_role`: insert, update, delete, truncate | yes | no | no |
+| `sandbox_exec`: insert | yes | no | no |
+| owner write policies, the delete policy without a right among them | 3 | 0 | 0 |
+
+- **What it opens again:** the old close saves the day the server is in, also when the owner reviewed the day before. The contract shows this case after the rollback. That is the price of an emergency; the dated close keeps working beside it.
+- **Closing again:** a new migration with the text of the fence. The lab applies it after the rollback and gets exactly the reviewed state.
+- **If something else ever needs a direct write,** it is a separate decision. Nothing in this repository does.
+- The comment at the top of migration 65 still says that the rollback "opens the three old ways again". It describes the first, wider version. The reviewed migration is not edited for a comment; this section and `rollback.sql` decide.
 
 ## Tests
 
@@ -66,8 +86,9 @@ Measured on the Supabase image 17.6.1.106 at 64 and at 65 migrations.
 1. **63 migrations:** the old contract.
 2. **64:** everything as before this task, including the two cases that prove the old ways open. They stay, because they are true of that stage.
 3. **65:** comparison of every row, right, policy, trigger and constraint; then the contract behind the fence.
-4. **`fence_negative`:** a copy of the migration without any one of its seven steps stops itself, and so do four other bad starts. Fourteen rights or policies given back one at a time are each caught by the named cases.
-5. **`role`:** `sandbox_exec` as seen in production, before both migrations.
+4. **`rollback`:** `rollback.sql` in a transaction that is not kept, then committed: one right is back, no role may write the table, no row changed. The whole contract then runs as at 64, but with direct writes refused. Nine wider copies, the first version of the file among them, are each caught by the named cases. The fence is applied again and its contract passes.
+5. **`fence_negative`:** a copy of the migration without any one of its seven steps stops itself, and so do four other bad starts. Fourteen rights or policies given back one at a time are each caught by the named cases.
+6. **`role`:** `sandbox_exec` as seen in production, before both migrations; `rollback.sql` gives it nothing.
 
 Refusals go through `authenticator` by SQL and through PostgREST by HTTP. Each needs code `42501` and the exact message of a missing right on that object, so a refusal by row-level security, or an update that merely finds no row, does not count.
 
@@ -81,4 +102,7 @@ Refusals go through `authenticator` by SQL and through PostgREST by HTTP. Each n
 | `tests/account-lifecycle/correction_probe.py` | unchanged: pinned to 43 migrations |
 | `tests/e2e/sale-dashboard-close.py` | unchanged. It cannot run: its cleanup function was dropped in July 2026, so it stops before writing |
 
-**Follow-up after a release:** when `main` itself carries migration 65, the seed of `tests/release/upgrade.py` must close with the date, as was needed for the old sale function in December.
+## Follow-ups, not blocking
+
+- `tests/c5-collection/native.py` `close()` reads the store's date and closes in two requests. If the store's midnight falls between them, the server refuses the old date and the test fails. It cannot pass wrongly and no product code is concerned (Graphify, P3, pull request 118). Not changed here.
+- After a release: when `main` itself carries migration 65, the seed of `tests/release/upgrade.py` must close with the date, as was needed for the old sale function in December.

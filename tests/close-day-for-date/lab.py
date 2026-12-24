@@ -5,7 +5,9 @@
   upgrade   every migration before the dated close, seeded and closed through the existing
             RPCs, then the dated close: nothing old may change; then contract.py
   fence     the same with the fence of LEGACY-DAY-CLOSE-01 as the last step: it may change three
-            things only, no row among them, and rollback.sql must undo exactly those; then contract.py
+            things only, no row among them; then contract.py
+  rollback  rollback.sql behind the fence: it may give back one right, no write on the table, and the
+            old page must work again; then the fence once more. Wider and empty copies must be caught
   negative  contract.py against deliberately broken copies of the new function; each
             broken copy must be caught by the named cases
   fence_negative  copies of the fence with one step missing must stop by themselves and change
@@ -13,8 +15,8 @@
   role      the platform role seen in production (sandbox_exec, with the default privileges
             read there) exists before both migrations: afterwards it can neither close a day nor write one
 
-usage: lab.py OUT --pg-bin DIR [--auth DIR] [--postgrest FILE] [--only clean,upgrade,fence,negative,fence_negative,role]
-       lab.py OUT --stack STATUS.json --only before|after|fence|negative|fence_negative|role
+usage: lab.py OUT --pg-bin DIR [--auth DIR] [--postgrest FILE] [--only clean,upgrade,fence,rollback,negative,fence_negative,role]
+       lab.py OUT --stack STATUS.json --only before|after|fence|rollback|negative|fence_negative|role
 Run as a normal user. Listens on 127.0.0.1 only; everything is removed at the end.
 --auth       directory of a supabase/auth release (binary `auth` and `migrations/`);
              without it a small stand-in auth schema is used.
@@ -27,7 +29,7 @@ Extensions this PostgreSQL does not have are replaced by empty stand-ins, and re
             function, and a snapshot
   after     after the CLI applied the dated close: nothing else changed, then contract.py
   fence     after the CLI applied the fence too: as above, against the snapshot that `after` took
-  negative, fence_negative, role   as above; what was reviewed is put back and compared at the end
+  rollback, negative, fence_negative, role   as above; what was reviewed is put back and compared at the end
 """
 import argparse
 import hashlib
@@ -53,6 +55,20 @@ MIGRATIONS = HERE.parents[1] / 'supabase' / 'migrations'
 NEW = '20261222110000_close_day_for_date_01.sql'
 FENCE = '20261223190000_legacy_day_close_fence_01.sql'
 ROLLBACK = HERE.parents[1] / 'docs' / 'legacy-day-close-01' / 'rollback.sql'
+# What the fence takes away, as it was at 64 migrations; the fence mode proves that this is exact. The tests need it to
+# stand before the fence again. It is not a rollback: rollback.sql gives back much less.
+OLD_RIGHTS = """
+GRANT EXECUTE ON FUNCTION public.close_day(text) TO authenticated, service_role;
+GRANT INSERT, UPDATE ON TABLE public.day_closes TO authenticated;
+GRANT INSERT, UPDATE, DELETE, TRUNCATE ON TABLE public.day_closes TO service_role;
+CREATE POLICY "owners insert day_closes" ON public.day_closes FOR INSERT TO authenticated
+  WITH CHECK (tenant_id = public.current_tenant_id() AND public.has_owner_role(auth.uid(), tenant_id));
+CREATE POLICY "owners update day_closes" ON public.day_closes FOR UPDATE TO authenticated
+  USING (tenant_id = public.current_tenant_id() AND public.has_owner_role(auth.uid(), tenant_id))
+  WITH CHECK (tenant_id = public.current_tenant_id() AND public.has_owner_role(auth.uid(), tenant_id));
+CREATE POLICY "owners delete day_closes" ON public.day_closes FOR DELETE TO authenticated
+  USING (tenant_id = public.current_tenant_id() AND public.has_owner_role(auth.uid(), tenant_id));
+"""
 PORT, REST_PORT = 54322, 54399
 
 AUTH_STUB = """
@@ -140,6 +156,25 @@ GIVEN_BACK = {
     'read_of_every_store': ('CREATE POLICY open_read ON public.day_closes FOR SELECT TO authenticated USING (true);', 'DROP POLICY open_read ON public.day_closes;', [F_TABLE, F_READS]),
     'read_taken_away': (f'REVOKE SELECT {CLOSES} FROM authenticated;', f'GRANT SELECT {CLOSES} TO authenticated;', [F_READS]),
 }
+
+# rollback.sql with one thing too much -> (what, cases that must fail). The first is the file as it was before the review.
+R_FUNCTION = 'rollback: signed-in users get the old close back and no other role does'
+R_SERVICE = 'rollback: service_role is refused the old close by the server and nothing is written'
+TOO_WIDE = {
+    'every_old_right': (OLD_RIGHTS, [F_TABLE, F_WRITES, R_FUNCTION, R_SERVICE]),
+    **{f'{x.lower()}_to_service_role': (right(f'{x} {CLOSES}', 'service_role')[0], [F_TABLE, F_WRITES]) for x in ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE')},
+    'delete_to_authenticated': (right(f'DELETE {CLOSES}', 'authenticated')[0], [F_TABLE, F_WRITES]),
+    'orphan_delete_policy': (f'CREATE POLICY "owners delete day_closes" ON public.day_closes FOR DELETE TO authenticated USING ({OWNER_RULE});', [F_TABLE]),
+    'close_to_service_role': (right(CLOSE, 'service_role')[0], [R_FUNCTION, R_SERVICE]),
+    'close_to_everyone': (right(CLOSE, 'PUBLIC')[0], [R_FUNCTION, R_SERVICE, 'old contract: anonymous callers are refused by the server']),
+}
+# Every role but superusers and the owner that has a right to write day closes, on the table or on a column; and every
+# policy that would let a write through.
+MAY_WRITE = """select coalesce(jsonb_agg(w order by w), '[]') from (
+  select r.rolname || ' ' || x.what w from pg_roles r cross join (values ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE')) x(what), pg_class c
+   where c.oid = 'public.day_closes'::regclass and not r.rolsuper and r.oid <> c.relowner and not pg_has_role(r.oid, c.relowner, 'USAGE') and r.rolname !~ '^pg_'
+     and (has_table_privilege(r.oid, c.oid, x.what) or (x.what in ('INSERT', 'UPDATE') and has_any_column_privilege(r.oid, c.oid, x.what)))
+  union all select 'policy ' || polname from pg_policy where polrelid = 'public.day_closes'::regclass and polpermissive and polcmd <> 'r') s"""
 
 
 # As observed in production in November 2026 (docs/reviews/c6-apply/replica_drift.sql).
@@ -239,10 +274,10 @@ class Lab:
             time.sleep(.1)
         return {'API_URL': f'http://127.0.0.1:{REST_PORT}', 'API_JWT_SECRET': self.secret}
 
-    def contract(self, out, cases=None, fenced=True):
+    def contract(self, out, cases=None, fenced=True, rolled_back=False):
         env = {'PATH': f"{self.a.pg_bin}:{os.environ['PATH']}", 'CI_ISOLATED_SUPABASE': '1', 'PGHOST': '127.0.0.1', 'PGPORT': str(PORT),
                'PGUSER': 'postgres', 'PGDATABASE': 'postgres', **self.start_rest()}
-        r = subprocess.run([sys.executable, '-I', str(HERE / 'contract.py'), str(out), *(['--cases', json.dumps(cases)] if cases else []), *([] if fenced else ['--before-fence'])],
+        r = subprocess.run([sys.executable, '-I', str(HERE / 'contract.py'), str(out), *(['--cases', json.dumps(cases)] if cases else []), *([] if fenced else ['--before-fence']), *(['--rolled-back'] if rolled_back else [])],
                            env=env, capture_output=True, text=True, timeout=240)
         if not out.exists():
             raise RuntimeError('contract.py stopped: ' + r.stderr[-1500:])
@@ -359,7 +394,7 @@ def snapshot(lab):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('out'); p.add_argument('--pg-bin'); p.add_argument('--auth'); p.add_argument('--postgrest'); p.add_argument('--stack')
-    p.add_argument('--only', default='clean,upgrade,fence,negative,fence_negative,role')
+    p.add_argument('--only', default='clean,upgrade,fence,rollback,negative,fence_negative,role')
     a = p.parse_args()
     if bool(a.stack) == bool(a.pg_bin):
         sys.exit('Give either --pg-bin (build a database) or --stack (use a running disposable one).')
@@ -429,7 +464,7 @@ def main():
         else:
             lab.migrate(names[:-1]); lab.contract(out / 'fence-open.json', ['@legacy'], fenced=False)
             before = snapshot(lab); lab.migrate([FENCE])
-        after = snapshot(lab); undone = catalogue(lab, re.sub(r'^(BEGIN|COMMIT);$', '', ROLLBACK.read_text(), flags=re.M))
+        after = snapshot(lab); undone = catalogue(lab, OLD_RIGHTS)
         moved = {k: sorted(n for n in before[k] if before[k][n] != after[k].get(n)) for k in ('functions', 'relations')}
         gone = sorted(p['policyname'] for p in before['policies'] if p not in after['policies'])
         body = [s['functions'].get('close_day(text)', '').split(' ')[0] for s in (before, after)]
@@ -439,18 +474,60 @@ def main():
             'the rights of close_day(text) changed, its body did not, and no other function changed': moved['functions'] == ['close_day(text)'] and body[0] == body[1] != '',
             'the rights of day_closes changed and those of no other table or view': moved['relations'] == ['day_closes'],
             'the three owner write policies are gone and every other policy is unchanged': gone == [f'owners {x} day_closes' for x in ('delete', 'insert', 'update')] and all(p in before['policies'] for p in after['policies']),
-            'rollback.sql gives back exactly what was there': undone == {k: v for k, v in before.items() if k != 'rows'},
+            'the list of old rights in this lab is exactly what the fence took': undone == {k: v for k, v in before.items() if k != 'rows'},
         }
         code, c = lab.contract(out / 'fence-contract.json')
         return {'ok': code == 0 and all(checks.values()), 'summary': counts(c) + f'; {sum(checks.values())}/{len(checks)} comparisons', 'results': [{'name': k, 'passed': v} for k, v in checks.items()],
                 'rows_before': before['rows']}
+
+    def rollback(lab):
+        if not a.stack:   # stores and closes that must survive every step
+            lab.migrate(names); assert lab.contract(out / 'rollback-seed.json', [F_READS])[0] == 0, 'the stores and closes for this mode could not be made'
+        script = ROLLBACK.read_text(); body = re.sub(r'^(BEGIN|COMMIT);$', '', script, flags=re.M)
+        reviewed, old = snapshot(lab), 'close_day(text)'; code_of, _, acl = reviewed['functions'][old].partition(' ')
+        shut = {k: v for k, v in reviewed.items() if k != 'rows'}
+        wanted = {**shut, 'functions': {**shut['functions'], old: code_of + ' {authenticated=X/postgres,postgres=X/postgres}'}}
+
+        def inside(sql, ask):
+            """The answer in a transaction that is never kept."""
+            return json.loads(lab.psql(f'begin; {sql}\n{ask}; rollback;').splitlines()[-1])
+        checks = {
+            'the fence is closed at the start and there are day closes': acl == '{postgres=X/postgres}' and inside('', MAY_WRITE) == [] and not reviewed['rows']['day_closes'].startswith('0 '),
+            'in a transaction that is not kept: one right is given back and nothing else changes': catalogue(lab, body) == wanted,
+            'in the same transaction no role may insert, update, delete or truncate day closes': inside(body, MAY_WRITE) == [],
+            'negative control: the same question finds TRUNCATE, DELETE and the orphan policy when they are given': (
+                [inside(body + TOO_WIDE[x][0], MAY_WRITE) for x in ('truncate_to_service_role', 'delete_to_service_role', 'orphan_delete_policy')]
+                == [['service_role TRUNCATE'], ['service_role DELETE'], ['policy owners delete day_closes']]),
+            'that transaction left nothing behind': snapshot(lab) == reviewed,
+        }
+        lab.psql(script); lab.psql(script)
+        checks['rollback.sql committed, twice: the same single right and no row changed'] = snapshot(lab) == {**wanted, 'rows': reviewed['rows']}
+        code, c = lab.contract(out / 'rollback-contract.json', rolled_back=True)
+        checks['the whole contract passes after the rollback: the old page works and direct writes are refused'] = code == 0 and not c['skipped']
+        rows = []
+        for name, (extra, expected) in TOO_WIDE.items():
+            lab.psql(extra)
+            code, x = lab.contract(out / f'rollback-too-wide-{name}.json', ['@shut', '@rollback', *[n for n in expected if n.startswith('old ')]], rolled_back=True)
+            why = sql_not_caught(expected, code, x)
+            lab.migrate([FENCE]); lab.psql(script); same = catalogue(lab) == wanted   # the fence takes it all away again
+            rows.append({'broken': name, 'exit': code, 'caught_by': [r['name'] for r in x['results'] if not r['passed']], 'expected': expected, 'not_caught': why, 'taken_back': same, 'ok': not why and same})
+        kept = snapshot(lab)['rows']; lab.migrate([FENCE])
+        checks['the fence applied again gives exactly the reviewed state and changes no row'] = snapshot(lab) == {**shut, 'rows': kept}
+        code, again = lab.contract(out / 'refenced-contract.json')
+        checks['the whole contract passes behind the fence again'] = code == 0 and not again['skipped']
+        # A rollback without its one grant is caught. By the catalogue only: a refused call outside @denied crashes the image.
+        code, x = lab.contract(out / 'rollback-empty.json', [R_FUNCTION], rolled_back=True)
+        checks['negative control: a rollback without its one grant is caught'] = sql_not_caught([R_FUNCTION], code, x) == []
+        good = sum(checks.values()) + sum(r['ok'] for r in rows)
+        return {'ok': good == len(checks) + len(rows), 'summary': f"{counts(c)}; {sum(checks.values())}/{len(checks)} checks; {sum(r['ok'] for r in rows)}/{len(rows)} wider copies caught",
+                'rollback_sha256': hashlib.sha256(script.encode()).hexdigest(), 'results': [{'name': k, 'passed': v} for k, v in checks.items()], 'too_wide': rows}
 
     def fence_negative(lab):
         if not a.stack:
             lab.migrate(names)
         reviewed, steps, rows = catalogue(lab), [], []
         # The state the fence meets in production: the old rights, and the platform role with all of its own.
-        lab.psql(ROLLBACK.read_text() + ROLE_SETUP + right(CLOSE, 'sandbox_exec')[0]); opened = catalogue(lab)
+        lab.psql(OLD_RIGHTS + ROLE_SETUP + right(CLOSE, 'sandbox_exec')[0]); opened = catalogue(lab)
 
         def stops(name, sql, reason):
             error = ''
@@ -473,7 +550,7 @@ def main():
         lab.migrate([FENCE]); lab.psql(ROLE_REMOVE); back = catalogue(lab) == reviewed
         for name, (give, take, expected) in GIVEN_BACK.items():
             lab.psql(give)
-            code, c = lab.contract(out / f'given-back-{name}.json', ['@fence', *[n for n in expected if not n.startswith('fence: ')]])
+            code, c = lab.contract(out / f'given-back-{name}.json', ['@fence', '@shut', *[n for n in expected if not n.startswith('fence: ')]])
             why = sql_not_caught(expected, code, c); lab.psql(take); same = catalogue(lab) == reviewed
             rows.append({'broken': name, 'exit': code, 'caught_by': [x['name'] for x in c['results'] if not x['passed']], 'expected': expected, 'not_caught': why, 'taken_back': same, 'ok': not why and same})
         good = sum(r['ok'] for r in steps + rows)
@@ -533,6 +610,11 @@ def main():
         checks['direct writes by the role are refused by the server and no row changes'] = (
             all('permission denied for table day_closes' in refused(lab, sql) for sql in writes.values()) and lab.psql(count) == there and there.endswith(' 0') and there != '0 0')
         checks['the old close is refused to the role by the server'] = 'permission denied for function close_day' in refused(lab, "begin; set local role sandbox_exec; select public.close_day('role'); commit;") and lab.psql(rows) == '0'
+        lab.psql(ROLLBACK.read_text())
+        checks['rollback.sql gives the role nothing: it still only reads and is refused the old close'] = (
+            lab.psql(can_write) == 'SELECT' and lab.psql("select has_function_privilege('sandbox_exec', 'public.close_day(text)', 'EXECUTE')||' '||has_function_privilege('authenticated', 'public.close_day(text)', 'EXECUTE')") == 'false true'
+            and all('permission denied for table day_closes' in refused(lab, sql) for sql in writes.values()) and lab.psql(count) == there)
+        lab.migrate([FENCE])
         code, c = lab.contract(out / 'role-contract.json')
         checks['the whole contract passes while the role exists'] = code == 0 and not c['skipped']
         checks['the default privileges of the role do not reach the new function'] = lab.psql(can) == 'f'
@@ -550,7 +632,7 @@ def main():
         checks['role removed, default privileges and function as before'] = back and lab.psql(acl) == before and lab.psql("select count(*) from pg_roles where rolname = 'sandbox_exec'") == '0'
         return {'ok': all(checks.values()), 'summary': f'{sum(checks.values())}/{len(checks)}', 'results': [{'name': k, 'passed': v} for k, v in checks.items()], 'refusal': refusal[-200:]}
 
-    both = {'fence': fence, 'negative': negative, 'fence_negative': fence_negative, 'role': role}
+    both = {'fence': fence, 'rollback': rollback, 'negative': negative, 'fence_negative': fence_negative, 'role': role}
     modes = {'before': before, 'after': after, **both} if a.stack else {'clean': clean, 'upgrade': upgrade, **both}
     chosen = a.only.split(',')
     if set(chosen) - set(modes):

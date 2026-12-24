@@ -7,6 +7,8 @@
 - **Author's results (isolated, synthetic; not an independent acceptance), on `a74467b`:** day close on Supabase passed its verdict, also across a real midnight; all six lab modes; B5 fresh at 65 445 of 445 and upgrade 41 to 65 450 of 450; the nine finance jobs without a failure, eight of them on a draft that differs in one lab file. Table, first failures and limits: `changes/legacy-day-close-01/INTAKE.md`.
 - **Not verified:** GitHub CI on this commit, production, what uses `sandbox_exec`. Publish and Pilot stay on HOLD.
 - **Next:** an independent review (Gemini Antigravity), then the owner decides on the push.
+- **Review finding answered (local, 2026-12-24, not pushed):** the emergency `rollback.sql` gave back every old right, `TRUNCATE` for `service_role` and a delete policy without a right among them (Graphify, P1, pull request 118). It now gives back one: signed-in users may call `close_day(text)`. The lab proves that nobody can write the table after it, that the old page works, and that the fence closes again. Migration 65 is unchanged. Results: `changes/legacy-day-close-01/INTAKE.md`.
+- **Follow-up, not blocking:** the C5 test helper `close()` can fail if a store's midnight falls between its two requests (Graphify, P3).
 - **Rollback:** drop the branch; no data step. After an application: `docs/legacy-day-close-01/rollback.sql` as a new migration.
 
 ---

@@ -11,9 +11,10 @@ connection: the Supabase image 17.6.1.106 crashes on such a call when the sessio
 postgres (docs/stack-crash-diag-01/NOTES.md). Clients never do; PostgREST signs in as authenticator,
 so these calls do too. --refuse-as postgres repeats the crash on that image. A crash is never a refusal.
 The run is about a database that holds every migration, the fence of LEGACY-DAY-CLOSE-01 included: cases
-tagged @fence run, cases tagged @open do not. --before-fence is for the time before that migration and
-turns this round. The caller says which one it is; it is never read from the database.
-usage: contract.py OUT.json [--cases '["name", "@legacy"]'] [--refuse-as authenticator|postgres] [--before-fence]
+tagged @open or @rollback do not run. --before-fence is for the time before that migration, --rolled-back for
+the time after its rollback.sql; STAGES says which cases belong to which time. The caller says which one it is;
+it is never read from the database.
+usage: contract.py OUT.json [--cases '["name", "@legacy"]'] [--refuse-as authenticator|postgres] [--before-fence|--rolled-back]
 OUT.json is always written, also when the server is lost. Exit 1 unless every case passed.
 """
 import base64
@@ -110,12 +111,21 @@ def rpc(day, note='n'):
 
 LEGACY = "select public.close_day('n')"
 OLD, DATED = 'public.close_day(text)', 'public.close_day_for_date(date,text)'
-FENCED = '--before-fence' not in sys.argv
+# A case with one of these tags runs at these times only; every other case runs at all of them.
+STAGES = {'@open': {'before'},                     # the table can be written directly
+          '@client': {'before', 'rolled back'},    # a signed-in user can call the old close
+          '@fence': {'fenced'},                    # nobody but its owner can
+          '@shut': {'fenced', 'rolled back'},      # nobody but its owner can write the table
+          '@rollback': {'rolled back'}}
+if '--before-fence' in sys.argv and '--rolled-back' in sys.argv:
+    sys.exit('Give --before-fence or --rolled-back, not both.')
+STAGE = 'before' if '--before-fence' in sys.argv else 'rolled back' if '--rolled-back' in sys.argv else 'fenced'
+FENCED = STAGE == 'fenced'
 
 
 def old(s, note='n', **kw):
-    """The old close, for this person. Before the fence the owner of the store calls it as a client. Behind it only
-    the owner of the database can, which is what close_day_for_date does."""
+    """The old close, for this person. Before the fence and after its rollback the owner of the store calls it as a
+    client. Behind the fence only the owner of the database can, which is what close_day_for_date does."""
     return by(s.owner, f"select public.close_day('{note}')", None if FENCED else 'authenticated', **kw)
 
 
@@ -380,7 +390,7 @@ def _():
     r = Call(f"set lock_timeout='1s'; insert into public.orders(tenant_id,total,paid,status,delivery) values ('{s.id}',5,5,'paid','direct') returning id").result(); assert r['ok'], r; assert h.send('commit;')['ok']; same_money(closes(s)[0])
 
 
-@case('old contract: same signature, result, access and day', '@legacy', '@open')
+@case('old contract: same signature, result, access and day', '@legacy', '@client')
 def _():
     eq(q("select pg_get_function_identity_arguments(oid)||' '||pg_get_function_result(oid) from pg_proc where oid='public.close_day(text)'::regprocedure"), 'p_note text jsonb', 'signature')
     s = shop(); r = by(s.owner, LEGACY).result(); v = json.loads(r['value'], parse_float=str, parse_int=str); eq(sorted(v), sorted(['success', *MONEY]), 'keys'); same_money(v)
@@ -420,7 +430,7 @@ def _():
     eq(q(money), before, 'orders and payments')
 
 
-@case('KNOWN EXPOSURE, not fixed: old contract after midnight saves the unreviewed day', '@legacy', '@open')
+@case('KNOWN EXPOSURE, not fixed: old contract after midnight saves the unreviewed day', '@legacy', '@client')
 def _():
     s = shop(ends_in(4)); new = pass_midnight(s); r = by(s.owner, LEGACY).result(); assert r['ok']; [row] = closes(s); eq((row['closed_for'], Decimal(row['sales'])), (new, 0), 'row')
 
@@ -477,7 +487,7 @@ def _():
     s = shop(); v = json.loads(old(s).result()['value'], parse_float=str, parse_int=str); eq(sorted(v), sorted(['success', *MONEY]), 'keys'); same_money(v); [row] = closes(s); eq(row['closed_for'], s.day, 'day'); same_money(row)
 
 
-@case('fence: no role but the owner may write day closes, and only one function does', '@fence')
+@case('fence: no role but the owner may write day closes, and only one function does', '@shut')
 def _():
     eq(json.loads(q(WRITERS)), [], 'roles that may write')
     for grant, found in (('insert', ['authenticated INSERT']), ('update (note)', ['authenticated UPDATE'])):   # the question can find a right
@@ -498,7 +508,7 @@ def _():
     eq(q(ALL_CLOSES), before, 'day closes and audit'); saved(by(s.owner, rpc(s.day)).result(), s.day)
 
 
-@case('fence: everyone is refused a direct write to day closes by the server and no row changes', '@fence', '@denied')
+@case('fence: everyone is refused a direct write to day closes by the server and no row changes', '@shut', '@denied')
 def _():
     a, b = shop(), shop(data=False); want = ('42501', 'permission denied for table day_closes')
     for s in (a, b):
@@ -526,7 +536,7 @@ def _():
     eq((sorted(set(open_)), q(ALL_CLOSES)), ([], before), 'writes that were not refused, day closes and audit')
 
 
-@case('fence: the owner and the employee read the closes of their own store and no other', '@fence', '@denied')
+@case('fence: the owner and the employee read the closes of their own store and no other', '@shut', '@denied')
 def _():
     a, b = shop(), shop(data=False)
     for s in (a, b):
@@ -540,6 +550,17 @@ def _():
     r = by(a.owner, 'select count(*) from public.day_closes', 'anon', login=REFUSE_AS).result(); eq((r.get('state'), r.get('error')), ('42501', 'permission denied for table day_closes'), 'anon')
     if E.get('API_URL'):
         c, v = http(None, None, method='GET', path='/day_closes?select=id'); eq((c, v['code']), (401, '42501'), 'anonymous over HTTP')
+
+
+@case('rollback: signed-in users get the old close back and no other role does', '@rollback')
+def _():
+    eq(q("select array(select unnest(proacl)::text order by 1)::text from pg_proc where oid = 'public.close_day(text)'::regprocedure"), '{authenticated=X/postgres,postgres=X/postgres}', 'rights')
+    closed(OLD, *(r for r in CLIENTS if r != 'authenticated'))
+
+
+@case('rollback: service_role is refused the old close by the server and nothing is written', '@rollback', '@denied')
+def _():
+    s = shop(); before = q(ALL_CLOSES); denied(s.owner, 'service_role', OLD, LEGACY, {'p_note': 'n'}); eq(q(ALL_CLOSES), before, 'day closes and audit')
 
 
 @case('HTTP: before the migration the dated close does not exist: 404 and nothing saved', '@http', '@absent')
@@ -562,7 +583,7 @@ def server():
 
 def main():
     pick = json.loads(sys.argv[sys.argv.index('--cases') + 1]) if '--cases' in sys.argv else None
-    chosen = [(n, t, f) for n, t, f in CASES if (set(t) & set(pick) or n in pick if pick else '@absent' not in t) and ('@open' if FENCED else '@fence') not in t]
+    chosen = [(n, t, f) for n, t, f in CASES if (set(t) & set(pick) or n in pick if pick else '@absent' not in t) and all(STAGE in STAGES[x] for x in t if x in STAGES)]
     skipped = [n for n, t, _ in chosen if '@http' in t and not E.get('API_URL')]
 
     def run(c):

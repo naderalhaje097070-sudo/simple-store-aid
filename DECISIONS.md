@@ -1,3 +1,12 @@
+## 2026-12-24 — LEGACY-DAY-CLOSE-01: the rollback gives back one right
+
+The owner left the choice to the coordinator, who chose to fix the rollback before the merge, with no exception.
+- **Decided:** the rollback restores what an old page needs in an emergency, not the state before. That is one right, `EXECUTE` on `close_day(text)` for signed-in users.
+- **Decided:** no direct write on `day_closes` comes back, for anyone.
+- **Not decided here:** the push, the merge, any application.
+
+---
+
 ## 2026-12-23 — LEGACY-DAY-CLOSE-01: take the rights, keep the function
 
 The coordinator's direction in the Claude session: close the old ways with one new migration; local only.

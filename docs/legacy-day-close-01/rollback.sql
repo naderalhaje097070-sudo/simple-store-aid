@@ -1,17 +1,15 @@
--- Rollback of 20261223190000_legacy_day_close_fence_01.sql. It opens the three old ways to save an unreviewed
--- day again, so it is for one case only: the live page still calls close_day. No data step.
+-- Emergency rollback of 20261223190000_legacy_day_close_fence_01.sql, for one case only: the live page still
+-- calls close_day(text), so no store can close a day. No data step.
+--
+-- It gives back one right, the only one that page needs: a signed-in user may call close_day(text). The function
+-- itself refuses anyone but the owner of the store and writes as its own owner, so nobody needs a right on the table.
+-- Not given back: any write on day_closes, for anyone; the three owner write policies; anything for service_role
+-- or sandbox_exec.
+--
+-- What it opens again: the old close saves the day the server is in, also when the owner reviewed the day before.
 -- It needs the owner's approval of a new forward migration with this text (docs/governance/DATABASE_CHANGE_POLICY.md).
--- sandbox_exec gets nothing back here: its right to insert was the platform's, not a migration's.
+-- To close it again: a new migration with the text of the fence, which can be run again.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
-GRANT EXECUTE ON FUNCTION public.close_day(text) TO authenticated, service_role;
-GRANT INSERT, UPDATE ON TABLE public.day_closes TO authenticated;
-GRANT INSERT, UPDATE, DELETE, TRUNCATE ON TABLE public.day_closes TO service_role;
-CREATE POLICY "owners insert day_closes" ON public.day_closes FOR INSERT TO authenticated
-  WITH CHECK (tenant_id = public.current_tenant_id() AND public.has_owner_role(auth.uid(), tenant_id));
-CREATE POLICY "owners update day_closes" ON public.day_closes FOR UPDATE TO authenticated
-  USING (tenant_id = public.current_tenant_id() AND public.has_owner_role(auth.uid(), tenant_id))
-  WITH CHECK (tenant_id = public.current_tenant_id() AND public.has_owner_role(auth.uid(), tenant_id));
-CREATE POLICY "owners delete day_closes" ON public.day_closes FOR DELETE TO authenticated
-  USING (tenant_id = public.current_tenant_id() AND public.has_owner_role(auth.uid(), tenant_id));
+GRANT EXECUTE ON FUNCTION public.close_day(text) TO authenticated;
 COMMIT;

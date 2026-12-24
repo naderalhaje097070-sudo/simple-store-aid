@@ -211,8 +211,8 @@ jobs:
           set -euo pipefail
           supabase --workdir "$RUNNER_TEMP/day-close-stack" gen types --local --lang typescript --schema public > "$RUNNER_TEMP/generated-types.ts"
           node tests/release/types-match.cjs "$RUNNER_TEMP/generated-types.ts" "$RUNNER_TEMP/types-match.json"
-      - name: Broken SQL copies and the platform role
-        run: '"$RUNNER_TEMP/sql-lab" --only negative,fence_negative,role'
+      - name: The emergency rollback, broken SQL copies and the platform role
+        run: '"$RUNNER_TEMP/sql-lab" --only rollback,negative,fence_negative,role'
       - name: The real page and its broken copies, across one real midnight
         shell: bash
         run: |
@@ -223,7 +223,7 @@ jobs:
           set -euo pipefail
           e="$RUNNER_TEMP/evidence"; mkdir "$e"; cp "$RUNNER_TEMP/source.txt" "$RUNNER_TEMP/types-match.json" "$e/"
           # Read through the test user, one named file at a time. A missing file stays empty, which the verdict refuses.
-          for f in absent before before-contract after upgrade-contract fence fence-contract negative fence_negative role running; do
+          for f in absent before before-contract after upgrade-contract fence fence-contract rollback rollback-contract negative fence_negative role running; do
             sudo -u dayclose cat "/tmp/day-close/evidence/$f.json" > "$e/$f.json" || true
           done
           python tests/day-close-wire/verdict.py stack "$e" "$EXPECTED_SOURCE" --server 17.6

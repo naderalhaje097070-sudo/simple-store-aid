@@ -446,7 +446,7 @@
   },
   {
    "path": ".github/workflows/day-close.yml",
-   "sha": "578481a7aea7e7e528f7d94190211c3efad69ec5",
+   "sha": "ac46f3033a3cf1d13d1299b13739e4d84e2378e1",
    "mode": "100644"
   },
   {
@@ -2876,7 +2876,7 @@
   },
   {
    "path": "tests/close-day-for-date/contract.py",
-   "sha": "1a8258667c7a098d11a7e303e79f22a1ebccdce3",
+   "sha": "a43b59120ed0fc3103ba37e7e80d92fe068afbff",
    "mode": "100644"
   },
   {
@@ -2886,12 +2886,12 @@
   },
   {
    "path": "tests/close-day-for-date/lab.py",
-   "sha": "ebd4f7781bff666f2176085f76bd9784d159aeca",
+   "sha": "f5f853f91ec2eb56d891dfb1437cca50153bb045",
    "mode": "100644"
   },
   {
    "path": "tests/close-day-for-date/test_refusals.py",
-   "sha": "dfc7ee067c8e3a78a63b0742ef89dde8516f4e5d",
+   "sha": "95d14bb4435a4cae34a4355aab684f1c2882484f",
    "mode": "100644"
   },
   {
@@ -2931,7 +2931,7 @@
   },
   {
    "path": "tests/day-close-wire/required.json",
-   "sha": "d14f4ee49c4cf6f8ad13a7f465523032aa91a7cb",
+   "sha": "904f617c42aa46999f351d6077d8029c7749b06f",
    "mode": "100644"
   },
   {
@@ -2941,7 +2941,7 @@
   },
   {
    "path": "tests/day-close-wire/test_verdict.py",
-   "sha": "bf3e5b7bb7f30b457917fddcdb1bf84076a6405e",
+   "sha": "0c406619ba059391f8953818cd53819f0556d5c1",
    "mode": "100644"
   },
   {

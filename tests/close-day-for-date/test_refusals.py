@@ -175,7 +175,7 @@ class DatabaseLog(unittest.TestCase):
 class StillConnected(unittest.TestCase):
     def test_every_denied_case_uses_the_strict_check(self):
         cases = [c for c in (HERE / 'contract.py').read_text().split('\n@case(')[1:] if "'@denied')" in c.split('\n')[0]]
-        self.assertEqual(len(cases), 7)
+        self.assertEqual(len(cases), 8)
         for body in cases:
             self.assertTrue('denied(' in body or "want = ('42501', 'permission denied for table day_closes')" in body
                             or re.search(r"eq\(\(c, v\['code'\]\), \(401, '42501'\), 'anonymous( over HTTP)?'\)", body), body)

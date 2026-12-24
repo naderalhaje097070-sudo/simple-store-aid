@@ -1,3 +1,16 @@
+## VERCEL-ENV-FENCE-01 — a Vercel build and its runtime must belong to the same environment (local branch, awaiting independent review), 2026-12-24
+
+- **State before:** pull request 118 is merged into integration as `8de2d95`. The coordinator relayed an independent PASS of the B5 gate on it (Gemini). `main` stays at `249323d`.
+- **Defect:** the build contract never read `VERCEL_ENV`. A production deployment could be built with the preview target, and a preview build could be started as production.
+- **Change:** `production` accepts the production target only, `preview` only `preview` or `staging`, `development` only loopback; a missing, unknown or ambiguous environment is refused. The environment is baked into the server bundle and must match at runtime. Without Vercel's variables nothing changes. Contract, release conditions and results: `changes/vercel-env-fence-01/INTAKE.md`.
+- **Unchanged:** migrations, dependencies, workflows, Vercel settings, every existing branch.
+- **Not verified:** GitHub CI on this commit, a real Vercel deployment, the settings of the Vercel project. Publish and Pilot stay on HOLD.
+- **Next:** an independent review (Gemini), then the owner decides on the push.
+- **Follow-up, not blocking:** the midnight case of the C5 test helper (Graphify, P3) stays open.
+- **Rollback:** drop the branch; no data step.
+
+---
+
 ## LEGACY-DAY-CLOSE-01 — only the dated close can close a day (local branch, awaiting independent review), 2026-12-23
 
 - **State before:** integration `8316d15`. `close_day_for_date` exists, but a signed-in user can still call `close_day` or write to `day_closes` directly, and `sandbox_exec` can insert there.

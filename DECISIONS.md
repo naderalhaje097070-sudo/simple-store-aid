@@ -1,3 +1,14 @@
+## 2026-12-24 — VERCEL-ENV-FENCE-01: what Vercel says about itself decides
+
+The coordinator's direction in the Claude session; local only.
+- **Decided:** the existence of `VERCEL` or `VERCEL_ENV` is enough to be on Vercel. Blank or odd values are refused, not read as another platform.
+- **Decided:** `development` accepts `local` and `ci`, both loopback only.
+- **Decided:** a build made outside Vercel does not start on Vercel, nor the inverse. The build identity includes the platform.
+- **Decided:** one rule in the shared contract; no second check in Vite or in the server.
+- **Not decided here:** the push, the merge, any Vercel setting or deployment.
+
+---
+
 ## 2026-12-24 — LEGACY-DAY-CLOSE-01: the rollback gives back one right
 
 The owner left the choice to the coordinator, who chose to fix the rollback before the merge, with no exception.

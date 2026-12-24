@@ -691,7 +691,7 @@
   },
   {
    "path": "config/supabase-build-config.ts",
-   "sha": "fa6e8114a0a82cf846ab807cee3ce22884369e3a",
+   "sha": "f363a997b6fdf949294ebf42610ed02a996acffd",
    "mode": "100644"
   },
   {
@@ -1521,7 +1521,7 @@
   },
   {
    "path": "src/server.ts",
-   "sha": "ea3c70442835f259d44466e7d3c9cba7c904327a",
+   "sha": "c65c1bece9fd31330f5b3446b1197232d466aaf9",
    "mode": "100644"
   },
   {
@@ -3216,7 +3216,17 @@
   },
   {
    "path": "tests/gate4/sec-env/server-boundary.ts",
-   "sha": "a058c1b8160d7d9ef480c5fba6da51fc9f538652",
+   "sha": "47f916bdee5ece9a88c3f3eaa7ffeb8d8f6a2fde",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/gate4/sec-env/vercel-cases.ts",
+   "sha": "d22e21094b2901219c62a19c5989f8a2a3655d18",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/gate4/sec-env/vercel-fence.ts",
+   "sha": "420924a1fdbb80ac8acca792b927401cfea4a027",
    "mode": "100644"
   },
   {
@@ -3510,6 +3520,11 @@
    "mode": "100644"
   },
   {
+   "path": "tests/unit/vercel-env-fence.test.ts",
+   "sha": "c39ea08d909b895c511394d92ce9ff2d05580d8b",
+   "mode": "100644"
+  },
+  {
    "path": "tests/visual/mobile-rtl-smoke.py",
    "sha": "8f9f976654934990414aa15fd6881af1c0fce19c",
    "mode": "100644"
@@ -3526,7 +3541,7 @@
   },
   {
    "path": "vite.config.ts",
-   "sha": "9f86f07d89e56d33ad93cc0ec38b2731a0e158f2",
+   "sha": "25f7c2fef205cf4ac20877d1cb4958c517d19e99",
    "mode": "100644"
   }
  ]

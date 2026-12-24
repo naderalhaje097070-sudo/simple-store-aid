@@ -58,6 +58,8 @@ export default defineConfig(async (configEnv) => {
         ),
         "import.meta.env.VITE_SUPABASE_PROJECT_ID": JSON.stringify(supabaseBuildConfig.projectId),
         __MONGEZZ_BUILD_DEPLOY_TARGET__: JSON.stringify(mongezzBuildTarget),
+        // Already validated above; empty when this is not a Vercel build.
+        __MONGEZZ_BUILD_VERCEL_ENV__: JSON.stringify(env.VERCEL_ENV?.trim() ?? ""),
         __MONGEZZ_BUILD_SUPABASE_URL__: JSON.stringify(supabaseBuildConfig.url),
         __MONGEZZ_BUILD_SUPABASE_PUBLISHABLE_KEY__: JSON.stringify(
           supabaseBuildConfig.publishableKey,

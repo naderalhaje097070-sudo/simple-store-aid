@@ -8,7 +8,9 @@ export type SupabaseBuildEnvironment = Partial<
     | "VITE_SUPABASE_PUBLISHABLE_KEY"
     | "SUPABASE_PUBLISHABLE_KEY"
     | "VITE_SUPABASE_PROJECT_ID"
-    | "SUPABASE_PROJECT_ID",
+    | "SUPABASE_PROJECT_ID"
+    | "VERCEL"
+    | "VERCEL_ENV",
     string
   >
 >;
@@ -24,6 +26,15 @@ const DEPLOY_TARGETS = new Set<MongezzDeployTarget>([
   "preview",
   "staging",
   "production",
+]);
+
+// The deployment targets each Vercel environment may be built and started as. The endpoint
+// contract of the target then decides the database: production is the approved project only,
+// preview/staging never the production one, local/ci loopback only.
+const VERCEL_TARGETS = new Map<string, readonly MongezzDeployTarget[]>([
+  ["production", ["production"]],
+  ["preview", ["preview", "staging"]],
+  ["development", ["local", "ci"]],
 ]);
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost"]);
@@ -46,6 +57,30 @@ function parseTarget(value: string | undefined): MongezzDeployTarget {
     configurationError(`unsupported MONGEZZ_DEPLOY_TARGET: ${target}`);
   }
   return target;
+}
+
+// Undefined only when neither variable exists, which is every platform but Vercel. A variable
+// that exists with a value Vercel does not use is ambiguous and refused, never read as "not Vercel".
+function parseVercelEnvironment(env: SupabaseBuildEnvironment): string | undefined {
+  if (env.VERCEL === undefined && env.VERCEL_ENV === undefined) return undefined;
+  if (env.VERCEL !== undefined && env.VERCEL.trim() !== "1") {
+    configurationError("VERCEL is set to an unsupported value");
+  }
+  const environment = env.VERCEL_ENV?.trim();
+  if (!environment) {
+    configurationError("VERCEL_ENV is required on Vercel");
+  }
+  if (!VERCEL_TARGETS.has(environment)) {
+    configurationError("unsupported VERCEL_ENV");
+  }
+  return environment;
+}
+
+function validateVercelTarget(env: SupabaseBuildEnvironment, target: MongezzDeployTarget): void {
+  const environment = parseVercelEnvironment(env);
+  if (environment && !VERCEL_TARGETS.get(environment)?.includes(target)) {
+    configurationError(`Vercel ${environment} environment cannot use the ${target} target`);
+  }
 }
 
 function parseUrl(value: string): URL {
@@ -161,6 +196,7 @@ function validateTargetEndpoint(target: MongezzDeployTarget, url: URL, projectId
 
 export function resolveSupabaseBuildConfig(env: SupabaseBuildEnvironment) {
   const target = parseTarget(firstNonEmpty(env.MONGEZZ_DEPLOY_TARGET));
+  validateVercelTarget(env, target);
   validateAliasConsistency(env);
 
   const urlValue = firstNonEmpty(env.VITE_SUPABASE_URL, env.SUPABASE_URL);
@@ -219,6 +255,12 @@ export function assertSupabaseRuntimeMatchesBuild(
 
   if (buildTarget !== runtimeTarget) {
     configurationError("runtime deployment target does not match baked build target");
+  }
+
+  // Also refuses a bundle built for one Vercel environment and started in another, and one
+  // built on Vercel and started elsewhere, or the inverse.
+  if (parseVercelEnvironment(buildEnv) !== parseVercelEnvironment(runtimeEnv)) {
+    configurationError("runtime Vercel environment does not match baked build environment");
   }
 
   if (

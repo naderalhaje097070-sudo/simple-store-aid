@@ -40,3 +40,24 @@ The comparison of default privileges in `lab.py` depended on the order in which 
 - The B5 jobs `billing` and `ssr`, and the workflows G0, B1 and B50, were not run as jobs here.
 - Differences from GitHub: `edge-runtime` cannot start here and was left out of the stack; Node 22.24.0 instead of 24.22.1; the preinstalled Chromium instead of the pinned build; no firewall for the test users of the day-close and finance runs. B5 had its own.
 - `sandbox_exec` is rebuilt from what was read in production in November 2026. Its memberships were never read. If one of them gives it a right, the migration stops.
+
+## Correction of the rollback (2026-12-24, local, isolated, synthetic data)
+Reason, contract and table of rights: `docs/legacy-day-close-01/DESIGN.md`, "Emergency rollback". Tested commit: `3e8076be02a013bfeb2721b5708bbe83e36c9d6d`. The commit that adds this section changes this file only.
+
+| Check | Result |
+|---|---|
+| Day close on the Supabase image 17.6.1.106, `verdict.py stack` | passed: 7 cases at 63, 28 at 64, 30 at 65, 6 comparisons, 7 and 25 broken copies, role 12, real page 34 across a real midnight |
+| New stage `rollback` on the same image | 10 checks, 32 contract cases after the rollback, 9 of 9 wider copies caught |
+| `lab.py` on PostgreSQL 17.12, all seven modes | passed, same counts; clean 30 |
+| The first version of `rollback.sql` put back under the new tests | refused by the lab and by `test_verdict.py` |
+| Screen across midnight without a database, `verdict.py page` | passed: 21, 21 on the broken page, 15 broken units |
+| B5 lifecycle | fresh at 65: 445 checks, 0 failed. Upgrade 41 to 65: 450 checks, 0 failed |
+| Finance, nine jobs | 0 failed: journey 197 and 197, collection 108, 88 and 111, sale 58, 38 and 59, quantity 69 |
+| Backup and restore with its catalogue guard, database advisors, committed types | passed |
+| Identity 46, integrated 29, G1 17, B5 contract 22, gate 55, sale identity 18, verdict 22, refusals 14, seed 2, unit 124, typecheck, lint | passed |
+
+Two runs failed first and passed when repeated whole on the same commit, with nothing changed:
+- Finance `sale upgrade` stopped while making its seed on the 63 migrations of `main`, before migrations 64 and 65. The test hides the reason and the stack was gone, so the cause is not known.
+- B5 fresh could not start its stack: port 54324 was in use. That port lies in the range the system hands out for outgoing connections; what held it was not seen.
+
+Not run: GitHub CI on this commit, the B5 jobs `billing` and `ssr`, and the workflows G0, B1 and B50 as jobs. The other limits above still hold.

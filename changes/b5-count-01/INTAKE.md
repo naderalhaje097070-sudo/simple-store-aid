@@ -25,8 +25,11 @@
 - Three names still say 63 or B50 but check the current ledger: `exact_effective63_migrations` (ssr), `source_exact63_candidate_migrations` (billing) and the step title "original41 or current50". Evidence refers to them.
 - `day-close.yml` expects 63 correctly: its stack starts before the new migration. It is outside B5.
 
+## After delivery
+Merged into integration by pull request 117 as `8316d1521a1bf7e2a07a1e6e54700df2f7f13347` (tree `799d4e96f7969485bfd6fa9e1e72b9943b14feb6`, parents `46d8d6d` and `019657f`). On that commit the 6 applicable push workflows passed, 19 of 19 jobs; B5 4 of 4 with four artifacts. This is not nine workflows: 3 were left out on purpose by their path filters, with their 16 watched inputs unchanged and the G0 contracts run again. Gemini Antigravity gave an independent PASS.
+
 ## Limits
-GitHub CI has not run on this commit. Local results are the author's and are in the receipt of the delivered package.
+As delivered, GitHub CI had not run on this commit; see above for the merge commit. Local results are the author's and are in the receipt of the delivered package.
 
 ## Rollback
 Drop the branch, or revert the commit. No data step.

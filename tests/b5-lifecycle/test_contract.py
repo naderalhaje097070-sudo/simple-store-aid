@@ -35,13 +35,13 @@ class StrictEvidence(unittest.TestCase):
             self.assertFalse(account_tool_denial(code,body,'list_products'))
 
     def test_stage_exact_public_surface(self):
-        self.assertTrue(surface.public_matches(64,list(surface.PUBLIC23)))
+        self.assertTrue(surface.public_matches(65,list(surface.PUBLIC23)))
         for names in (list(surface.PUBLIC22),sorted(surface.PUBLIC22+('foreign',)),sorted(surface.PUBLIC23+('extra',)),list(surface.PUBLIC23)[::-1]):
-            self.assertFalse(surface.public_matches(64,names))
+            self.assertFalse(surface.public_matches(65,names))
         self.assertTrue(surface.public_matches(41,list(surface.PUBLIC22)) and surface.public_matches(50,list(surface.PUBLIC22)))
         self.assertFalse(surface.public_matches(50,list(surface.PUBLIC23)))
-        self.assertEqual(surface.public_count(64),23)
-        for count in (0,49,51,62,63,65):
+        self.assertEqual(surface.public_count(65),23)
+        for count in (0,49,51,62,63,64,66):
             with self.assertRaises(RuntimeError):surface.public_matches(count,list(surface.PUBLIC23))
 
     def test_stage_is_the_pinned_ledger_size(self):
@@ -49,14 +49,14 @@ class StrictEvidence(unittest.TestCase):
         self.assertEqual(surface.CANDIDATE,candidate_identity.CANDIDATE_COUNT)
 
     def test_sale_surface_and_keyed_body(self):
-        good=surface.EXPECTED_SALE_SURFACE[64]
-        self.assertTrue(surface.sale_surface_ok(64,dict(good)))
+        good=surface.EXPECTED_SALE_SURFACE[65]
+        self.assertTrue(surface.sale_surface_ok(65,dict(good)))
         for key,value in [('legacy',{'anon':False,'authenticated':True}),('v2',{'anon':False,'authenticated':True}),
                           ('keyed',{'anon':True,'authenticated':True}),('keyed','absent'),('legacy','absent')]:
-            self.assertFalse(surface.sale_surface_ok(64,{**good,key:value}))
+            self.assertFalse(surface.sale_surface_ok(65,{**good,key:value}))
         self.assertTrue(surface.sale_surface_ok(41,{'legacy':{'anon':False,'authenticated':True},'v2':'absent','keyed':'absent'}))
         self.assertFalse(surface.sale_surface_ok(41,{'legacy':{'anon':False,'authenticated':True},'v2':'absent','keyed':good['keyed']}))
-        self.assertEqual((surface.sale_rpc(41),surface.sale_rpc(64)),(surface.LEGACY_SALE,surface.KEYED_SALE))
+        self.assertEqual((surface.sale_rpc(41),surface.sale_rpc(65)),(surface.LEGACY_SALE,surface.KEYED_SALE))
         payload={'p_customer_id':None,'p_paid':25}
         a,b=surface.sale_body(surface.KEYED_SALE,payload),surface.sale_body(surface.KEYED_SALE,payload)
         self.assertNotEqual(a['p_idempotency_key'],b['p_idempotency_key'])
@@ -203,7 +203,8 @@ class StackMigrations(unittest.TestCase):
     """Runs the script the lifecycle job itself runs before `supabase start`, on a throwaway clone of this commit.
 
     Every forgery is committed with a regenerated manifest, its strongest form, and tried in both modes."""
-    ADDITION='supabase/migrations/20261222110000_close_day_for_date_01.sql'
+    ADDITIONS=('supabase/migrations/20261222110000_close_day_for_date_01.sql','supabase/migrations/20261223190000_legacy_day_close_fence_01.sql')
+    ADDITION=ADDITIONS[-1]
     FOREIGN='supabase/migrations/20261231100000_foreign.sql'
 
     @classmethod
@@ -261,7 +262,7 @@ class StackMigrations(unittest.TestCase):
 
     def test_reviewed_ledger_is_staged_exactly(self):
         paths=sorted(p.relative_to(self.root).as_posix() for p in (self.root/'supabase/migrations').iterdir())
-        self.assertEqual((len(paths),paths[-1]),(64,self.ADDITION))
+        self.assertEqual((len(paths),tuple(paths[-2:])),(65,self.ADDITIONS))
         self.assertEqual((len(self.original),len(self.b50)),(41,50))
         self.assertEqual(paths[:41],self.original);self.assertEqual([p for p in paths if p in set(self.b50)],self.b50)
         for mode,expected in (('fresh',paths),('upgrade',self.original)):
@@ -272,13 +273,13 @@ class StackMigrations(unittest.TestCase):
     def test_count_of_the_step_is_the_identity_count(self):
         # A private number in the step, below or above the ledger, stops the fresh job: the failure of run 51338014372.
         self.assertEqual(self.script.count('CANDIDATE_COUNT)'),1)
-        for stale in (63,65):
+        for stale in (63,64,66):
             with self.subTest(stale=stale):
                 code,error,staged=self.stage('fresh',self.script.replace('CANDIDATE_COUNT)',str(stale)+')'))
                 self.assertNotEqual(code,0);self.assertIn('AssertionError',error);self.assertIsNone(staged)
 
     def test_missing_migration_refused(self):
-        for path in (self.ADDITION,self.b50[-1],self.original[0]):
+        for path in (*self.ADDITIONS,self.b50[-1],self.original[0]):
             with self.subTest(path=path):
                 self.setUp();(self.root/path).unlink();self.forge()
                 self.refused('Candidate ledger size changed')
@@ -288,7 +289,7 @@ class StackMigrations(unittest.TestCase):
         self.refused('Candidate ledger size changed')
 
     def test_same_count_substitution_refused(self):
-        for path,message in ((self.ADDITION,'Migration added after the candidate base is not the reviewed one'),
+        for path,message in (*((p,'Migration added after the candidate base is not the reviewed one') for p in self.ADDITIONS),
                              (self.b50[-1],'Candidate63 ledger differs from fixed candidate base'),
                              (self.original[0],'Candidate63 ledger differs from fixed candidate base')):
             with self.subTest(path=path,change='replaced'):
@@ -312,7 +313,7 @@ class StackMigrations(unittest.TestCase):
         pin='"%s": "%s"'%(self.ADDITION,self.git('rev-parse','HEAD:'+self.ADDITION).strip());self.assertEqual(text.count(pin+','),1)
         identity.write_text(text.replace(pin+',',pin+',\n    "%s": "%s",'%(self.FOREIGN,sha)));self.forge()
         code,error,staged=self.stage('fresh')
-        self.assertEqual((code,error,len(staged or {})),(0,'',65))
+        self.assertEqual((code,error,len(staged or {})),(0,'',66))
         code,error,staged=self.stage('upgrade')
         self.assertEqual((code,error),(0,''));self.assertEqual(staged,self.expect(self.original))
 

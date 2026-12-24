@@ -175,15 +175,16 @@ class DatabaseLog(unittest.TestCase):
 class StillConnected(unittest.TestCase):
     def test_every_denied_case_uses_the_strict_check(self):
         cases = [c for c in (HERE / 'contract.py').read_text().split('\n@case(')[1:] if "'@denied')" in c.split('\n')[0]]
-        self.assertEqual(len(cases), 4)
+        self.assertEqual(len(cases), 8)
         for body in cases:
-            self.assertTrue('denied(' in body or "eq((c, v['code']), (401, '42501'), 'anonymous')" in body, body)
+            self.assertTrue('denied(' in body or "want = ('42501', 'permission denied for table day_closes')" in body
+                            or re.search(r"eq\(\(c, v\['code'\]\), \(401, '42501'\), 'anonymous( over HTTP)?'\)", body), body)
 
     def test_ci_runs_this_file_the_client_route_and_shows_the_log(self):
         flow, lab = (ROOT / '.github/workflows/day-close.yml').read_text(), (HERE / 'lab.py').read_text()
         self.assertEqual(flow.count('python tests/close-day-for-date/test_refusals.py'), 1)
         self.assertNotIn('--refuse-as', flow + lab)
-        self.assertEqual(flow.count('tests/close-day-for-date/lab.py'), 1); self.assertEqual(len(re.findall(r'"\$RUNNER_TEMP/sql-lab" --only', flow)), 3)
+        self.assertEqual(flow.count('tests/close-day-for-date/lab.py'), 1); self.assertEqual(len(re.findall(r'"\$RUNNER_TEMP/sql-lab" --only', flow)), 4)
         self.assertEqual(flow.count('| python tests/close-day-for-date/dblog.py || true\n'), 1); self.assertIn('exit "$code"', flow)
 
 

@@ -5,7 +5,7 @@
  "b50_manifest_sha": "71895f740a9519b0d2399ed0c55c9f7d3b44f05e",
  "a41_manifest_sha": "b79640f400a32924f114e19ec51a728be94b6afd",
  "b50_base_source": "59c8a0c7920e58a02cb885b382f6ac5f1cb168f1",
- "migration_count": 64,
+ "migration_count": 65,
  "migration_ledger": [
   {
    "path": "supabase/migrations/20260626142422_e1e5cd70-ffee-4f24-b2ae-eebd0db18705.sql",
@@ -326,6 +326,11 @@
    "path": "supabase/migrations/20261222110000_close_day_for_date_01.sql",
    "sha": "a74f5f69869f2fa646cdd7f6b63c769aefdbe1ab",
    "mode": "100644"
+  },
+  {
+   "path": "supabase/migrations/20261223190000_legacy_day_close_fence_01.sql",
+   "sha": "c7f123f3a0715aba32022439bf3f7d27842d32c6",
+   "mode": "100644"
   }
  ],
  "protected_blobs": [
@@ -441,7 +446,7 @@
   },
   {
    "path": ".github/workflows/day-close.yml",
-   "sha": "59ec4afc53b7d9da32c70e683114bdd1050738d2",
+   "sha": "ac46f3033a3cf1d13d1299b13739e4d84e2378e1",
    "mode": "100644"
   },
   {
@@ -1865,6 +1870,11 @@
    "mode": "100644"
   },
   {
+   "path": "supabase/migrations/20261223190000_legacy_day_close_fence_01.sql",
+   "sha": "c7f123f3a0715aba32022439bf3f7d27842d32c6",
+   "mode": "100644"
+  },
+  {
    "path": "tests/account-lifecycle/correction_probe.py",
    "sha": "7c2e5e57935f07cd27758ff0c75e0d21d86890e2",
    "mode": "100644"
@@ -2171,7 +2181,7 @@
   },
   {
    "path": "tests/b5-lifecycle/candidate_surface.py",
-   "sha": "710fb942eb1f1357a24c0fa1b2042ba45b8db4d7",
+   "sha": "f16a452ab35df35623736c241d457b729a4a76b0",
    "mode": "100644"
   },
   {
@@ -2191,7 +2201,7 @@
   },
   {
    "path": "tests/b5-lifecycle/test_contract.py",
-   "sha": "95bd92a77ace4039857ae74f58d52eea7e73f98b",
+   "sha": "6633f165899da919c40992cb8e94f93a69faa065",
    "mode": "100644"
   },
   {
@@ -2481,7 +2491,7 @@
   },
   {
    "path": "tests/c5-collection/native.py",
-   "sha": "1dcad98fefd3abb0a0ad691a26ce34da3ebcb521",
+   "sha": "2a273e2f7651966e99bd136db179c1a8009df90e",
    "mode": "100644"
   },
   {
@@ -2586,7 +2596,7 @@
   },
   {
    "path": "tests/c5-journey/profit_contract.py",
-   "sha": "c3b99aaf83c8384b0d2e9e6e4cb1b6566df16885",
+   "sha": "46e36a82a615abc62389d1c14904234eb607bb30",
    "mode": "100644"
   },
   {
@@ -2846,7 +2856,7 @@
   },
   {
    "path": "tests/catalog-guard/reviewed_permissive_policies.jsonl",
-   "sha": "b6c007a7a3daf3b3f2c582b73e9eaa9d3d53b442",
+   "sha": "51ed0880dbe8bc3141ee19beae0cb78d90442e25",
    "mode": "100644"
   },
   {
@@ -2866,7 +2876,7 @@
   },
   {
    "path": "tests/close-day-for-date/contract.py",
-   "sha": "c991608be4d667e390bdb67108c5310cfbc97364",
+   "sha": "a43b59120ed0fc3103ba37e7e80d92fe068afbff",
    "mode": "100644"
   },
   {
@@ -2876,12 +2886,12 @@
   },
   {
    "path": "tests/close-day-for-date/lab.py",
-   "sha": "3349a334f5a663f308f8a2e925b70ff9d160c344",
+   "sha": "f5f853f91ec2eb56d891dfb1437cca50153bb045",
    "mode": "100644"
   },
   {
    "path": "tests/close-day-for-date/test_refusals.py",
-   "sha": "b5867d964bdd3c0d74768655de20caaca3348274",
+   "sha": "95d14bb4435a4cae34a4355aab684f1c2882484f",
    "mode": "100644"
   },
   {
@@ -2921,17 +2931,17 @@
   },
   {
    "path": "tests/day-close-wire/required.json",
-   "sha": "5c1d9b9aadc5170129c3a2a2dc75117e9dfd62fc",
+   "sha": "904f617c42aa46999f351d6077d8029c7749b06f",
    "mode": "100644"
   },
   {
    "path": "tests/day-close-wire/stack.py",
-   "sha": "713e53cb070c83204a79e733a6f870dbd894a684",
+   "sha": "528c90835c60263796dddad433bbe0f079d7a7ba",
    "mode": "100644"
   },
   {
    "path": "tests/day-close-wire/test_verdict.py",
-   "sha": "71eaf09f85c3729929ff5558fc71096124c662cb",
+   "sha": "0c406619ba059391f8953818cd53819f0556d5c1",
    "mode": "100644"
   },
   {
@@ -3091,7 +3101,7 @@
   },
   {
    "path": "tests/g01-acceptance/candidate_identity.py",
-   "sha": "44d6efc6782835a155492a83a8932b43aaa05bc6",
+   "sha": "375d9ba4ee9fa8bb5d73330275ef04290f2dc764",
    "mode": "100644"
   },
   {
@@ -3151,7 +3161,7 @@
   },
   {
    "path": "tests/g01-acceptance/test_candidate_identity.py",
-   "sha": "508a6025f4159b517d295334a14197553b67f88a",
+   "sha": "3db552d959db4c211fa6b2a1576eecfbdc32675f",
    "mode": "100644"
   },
   {

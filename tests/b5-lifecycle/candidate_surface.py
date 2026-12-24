@@ -1,15 +1,16 @@
 """Stage-exact database surface expectations for the B5/B50 harness on the candidate63 chain.
 
 The stage is the live applied ledger size: 41 (historical A41 seed before upgrade), 50 (frozen B50)
-or the reviewed candidate (64). Each stage has one exact expectation; any other size is refused.
+or the reviewed candidate (65). Each stage has one exact expectation; any other size is refused.
 The candidate values were measured on a disposable local stack built from the 63 reviewed migrations
 (catalog reads only). On 2026-12-22 the same reads gave the same values at 63 and at 64 on a local
 PostgreSQL 17.12, not on the Supabase image: migration 64 adds one function, no table and no sale
-function. 41/50 keep the historical count-only public rule unchanged.
+function. On 2026-12-23 they gave the same values at 65 on the Supabase image 17.6.1.106: migration 65
+takes rights on day_closes and close_day away and adds nothing. 41/50 keep the historical count-only public rule unchanged.
 """
 import uuid
 
-CANDIDATE = 64
+CANDIDATE = 65
 PUBLIC22 = ('couriers', 'customers', 'day_closes', 'email_send_log', 'email_send_state',
             'email_unsubscribe_tokens', 'expenses', 'financial_audit_log', 'order_items', 'orders',
             'payments', 'platform_admin_audit_log', 'platform_admins', 'products', 'profiles',

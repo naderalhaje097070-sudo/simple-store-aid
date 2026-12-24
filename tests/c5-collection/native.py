@@ -119,8 +119,13 @@ class FinanceProbe(composition.CompositionProbe):
     def settle(self, actor, courier, orders):
         return self.rpc(actor, 'settle_courier_orders', {'p_courier_id': courier, 'p_order_ids': orders})
 
+    def close(self, actor, note):
+        """Closes the store's current day the only way a client may: with its date."""
+        day = self.query(f"select to_jsonb((clock_timestamp() at time zone timezone)::date) from public.tenants where id='{actor['tenant']}';")
+        return self.rpc(actor, 'close_day_for_date', {'p_expected_date': day, 'p_note': note})
+
     def report(self, actor, expected):
-        code, value = self.rpc(actor, 'close_day', {'p_note': 'C5 synthetic control'})
+        code, value = self.close(actor, 'C5 synthetic control')
         observed = {k: value.get(k) for k in expected}
         self.control('stored_close_day_' + str(len(self.controls)), code == 200 and observed == expected,
                      observed=observed, expected=expected)

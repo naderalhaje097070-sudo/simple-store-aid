@@ -62,7 +62,7 @@ def check_courier_debt_close(p, state, private):
 
     def check_close(label, debt, custody, cash):
         expected = {'customer_debts': debt, 'unsettled_custody': custody, 'collected': cash, 'sales': 100}
-        code, result = p.rpc(owner, 'close_day', {'p_note': 'courier debt balance'})
+        code, result = p.close(owner, 'courier debt balance')
         saved = raw_close(p, tenant)
         status, report = p.request('GET', f'/rest/v1/{VIEW}?select=' + ','.join(expected), token=owner['token'])
         p.control(label, code == 200 and status == 200 and report == [expected]
@@ -92,7 +92,7 @@ def run(p,state,private):
     other=p.fixture('profit_foreign');state['actors']['profit_foreign']=other;p.save(private,state)
     pid=p.seed_product(owner);p.order(owner,pid,2.25,225)
     p.sql(f"insert into public.expenses(tenant_id,type,amount,method,created_by) values ('{owner['tenant']}','profit-contract',5,'cash','{owner['uid']}');")
-    code,result=p.rpc(owner,'close_day',{'p_note':'profit-v1'})
+    code,result=p.close(owner,'profit-v1')
     p.control('profit_legacy_RPC_gross135_expense5',code==200 and result.get('realized_profit')==135 and result.get('expenses')==5 and 'realized_net_profit' not in result)
     p.control('profit_raw135_alias135_servernet130',projection(p,owner['tenant'])=={'gross':135,'alias':135,'expense':5,'net':130})
     before=p.snapshot()
@@ -120,7 +120,7 @@ def run(p,state,private):
     p.sql(f"update public.payments set created_at=now() where tenant_id='{owner['tenant']}';")
     money=p.query(f"select jsonb_build_object('cash',(select sum(amount) from public.payments where tenant_id='{owner['tenant']}'),'stock',(select stock from public.products where id='{pid}'));")
     for n in range(2):
-        code,result=p.rpc(owner,'close_day',{'p_note':'profit-v1'})
+        code,result=p.close(owner,'profit-v1')
         p.control('profit_reclose_'+str(n),code==200 and result['realized_profit']==135 and projection(p,owner['tenant'])['net']==130)
     p.control('profit_reclose_cash_stock_unchanged',p.query(f"select jsonb_build_object('cash',(select sum(amount) from public.payments where tenant_id='{owner['tenant']}'),'stock',(select stock from public.products where id='{pid}'));")==money)
     for n,(gross,expense,net) in enumerate([('0','5',-5),('-10','5',-15),('14.37','2.11',12.26)]):
@@ -130,7 +130,7 @@ def run(p,state,private):
     customer,_=p.customer_courier(other)
     old_order=p.order(other,p.seed_product(other),1,50,customer)
     p.sql(f"update public.orders set created_at=created_at-interval '2 days' where id='{old_order}'; insert into public.expenses(tenant_id,type,amount,method,created_by) values ('{other['tenant']}','prior-invoice-payment',5,'cash','{other['uid']}');")
-    code,result=p.rpc(other,'close_day',{'p_note':'payment-date-basis'})
+    code,result=p.close(other,'payment-date-basis')
     p.control('profit_previous_invoice_payment_today_basis',code==200 and result['sales']==0 and result['collected']==50 and result['realized_profit']==30 and projection(p,other['tenant'])['net']==25)
     p.sql(f"update auth.users set banned_until=now()+interval '1 day' where id='{owner['uid']}';")
     code,rows=p.request('GET',f'/rest/v1/{VIEW}?select=id',token=owner['token'])

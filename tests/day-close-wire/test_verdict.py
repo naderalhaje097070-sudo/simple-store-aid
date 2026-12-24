@@ -181,7 +181,8 @@ class Caught(unittest.TestCase):
         self.assertEqual(page.count("'caught': page_caught("), 2); self.assertEqual(len(re.findall(r"'caught':", page)), 2)
         self.assertEqual(page.count('lab_problem=not page_failed(e)'), 1); self.assertEqual(page.count('lab_problem='), 1)
         self.assertRegex(page, r"try:\n\s+self\.page\.goto\("); self.assertEqual(page.count('.goto('), 1)
-        self.assertEqual(sql.count('why = sql_not_caught(expected, code, c)'), 1); self.assertEqual(sql.count("'not_caught': why, 'ok': not why}"), 1)
+        self.assertEqual((sql.count('why = sql_not_caught(expected, code, c)'), sql.count('why = sql_not_caught(expected, code, x)')), (2, 1))   # the dated close and its fence; the rollback
+        self.assertEqual((sql.count("'not_caught': why, 'ok': not why}"), sql.count("'not_caught': why, 'taken_back': same, 'ok': not why and same}")), (1, 2))
 
 
 class StillConnected(unittest.TestCase):
@@ -193,10 +194,39 @@ class StillConnected(unittest.TestCase):
     def test_contract(self):
         found = {m[1]: m[2] for m in re.finditer(r"^@case\('((?:[^'\\]|\\.)+)'(.*)\)$", (ROOT / 'tests/close-day-for-date/contract.py').read_text(), re.M)}
         self.assertGreater(len(found), 20)
-        self.assertEqual(sorted(self.cases('upgrade-contract.json', 'results')), sorted(n for n, t in found.items() if '@absent' not in t))
+        self.assertEqual(sorted(self.cases('upgrade-contract.json', 'results')), sorted(n for n, t in found.items() if '@absent' not in t and not any(x in t for x in ('@fence', '@shut', '@rollback'))))
+        self.assertEqual(sorted(self.cases('fence-contract.json', 'results')), sorted(n for n, t in found.items() if '@absent' not in t and not any(x in t for x in ('@open', '@client', '@rollback'))))
+        self.assertEqual(sorted(self.cases('rollback-contract.json', 'results')), sorted(n for n, t in found.items() if '@absent' not in t and not any(x in t for x in ('@open', '@fence'))))
+        self.assertEqual({x: sum(f"'{x}'" in t for t in found.values()) for x in ('@open', '@client', '@fence', '@shut', '@rollback')}, {'@open': 1, '@client': 2, '@fence': 2, '@shut': 3, '@rollback': 2})
+        self.assertEqual({n for n, t in found.items() if ('@open' in t or '@client' in t) and '@legacy' not in t}, set())
         self.assertEqual(sorted(self.cases('before-contract.json', 'results')), sorted(n for n, t in found.items() if '@absent' in t or '@legacy' in t))
         n = len(self.cases('before-contract.json', 'results'))   # lab.py reports the same run once more, as a summary
         self.assertEqual(REQUIRED['stack']['after.json']['facts']['legacy_before_upgrade'], f'{n}/{n}')
+
+    def test_fence(self):
+        """What the fence is tested against is named here as well: a broken copy cannot leave both lists unseen."""
+        text = (ROOT / 'tests/close-day-for-date/lab.py').read_text(); sys.path.insert(0, str(ROOT / 'tests/close-day-for-date'))
+        import lab
+        self.assertEqual(self.cases('fence_negative.json', 'given_back'), list(lab.GIVEN_BACK))
+        steps = self.cases('fence_negative.json', 'missing_steps')
+        self.assertEqual(steps[:len(lab.FENCE_STEPS)], list(lab.FENCE_STEPS)); self.assertEqual(len(steps), len(lab.FENCE_STEPS) + 4)
+        for name in steps[len(lab.FENCE_STEPS):] + self.cases('fence.json', 'results') + self.cases('role.json', 'results'):
+            self.assertIn(name, text)
+        # Every statement of the fence that takes something away has a copy without it.
+        fence = (lab.MIGRATIONS / lab.FENCE).read_text(); taken = re.findall(r'^ *(?:REVOKE|DROP POLICY) .*;$', fence, re.M)
+        self.assertEqual(sorted(taken), sorted(step for step, _ in lab.FENCE_STEPS.values())); self.assertEqual(len(taken), 7)
+
+    def test_rollback(self):
+        """rollback.sql is one grant. What the fence takes away and it does not give back is tested by name."""
+        import lab
+        sql = [x.strip() for x in re.sub(r'^--.*$', '', lab.ROLLBACK.read_text(), flags=re.M).split(';') if x.strip()]
+        self.assertEqual(sql, ['BEGIN', "SET LOCAL lock_timeout = '5s'", 'GRANT EXECUTE ON FUNCTION public.close_day(text) TO authenticated', 'COMMIT'])
+        self.assertEqual(self.cases('rollback.json', 'too_wide'), list(lab.TOO_WIDE))
+        for right in ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'):
+            self.assertIn(f'{right.lower()}_to_service_role', lab.TOO_WIDE); self.assertIn(right, lab.OLD_RIGHTS)
+        text = (ROOT / 'tests/close-day-for-date/lab.py').read_text()
+        for name in self.cases('rollback.json', 'results'):
+            self.assertEqual(text.count(f"'{name}'"), 1, name)
 
     def test_screen(self):
         found = {m[1]: m[2] for m in re.finditer(r"^@scenario\('((?:[^'\\]|\\.)+)'(.*)\)$", (HERE / 'browser.py').read_text(), re.M)}

@@ -45,6 +45,8 @@ BASE_COUNT = 63
 REVIEWED_ADDITIONS = {
     # SERVER-DATE-01: public.close_day_for_date(date, text). Additive; edits no earlier object.
     "supabase/migrations/20261222110000_close_day_for_date_01.sql": "a74f5f69869f2fa646cdd7f6b63c769aefdbe1ab",
+    # LEGACY-DAY-CLOSE-01: takes the old close_day and direct writes to day_closes away from clients. Rights only.
+    "supabase/migrations/20261223190000_legacy_day_close_fence_01.sql": "c7f123f3a0715aba32022439bf3f7d27842d32c6",
 }
 CANDIDATE_COUNT = BASE_COUNT + len(REVIEWED_ADDITIONS)
 B50_COUNT = 50

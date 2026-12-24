@@ -10,7 +10,11 @@ Calls that a role may not execute at all run last and alone (tag @denied), each 
 connection: the Supabase image 17.6.1.106 crashes on such a call when the session signed in as
 postgres (docs/stack-crash-diag-01/NOTES.md). Clients never do; PostgREST signs in as authenticator,
 so these calls do too. --refuse-as postgres repeats the crash on that image. A crash is never a refusal.
-usage: contract.py OUT.json [--cases '["name", "@legacy"]'] [--refuse-as authenticator|postgres]
+The run is about a database that holds every migration, the fence of LEGACY-DAY-CLOSE-01 included: cases
+tagged @open or @rollback do not run. --before-fence is for the time before that migration, --rolled-back for
+the time after its rollback.sql; STAGES says which cases belong to which time. The caller says which one it is;
+it is never read from the database.
+usage: contract.py OUT.json [--cases '["name", "@legacy"]'] [--refuse-as authenticator|postgres] [--before-fence|--rolled-back]
 OUT.json is always written, also when the server is lost. Exit 1 unless every case passed.
 """
 import base64
@@ -92,8 +96,8 @@ def q(sql):
 
 
 def claims(uid, role='authenticated'):
-    c = json.dumps({'sub': uid, 'role': role, 'aud': role})
-    return f"set local role {role};\nselect set_config('request.jwt.claims', '{c}', true), set_config('request.jwt.claim.sub', '{uid}', true);\n"
+    c = json.dumps({'sub': uid, 'role': role or 'authenticated', 'aud': role or 'authenticated'})
+    return (f"set local role {role};\n" if role else '') + f"select set_config('request.jwt.claims', '{c}', true), set_config('request.jwt.claim.sub', '{uid}', true);\n"
 
 
 def by(uid, sql, role='authenticated', **kw):
@@ -106,7 +110,23 @@ def rpc(day, note='n'):
 
 
 LEGACY = "select public.close_day('n')"
-DATED = 'public.close_day_for_date(date,text)'
+OLD, DATED = 'public.close_day(text)', 'public.close_day_for_date(date,text)'
+# A case with one of these tags runs at these times only; every other case runs at all of them.
+STAGES = {'@open': {'before'},                     # the table can be written directly
+          '@client': {'before', 'rolled back'},    # a signed-in user can call the old close
+          '@fence': {'fenced'},                    # nobody but its owner can
+          '@shut': {'fenced', 'rolled back'},      # nobody but its owner can write the table
+          '@rollback': {'rolled back'}}
+if '--before-fence' in sys.argv and '--rolled-back' in sys.argv:
+    sys.exit('Give --before-fence or --rolled-back, not both.')
+STAGE = 'before' if '--before-fence' in sys.argv else 'rolled back' if '--rolled-back' in sys.argv else 'fenced'
+FENCED = STAGE == 'fenced'
+
+
+def old(s, note='n', **kw):
+    """The old close, for this person. Before the fence and after its rollback the owner of the store calls it as a
+    client. Behind the fence only the owner of the database can, which is what close_day_for_date does."""
+    return by(s.owner, f"select public.close_day('{note}')", None if FENCED else 'authenticated', **kw)
 
 
 def closed(fn, *roles):
@@ -237,8 +257,8 @@ def _():
 
 @case('same numbers as the old contract on the same shop')
 def _():
-    s = shop(); old = by(s.owner, LEGACY).result(); before = closes(s); new = by(s.owner, rpc(s.day)).result()
-    n = json.loads(new['value'], parse_float=str); eq({k: v for k, v in n.items() if k not in ('closed_for', 'timezone')}, json.loads(old['value'], parse_float=str), 'result'); eq(closes(s), before, 'row')
+    s = shop(); was = old(s).result(); before = closes(s); new = by(s.owner, rpc(s.day)).result()
+    n = json.loads(new['value'], parse_float=str); eq({k: v for k, v in n.items() if k not in ('closed_for', 'timezone')}, json.loads(was['value'], parse_float=str), 'result'); eq(closes(s), before, 'row')
 
 
 @case('past, future and infinite dates are refused')
@@ -280,7 +300,7 @@ def _():
 
 @case('old and new contract at once on one day: one row')
 def _():
-    s = shop(); h = by(s.owner, LEGACY, stdin_open=True); b = by(s.owner, rpc(s.day, 'new')); b.waiting(); assert h.send('commit;')['ok']
+    s = shop(); h = old(s, stdin_open=True); b = by(s.owner, rpc(s.day, 'new')); b.waiting(); assert h.send('commit;')['ok']
     saved(b.result(), s.day); [row] = closes(s); same_money(row); eq(row['note'], 'new', 'note')
 
 
@@ -302,7 +322,7 @@ def _():
 @case('legacy close held across midnight: nothing is written')
 def _():
     for end in ('rollback;', 'commit;'):
-        s = shop(ends_in(6)); h = by(s.owner, "select public.close_day('holder')", stdin_open=True)
+        s = shop(ends_in(6)); h = old(s, 'holder', stdin_open=True)
         c = by(s.owner, rpc(s.day, 'late')); c.waiting(); eq(today(s), s.day, 'setup too slow'); new = pass_midnight(s); assert h.send(end)['ok']
         mismatch(c.result(), s.day, new); eq([(r['closed_for'], r['note']) for r in closes(s)], [(s.day, 'holder')] if end == 'commit;' else [], 'rows after ' + end)
 
@@ -370,7 +390,7 @@ def _():
     r = Call(f"set lock_timeout='1s'; insert into public.orders(tenant_id,total,paid,status,delivery) values ('{s.id}',5,5,'paid','direct') returning id").result(); assert r['ok'], r; assert h.send('commit;')['ok']; same_money(closes(s)[0])
 
 
-@case('old contract: same signature, result, access and day', '@legacy')
+@case('old contract: same signature, result, access and day', '@legacy', '@client')
 def _():
     eq(q("select pg_get_function_identity_arguments(oid)||' '||pg_get_function_result(oid) from pg_proc where oid='public.close_day(text)'::regprocedure"), 'p_note text jsonb', 'signature')
     s = shop(); r = by(s.owner, LEGACY).result(); v = json.loads(r['value'], parse_float=str, parse_int=str); eq(sorted(v), sorted(['success', *MONEY]), 'keys'); same_money(v)
@@ -379,7 +399,7 @@ def _():
 
 @case('old contract: anonymous callers are refused by the server', '@legacy', '@denied')
 def _():
-    s = shop(); denied(s.owner, 'anon', 'public.close_day(text)', LEGACY, {'p_note': 'n'}); eq((closes(s), audits(s)), ([], '0'), 'writes')
+    s = shop(); denied(s.owner, 'anon', OLD, LEGACY, {'p_note': 'n'}); eq((closes(s), audits(s)), ([], '0'), 'writes')
 
 
 # Withdrawn from clients in the C6 release; the page uses the keyed functions. See tests/release/test_upgrade_seed.py.
@@ -410,24 +430,24 @@ def _():
     eq(q(money), before, 'orders and payments')
 
 
-@case('KNOWN EXPOSURE, not fixed: old contract after midnight saves the unreviewed day', '@legacy')
+@case('KNOWN EXPOSURE, not fixed: old contract after midnight saves the unreviewed day', '@legacy', '@client')
 def _():
     s = shop(ends_in(4)); new = pass_midnight(s); r = by(s.owner, LEGACY).result(); assert r['ok']; [row] = closes(s); eq((row['closed_for'], Decimal(row['sales'])), (new, 0), 'row')
 
 
-@case('KNOWN EXPOSURE, not fixed: an owner can write any day straight into the table', '@legacy')
+@case('KNOWN EXPOSURE, not fixed: an owner can write any day straight into the table', '@legacy', '@open')
 def _():
     s = shop(); r = by(s.owner, f"insert into public.day_closes(tenant_id, closed_for, sales) values ('{s.id}', '2020-01-01', 1) returning closed_for").result(); eq(r.get('value'), '2020-01-01', 'direct insert')
 
 
-def http(uid, body, fn='close_day_for_date', role='authenticated'):
-    b = lambda x: base64.urlsafe_b64encode(x).decode().rstrip('='); h = {'Content-Type': 'application/json'}
+def http(uid, body, fn='close_day_for_date', role='authenticated', method='POST', path=None, prefer=None):
+    b = lambda x: base64.urlsafe_b64encode(x).decode().rstrip('='); h = {'Content-Type': 'application/json', **({'Prefer': prefer} if prefer else {})}
     if uid:
         m = b(b'{"alg":"HS256","typ":"JWT"}') + '.' + b(json.dumps({'sub': uid, 'role': role, 'aud': role, 'exp': int(time.time()) + 600}).encode())
         h['Authorization'] = 'Bearer ' + m + '.' + b(hmac.new(E['API_JWT_SECRET'].encode(), m.encode(), hashlib.sha256).digest())
     try:
-        with urllib.request.urlopen(urllib.request.Request(f"{E['API_URL']}/rpc/{fn}", json.dumps(body).encode(), h), timeout=20) as r:
-            return r.status, json.loads(r.read())
+        with urllib.request.urlopen(urllib.request.Request(E['API_URL'] + (path or '/rpc/' + fn), None if body is None else json.dumps(body).encode(), h, method=method), timeout=20) as r:
+            return r.status, json.loads(r.read() or b'null')
     except urllib.error.HTTPError as e:
         return e.code, json.loads(e.read() or b'{}')
 
@@ -440,12 +460,107 @@ def _():
     c, v = http(s.staff, arg); eq((c, v['message']), (400, 'forbidden_role'), 'staff'); eq(closes(s), [], 'writes')
     with ThreadPoolExecutor(2) as x:
         got = list(x.map(lambda _: http(s.owner, arg), range(2)))
-    eq([(c, v['closed_for']) for c, v in got], [(200, s.day)] * 2, 'parallel'); [row] = closes(s); same_money(row); c, v = http(s.owner, {'p_note': 'old'}, 'close_day'); eq((c, v['success']), (200, True), 'old contract')
+    eq([(c, v['closed_for']) for c, v in got], [(200, s.day)] * 2, 'parallel'); [row] = closes(s); same_money(row)
+    if not FENCED:
+        c, v = http(s.owner, {'p_note': 'old'}, 'close_day'); eq((c, v['success']), (200, True), 'old contract')
 
 
 @case('HTTP: an anonymous caller is refused and writes nothing', '@http', '@denied')
 def _():
     s = shop(); c, v = http(None, {'p_expected_date': s.day, 'p_note': 'http'}); eq((c, v['code']), (401, '42501'), 'anonymous'); eq(closes(s), [], 'writes')
+
+
+CLIENTS = ('PUBLIC', 'anon', 'authenticated', 'service_role', 'sandbox_exec')
+# Every role that is neither a superuser, nor the owner of the database objects, nor one of PostgreSQL's own.
+WRITERS = """select coalesce(jsonb_agg(r.rolname || ' ' || w.what order by r.rolname, w.what), '[]') from pg_roles r
+  cross join (values ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE')) w(what)
+  where not r.rolsuper and r.rolname <> 'postgres' and r.rolname !~ '^pg_' and (has_table_privilege(r.oid, 'public.day_closes', w.what)
+    or (w.what in ('INSERT', 'UPDATE') and has_any_column_privilege(r.oid, 'public.day_closes', w.what)))"""
+ALL_CLOSES = "select count(*)||' '||md5(coalesce(string_agg(d::text, E'\\n' order by d.id), ''))||' '||(select count(*) from public.financial_audit_log where entity_type='day_closes') from public.day_closes d"
+
+
+@case('fence: the old close keeps its signature and its numbers, and only its owner may run it', '@fence')
+def _():
+    eq(q("select pg_get_function_identity_arguments(oid)||' '||pg_get_function_result(oid)||' '||prosecdef||' '||proowner::regrole||' '||proacl::text from pg_proc"
+         " where pronamespace = 'public'::regnamespace and proname = 'close_day'"), 'p_note text jsonb true postgres {postgres=X/postgres}', 'signature, owner and rights')
+    closed(OLD, *CLIENTS)
+    s = shop(); v = json.loads(old(s).result()['value'], parse_float=str, parse_int=str); eq(sorted(v), sorted(['success', *MONEY]), 'keys'); same_money(v); [row] = closes(s); eq(row['closed_for'], s.day, 'day'); same_money(row)
+
+
+@case('fence: no role but the owner may write day closes, and only one function does', '@shut')
+def _():
+    eq(json.loads(q(WRITERS)), [], 'roles that may write')
+    for grant, found in (('insert', ['authenticated INSERT']), ('update (note)', ['authenticated UPDATE'])):   # the question can find a right
+        eq(json.loads(q(f'begin; grant {grant} on public.day_closes to authenticated; {WRITERS}; rollback;')), found, 'a right that was given')
+    eq(q("select string_agg(polname||' '||polpermissive||' '||polcmd::text, ', ' order by polname) from pg_policy where polrelid='public.day_closes'::regclass"),
+       'monjez_live_actor false *, tenant members read day_closes true r', 'policies')
+    eq(q("select relrowsecurity from pg_class where oid='public.day_closes'::regclass"), 't', 'row security')
+    writes = r"(insert\s+into|update|delete\s+from|merge\s+into|truncate(\s+table)?)\s+(only\s+)?(public\.)?\"?day_closes"
+    found = "select string_agg(proname, ',' order by proname) from pg_proc where pronamespace in ('public'::regnamespace, 'monjez_private'::regnamespace) and prosrc ~* "
+    eq((q(found + f"'{writes}'"), q(found + r"'\mclose_day\s*\('")), ('close_day', 'close_day_for_date'), 'functions that write, and that call the writer')
+
+
+@case('fence: everyone is refused the old close by the server and nothing is written', '@fence', '@denied')
+def _():
+    s = shop(); before = q(ALL_CLOSES)
+    for uid, role in ((s.owner, 'anon'), (s.owner, 'authenticated'), (s.staff, 'authenticated'), (s.owner, 'service_role')):
+        denied(uid, role, OLD, LEGACY, {'p_note': 'n'})
+    eq(q(ALL_CLOSES), before, 'day closes and audit'); saved(by(s.owner, rpc(s.day)).result(), s.day)
+
+
+@case('fence: everyone is refused a direct write to day closes by the server and no row changes', '@shut', '@denied')
+def _():
+    a, b = shop(), shop(data=False); want = ('42501', 'permission denied for table day_closes')
+    for s in (a, b):
+        saved(by(s.owner, rpc(s.day, 'kept')).result(), s.day)
+    before = q(ALL_CLOSES); open_ = []
+
+    def ask(who, role, sql, method, path, body, prefer=None):
+        r = by(who, sql, role, login=REFUSE_AS).result(); got = [(r.get('state'), r.get('error')) == want]
+        if E.get('API_URL'):
+            c, v = http(None if role == 'anon' else who, body, role=role, method=method, path='/day_closes' + path, prefer=prefer)
+            v = v if isinstance(v, dict) else {}; got.append((c, v.get('code'), v.get('message')) == (401 if role == 'anon' else 403, *want))
+        if not all(got):
+            open_.append(f"{role} {'employee' if who == a.staff else 'owner'} {method} {path or 'new day'}")
+    for who, role in ((a.owner, 'anon'), (a.owner, 'authenticated'), (a.staff, 'authenticated'), (a.owner, 'service_role')):
+        for s in (a, b):
+            mine = f"where tenant_id='{s.id}'"; row = {'tenant_id': s.id, 'closed_for': '2020-01-01', 'sales': 1}
+            ask(who, role, f"insert into public.day_closes(tenant_id, closed_for, sales) values ('{s.id}', '2020-01-01', 1)", 'POST', '', row)
+            ask(who, role, f"insert into public.day_closes(tenant_id, closed_for, sales) values ('{s.id}', '{s.day}', 1) on conflict (tenant_id, closed_for) do update set sales = 1",
+                'POST', '?on_conflict=tenant_id,closed_for', {**row, 'closed_for': s.day}, 'resolution=merge-duplicates')
+            ask(who, role, f"update public.day_closes set note = 'changed' {mine}", 'PATCH', f'?tenant_id=eq.{s.id}', {'note': 'changed'})
+            ask(who, role, f'delete from public.day_closes {mine}', 'DELETE', f'?tenant_id=eq.{s.id}', None)
+        r = by(who, 'truncate public.day_closes', role, login=REFUSE_AS).result()
+        if (r.get('state'), r.get('error')) != want:
+            open_.append(f'{role} TRUNCATE')
+    eq((sorted(set(open_)), q(ALL_CLOSES)), ([], before), 'writes that were not refused, day closes and audit')
+
+
+@case('fence: the owner and the employee read the closes of their own store and no other', '@shut', '@denied')
+def _():
+    a, b = shop(), shop(data=False)
+    for s in (a, b):
+        saved(by(s.owner, rpc(s.day, 'mine')).result(), s.day)
+    count = "select count(*)||' '||count(*) filter (where tenant_id='{}') from public.day_closes"
+    for who, own, other in ((a.owner, a, b), (a.staff, a, b), (b.owner, b, a), (b.staff, b, a)):
+        eq([by(who, count.format(s.id)).result().get('value') for s in (own, other)], ['1 1', '1 0'], 'rows read')
+        if E.get('API_URL'):
+            got = [http(who, None, method='GET', path=f'/day_closes?select=tenant_id,note{f}') for f in ('', f'&tenant_id=eq.{other.id}')]
+            eq(got, [(200, [{'tenant_id': own.id, 'note': 'mine'}]), (200, [])], 'rows read over HTTP')
+    r = by(a.owner, 'select count(*) from public.day_closes', 'anon', login=REFUSE_AS).result(); eq((r.get('state'), r.get('error')), ('42501', 'permission denied for table day_closes'), 'anon')
+    if E.get('API_URL'):
+        c, v = http(None, None, method='GET', path='/day_closes?select=id'); eq((c, v['code']), (401, '42501'), 'anonymous over HTTP')
+
+
+@case('rollback: signed-in users get the old close back and no other role does', '@rollback')
+def _():
+    eq(q("select array(select unnest(proacl)::text order by 1)::text from pg_proc where oid = 'public.close_day(text)'::regprocedure"), '{authenticated=X/postgres,postgres=X/postgres}', 'rights')
+    closed(OLD, *(r for r in CLIENTS if r != 'authenticated'))
+
+
+@case('rollback: service_role is refused the old close by the server and nothing is written', '@rollback', '@denied')
+def _():
+    s = shop(); before = q(ALL_CLOSES); denied(s.owner, 'service_role', OLD, LEGACY, {'p_note': 'n'}); eq(q(ALL_CLOSES), before, 'day closes and audit')
 
 
 @case('HTTP: before the migration the dated close does not exist: 404 and nothing saved', '@http', '@absent')
@@ -468,7 +583,7 @@ def server():
 
 def main():
     pick = json.loads(sys.argv[sys.argv.index('--cases') + 1]) if '--cases' in sys.argv else None
-    chosen = [(n, t, f) for n, t, f in CASES if (set(t) & set(pick) or n in pick if pick else '@absent' not in t)]
+    chosen = [(n, t, f) for n, t, f in CASES if (set(t) & set(pick) or n in pick if pick else '@absent' not in t) and all(STAGE in STAGES[x] for x in t if x in STAGES)]
     skipped = [n for n, t, _ in chosen if '@http' in t and not E.get('API_URL')]
 
     def run(c):

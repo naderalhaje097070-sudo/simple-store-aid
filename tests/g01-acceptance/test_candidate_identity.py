@@ -66,7 +66,8 @@ class CandidateIdentity(unittest.TestCase):
         c_base = self.head()
         self.patches = [patch.object(frozen, "B_BASE_SHA", b_base), patch.object(frozen, "A_MANIFEST_SHA", blob(a.encode())),
                         patch.object(cand, "B_MANIFEST_SHA", blob(b.encode())), patch.object(cand, "CANDIDATE_BASE_SHA", c_base),
-                        patch.object(cand, "REVIEWED_ADDITIONS", {ADDED: blob(ADDED_SQL.encode())})]
+                        patch.object(cand, "REVIEWED_ADDITIONS", {ADDED: blob(ADDED_SQL.encode())}),
+                        patch.object(cand, "CANDIDATE_COUNT", cand.BASE_COUNT + 1)]   # the fixture has one addition
         for p in self.patches:
             p.start()
         self.write(ADDED, ADDED_SQL)
@@ -414,7 +415,7 @@ class CandidateIdentity(unittest.TestCase):
             real = Path(__file__).resolve().parents[2]
             committed = json.loads(subprocess.check_output(["git", "-C", str(real), "show", f"HEAD:{cand.CANDIDATE_MANIFEST}"]))
             self.assertEqual(committed, cand.build_manifest(real))
-            self.assertEqual(cand.verify(real)["migration_count"], 64)
+            self.assertEqual(cand.verify(real)["migration_count"], 65)
         finally:
             for p in self.patches:
                 p.start()

@@ -1,3 +1,12 @@
+## Checkpoint — LOVABLE-BUILD-TARGET-01, 2026-12-24 (local branch `local/lovable-build-target-01`, not pushed)
+
+- Lovable cannot publish: its build stops because `MONGEZZ_DEPLOY_TARGET` is not declared there. The same rule would also answer 500 to every request of a site built without it.
+- Local fix on `854a184` (tested commit `0f3bdc66a635b58449008b8f660ec1df9cd26889`): a reviewed adapter declares the target on Lovable's machines only. The published build is production with the approved project; every preview is offline. Lovable's sync is formatted and its dependency change admitted.
+- Verified on a simulated Lovable machine and on Cloudflare's local runtime. **Not verified:** a real Lovable build, and whether Lovable hands the build and the running site the URL and the key.
+- Record: `changes/lovable-build-target-01/INTAKE.md`. No push, merge, publication or production access.
+
+---
+
 ## Checkpoint — 2026-12-11
 
 - Integration `7d7d421` contains #110, #107 and #109; post-merge release-finance on `9dbd17f` 9/9.

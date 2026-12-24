@@ -1,3 +1,14 @@
+## LOVABLE-BUILD-TARGET-01 — 2026-12-24
+
+- [x] Adapter, start of the server, tests, dependency admission, records (local only).
+- [ ] Owner: ask Lovable, by names only, whether the published build has its marker, the URL and the key, whether the running site has both, and whether the two keys are equal.
+- [ ] If the build has no URL or key: owner's decision to commit the public URL and key in a file that only the adapter reads.
+- [ ] Independent review of the three points in `changes/lovable-build-target-01/INTAKE.md`.
+- [ ] Owner's approval to push and to run CI. Then merge and publication, each with its own approval.
+- [ ] Straight after publishing: check sign-in and one sale.
+
+---
+
 ## PLAN TO COMPLETION (Pilot) — current, 2026-12-11
 
 Owner direction (2026-12-11, in his own words to the Claude chats): follow a clear plan to the end without coming back to him; close the known Lovable gap first («سكرها»); no production apply, Publish or main merge before that. This list supersedes older ONE NEXT notes below. Each step names who can execute it.

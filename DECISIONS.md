@@ -1,3 +1,14 @@
+## 2026-12-24 — Proposed, not accepted yet: how Lovable declares its deployment target (LOVABLE-BUILD-TARGET-01)
+
+SEC-ENV-001 accepts a Lovable production path only through an explicit reviewed adapter. Proposed:
+- On Lovable's machines, the published build is `production` with the approved project; every preview is offline and never receives the production database.
+- A bundle built there may start without a declared target. The URL and the key must still be present and equal to the build's.
+- No key is stored in the repository. If Lovable does not supply the public key to the build, storing it is a separate decision of the owner.
+
+Needs the acceptance of the owner and of an independent reviewer before any merge.
+
+---
+
 ## 2026-12-11 — Owner: close the Lovable gap before production; reviews by the owner
 
 - The owner reviewed #109 (accepted) and #108 (accepted as a review record only, not approval for production) in his own words. Those receipts are posted in the PRs.

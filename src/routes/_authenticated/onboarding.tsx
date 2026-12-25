@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { readMyStore, readOwnedStoreId } from "@/lib/store-membership";
 
 export const Route = createFileRoute("/_authenticated/onboarding")({
   ssr: false,
@@ -20,61 +21,61 @@ export const Route = createFileRoute("/_authenticated/onboarding")({
 function Onboarding() {
   const navigate = useNavigate();
   const [name, setName] = useState("");
+  const busy = useRef(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const onCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy.current) return;
     setError(null);
     if (!name.trim()) {
       setError("اكتب اسم المحل");
       return;
     }
+    busy.current = true;
     setLoading(true);
+    let sent = false;
     try {
-      const { data: userRes } = await supabase.auth.getUser();
-      const uid = userRes.user?.id;
-      if (!uid) throw new Error("جلسة منتهية، أعد الدخول");
-
-      // Idempotency: if this user already has a tenant (from a previous
-      // attempt or from the trigger), don't create a duplicate.
-      const { data: existingProfile } = await supabase
-        .from("profiles")
-        .select("tenant_id")
-        .eq("id", uid)
-        .maybeSingle();
-      if (existingProfile?.tenant_id) {
-        navigate({ to: "/app" });
+      // Read again at every press. A store is created only after the server said, just now, that
+      // there is none; a read that fails throws and creates nothing. After a lost answer the next
+      // press finds the store here instead of creating a second one.
+      const mine = await readMyStore(supabase);
+      if (mine.kind === "signed_out") {
+        navigate({ to: "/auth" });
         return;
       }
-      const { data: existingTenant } = await supabase
-        .from("tenants")
-        .select("id")
-        .eq("owner_user_id", uid)
-        .order("created_at", { ascending: true })
-        .limit(1)
-        .maybeSingle();
-      if (existingTenant?.id) {
-        await supabase.from("profiles").update({ tenant_id: existingTenant.id }).eq("id", uid);
-        navigate({ to: "/app" });
-        return;
+      if (mine.kind === "none") {
+        const owned = await readOwnedStoreId(supabase, mine.userId);
+        if (owned) {
+          const { error: linkError } = await supabase
+            .from("profiles")
+            .update({ tenant_id: owned })
+            .eq("id", mine.userId);
+          if (linkError) throw linkError;
+        } else {
+          sent = true;
+          // Owner role + profile linkage are assigned automatically by a
+          // SECURITY DEFINER trigger on `tenants` — do not insert into
+          // `user_roles` from the client.
+          const { data: tenant, error: createError } = await supabase
+            .from("tenants")
+            .insert({ name: name.trim(), owner_user_id: mine.userId })
+            .select("id")
+            .single();
+          if (createError || !tenant) throw createError ?? new Error("تعذّر إنشاء المحل");
+        }
       }
-
-      // Owner role + profile linkage are assigned automatically by a
-      // SECURITY DEFINER trigger on `tenants` — do not insert into
-      // `user_roles` from the client.
-      const { data: tenant, error: tErr } = await supabase
-        .from("tenants")
-        .insert({ name: name.trim(), owner_user_id: uid })
-        .select("id")
-        .single();
-      if (tErr || !tenant) throw tErr ?? new Error("تعذّر إنشاء المحل");
-
       navigate({ to: "/app" });
     } catch (err) {
       console.error("onboarding error:", err);
-      setError("حدث خطأ، حاول مرة أخرى");
+      setError(
+        sent
+          ? "لم يتأكد إنشاء المحل. اضغط مرة أخرى، وسنتحقق أولًا حتى لا يتكرر."
+          : "تعذّر التحقق من حسابك، ولم يُنشأ أي محل. تحقّق من الاتصال ثم اضغط مرة أخرى.",
+      );
     } finally {
+      busy.current = false;
       setLoading(false);
     }
   };

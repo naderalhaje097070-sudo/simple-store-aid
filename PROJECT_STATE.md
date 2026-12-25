@@ -1,3 +1,18 @@
+## ONBOARD-FIRST-LOGIN-01 — the first sign-in shows the form, and a failed read never creates a store (updated onto `b13410d`, local branch, awaiting independent review), 2026-12-25
+
+- **State before:** pull request 120 (AUTH-SSR-FORM-01) is merged into integration as `b13410de18d145f3eaecf38ce3ef81240b64bb14`, tree `523ee347cbd1029545bc89c299308aa4ec65c4de`; its 19 GitHub checks passed. This branch is on GitHub at `4748629`, made from the older base `c95e22c`. `main` stays at `249323d`.
+- **Defects:** a new person saw a blank page after the first sign-in until a reload. During an outage an owner was taken for a person without a store and could create a second one.
+- **Change:** one rule reads the store for both screens. "Not known" is separate from "no store", has its own screen with a retry button, and never leads to a create. Contract, limits and results: `changes/onboard-first-login-01/INTAKE.md`.
+- **Update:** integration `b13410d` is merged into the branch, so a push needs no force. No product, test or workflow file was edited for it; the sign-in form repair of pull request 120 is kept as it is.
+- **Test:** 53 browser scenarios and 11 broken copies on the Vercel build and a real local stack, judged by name in the existing job `day-close-stack`. The results of the update are in the INTAKE file.
+- **Unchanged:** migrations, permissions, dependencies, the money calculations, the policy on several stores, Google sign-in, every existing branch.
+- **Not verified:** GitHub CI on this commit, a real Vercel deployment, a real phone. Publish and Pilot stay on HOLD.
+- **Open, server side:** two devices at the same moment can still create two stores.
+- **Next:** an independent review (Gemini) of the local package, then the coordinator's order for the push.
+- **Rollback:** drop the local branch; no data step.
+
+---
+
 ## AUTH-SSR-FORM-01-HARNESS-FIX-01 — the sign-in form test cannot pass with a leak (local branch, awaiting independent review), 2026-12-25
 
 - **State before:** pull request 120 is open at `e5551d6`; its 15 GitHub checks passed. The independent review accepts the repair of the form and blocks the merge: a defect of the test tool, six open threads, no recorded security receipt, no Codex receipt.

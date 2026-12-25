@@ -10,6 +10,9 @@ They may only stand in the body of the one request to Auth.
 The values are never written down: results hold names, counts and true/false, and the run fails if
 its own result or output contains one.
 
+After every scenario all its visitors are looked at once more. A value that is found then fails the
+scenario; so does a look that was not possible, as a problem of the lab. test_browser.py proves both.
+
 usage: browser.py OUT --pages DIR [--stack STATUS.json] [--only TEXT] [--shots DIR]
 Build DIR first:  node tests/auth-form/build.mjs DIR
 Without --stack the browser answers for Auth. With it, sign-in and sign-up reach a disposable local
@@ -21,6 +24,7 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import subprocess
 import sys
@@ -33,11 +37,13 @@ from playwright.sync_api import Error, expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'day-close-wire'))
 from caught import page_caught  # noqa: E402
+from verdict import clean as without_secrets  # noqa: E402
 
 API = 'http://127.0.0.1:54321'
 WAITING, SIGN_IN, SIGN_UP, NEW = 'جاري تجهيز الصفحة…', 'دخول', 'إنشاء حساب', 'حساب جديد'
 WRONG, NEEDS_JS, SLOW = 'بيانات الدخول غير صحيحة', 'يحتاج تسجيل الدخول إلى JavaScript', 'إذا طال التجهيز'
 SENT_MAIL, REFUSED, FAILED = 'إذا كان هذا البريد غير مسجّل', 'تعذّر إنشاء الحساب الآن', 'حدث خطأ، حاول مرة أخرى'
+NOT_LOOKED = 'not every place could be looked at'
 SCENARIOS, USED = {}, []
 
 
@@ -99,16 +105,22 @@ class Visitor:
         elif r.method == 'POST':
             self.sent.append(r.url.split('?')[0].rsplit('/', 1)[1])
 
-    def leaks(self):
-        """Where a value was found: names of places only."""
-        if not self.page.is_closed():
+    def search(self):
+        """Where a value was found (names of places only), and whether every place could be looked at."""
+        try:
             self.note('address', self.page.url)
             self.note('history', self.page.evaluate('JSON.stringify(navigation.entries().map(e => e.url))'))
+            whole = True
+        except Exception:   # noqa: BLE001 - the page crashed, was closed or never opened: its history cannot be read
+            whole = False
         self.note('server log', '\n'.join(self.t.log))
-        return sorted({channel for channel, text in self.seen if any(v in text for v in self.values)})
+        return sorted({channel for channel, text in self.seen if any(v in text for v in self.values)}), whole
 
     def clean(self):
-        eq(self.leaks(), [], 'found in')
+        found, whole = self.search()
+        eq(found, [], 'found in')
+        if not whole:
+            raise Error(NOT_LOOKED)
 
     def answers(self, kind):
         """What Auth says: right | wrong | new | refused | down | hold. The first three are real with --stack."""
@@ -309,9 +321,33 @@ class Server:
                                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={'PATH': os.environ['PATH']})
         port = self.process.stdout.readline().strip()
         if not port.isdigit():
-            raise RuntimeError(f'the page server of {build} did not start')
+            raise RuntimeError(f'the page server of {build} did not start: {self.last_words(port)}')
         self.origin, self.log = f'http://127.0.0.1:{port}', []
         threading.Thread(target=lambda: self.log.extend(iter(self.process.stdout.readline, '')), daemon=True).start()
+
+    def last_words(self, first):
+        """Why it did not start, in one line without a typed value, an address or a token. It is stopped if it still runs."""
+        try:
+            self.process.wait(5)
+        except subprocess.TimeoutExpired:
+            self.process.kill(); self.process.wait(10)
+        lines = [line for line in (first, *self.process.stdout.read().splitlines()) if line.strip()]
+        line = next((line for line in lines if re.match(r'\W?\w*Error\b', line)), lines[0] if lines else 'it said nothing')
+        return 'its message is withheld' if any(v in line for v in USED) else without_secrets(line)
+
+
+def settle(r, visitors):
+    """The last look at every visitor. A value that is found fails the scenario because of the page, whatever
+    else went wrong. A look that was not possible, or nobody to look at, fails it because of the lab, so that
+    a broken copy does not count as caught by it."""
+    looks = [v.search() for v in visitors]
+    found = sorted({place for places, _ in looks for place in places})
+    whole = bool(looks) and all(complete for _, complete in looks)
+    r.update(found=bool(found), found_in=found if found or whole else None,
+             auth_requests=sum(len(v.sent) for v in visitors), pages_requested=sum(v.documents for v in visitors))
+    if found or not whole:
+        why = f'last look: found in {found}' if found else f'last look: {NOT_LOOKED}'
+        r.update(passed=False, lab_problem=not found, error='; '.join(filter(None, (r.get('error'), why))))
 
 
 def play(name, server, stack, shots):
@@ -325,12 +361,7 @@ def play(name, server, stack, shots):
             # The browser's own messages can repeat what was typed: keep the first line, and only if it is clean.
             line = str(e).split('\n')[0][:200]
             r.update(passed=False, lab_problem=not isinstance(e, AssertionError), error=type(e).__name__ if any(v in line for v in USED) else line)
-        v = t.visitors[0] if t.visitors else None
-        try:
-            r['found_in'] = v.leaks() if v else None
-        except Error:
-            r['found_in'] = None
-        r.update(found=bool(r['found_in']), auth_requests=len(v.sent) if v else 0, pages_requested=v.documents if v else 0)
+        settle(r, t.visitors)
         for x in t.visitors:
             x.context.unroute_all(behavior='ignoreErrors'); x.context.close()
         browser.close()

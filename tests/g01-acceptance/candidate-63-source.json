@@ -576,7 +576,7 @@
   },
   {
    "path": ".github/workflows/quality.yml",
-   "sha": "aa43400bab02870760b76a6ad26626e8982f6d37",
+   "sha": "d1fb469d4b06062e19bd8d067276b922640512dd",
    "mode": "100644"
   },
   {
@@ -2101,12 +2101,12 @@
   },
   {
    "path": "tests/auth-form/browser.py",
-   "sha": "5def6df52787f16645728e5815b00185c0df4065",
+   "sha": "72d9f902c68269e6ce1686164213330ff144ebd0",
    "mode": "100644"
   },
   {
    "path": "tests/auth-form/build.mjs",
-   "sha": "98b635c88c86e7d4d2d475e5d52e1d9a80604b52",
+   "sha": "508408efda0c536722c893ae22f14c981aae92d7",
    "mode": "100644"
   },
   {
@@ -2116,7 +2116,12 @@
   },
   {
    "path": "tests/auth-form/serve.mjs",
-   "sha": "3cffdccfafc403de0960a05c60660c30fbccb333",
+   "sha": "899a08027284abe8dd3862f314a673927b3a83c7",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/auth-form/test_browser.py",
+   "sha": "2284e58e7584b7722f2e788cab7ecb1c629fe07e",
    "mode": "100644"
   },
   {

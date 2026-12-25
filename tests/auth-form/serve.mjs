@@ -33,7 +33,11 @@ async function answer(request, response) {
   const { method, headers } = request;
   const body = ["GET", "HEAD"].includes(method) ? undefined : Buffer.concat(chunks);
   const reply = await app.fetch(new Request(url, { method, headers, body }), {});
-  response.writeHead(reply.status, Object.fromEntries(reply.headers));
+  const said = Object.fromEntries(reply.headers);
+  // One entry per name would keep only the last cookie.
+  const cookies = reply.headers.getSetCookie();
+  if (cookies.length) said["set-cookie"] = cookies;
+  response.writeHead(reply.status, said);
   response.end(Buffer.from(await reply.arrayBuffer()));
 }
 

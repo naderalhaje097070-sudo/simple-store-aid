@@ -1,3 +1,15 @@
+## AUTH-SSR-FORM-01-HARNESS-FIX-01 — the sign-in form test cannot pass with a leak (local branch, awaiting independent review), 2026-12-25
+
+- **State before:** pull request 120 is open at `e5551d6`; its 15 GitHub checks passed. The independent review accepts the repair of the form and blocks the merge: a defect of the test tool, six open threads, no recorded security receipt, no Codex receipt.
+- **Defect:** the last look after a scenario could find a typed value, or fail, and the scenario stayed "passed".
+- **Change:** a leak fails the scenario as the page's fault, a look that was not possible fails it as the lab's. Four smaller repairs in the same three files, one new test file, one line in Quality. Contract, results and limits: `changes/auth-ssr-form-01-harness-fix-01/INTAKE.md`.
+- **Unchanged:** `src`, `verdict.py`, the required cases, migrations, permissions, dependencies, every existing branch.
+- **Not verified:** GitHub CI on this commit.
+- **Next:** an independent review of the local package, then the owner decides on the push. The Codex condition is a separate decision of the owner.
+- **Rollback:** drop the branch; no data step.
+
+---
+
 ## AUTH-SSR-FORM-01 — what is typed into the sign-in form never leaves in an address (local branch, awaiting independent review), 2026-12-24
 
 - **State before:** VERCEL-ENV-FENCE-01 is merged into integration as `c95e22c` (pull request 119). `main` stays at `249323d`. ONBOARD-FIRST-LOGIN-01 is a separate local branch under independent review; this one does not contain it.

@@ -4,6 +4,7 @@
  * usage: node tests/auth-form/build.mjs OUT [--stack STATUS.json] [--before COMMIT]
  * --stack bakes in the public key of a disposable local stack; without it the key is a placeholder
  * and browser.py answers for the server. --before builds only the form as it was in that commit.
+ * OUT must be new or empty. If a build fails, nothing is left in it.
  */
 import { execFile, execFileSync } from "node:child_process";
 import {
@@ -115,13 +116,23 @@ async function make(name) {
 }
 
 mkdirSync(out, { recursive: true });
+// A page or a broken.json of an earlier run would be tested as if it belonged to this one.
+if (readdirSync(out).length) throw new Error("OUT is not empty: give a new folder");
 writeFileSync(path.join(out, "deployment.json"), JSON.stringify(deployment));
 const queue = [...names];
+const failures = [];
 await Promise.all(
   Array.from({ length: 4 }, async () => {
-    while (queue.length) await make(queue.shift());
+    // After a failure no build starts; those that run come to their end and remove their copies.
+    while (queue.length && !failures.length)
+      await make(queue.shift()).catch((error) => failures.push(error));
   }),
 );
+if (failures.length) {
+  // OUT was empty, so everything in it is from this run.
+  for (const item of readdirSync(out)) rmSync(path.join(out, item), { recursive: true });
+  throw failures[0];
+}
 const plan = names.filter((name) => BROKEN[name]).map((name) => [name, BROKEN[name][1]]);
 writeFileSync(path.join(out, "broken.json"), JSON.stringify(Object.fromEntries(plan)));
 console.log(`built: ${names.join(", ")}`);

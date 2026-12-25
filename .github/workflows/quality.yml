@@ -87,6 +87,7 @@ jobs:
         run: |
           set -euo pipefail
           e="$RUNNER_TEMP/auth-form"; mkdir -p "$e"; git rev-parse HEAD > "$e/source.txt"
+          python tests/auth-form/test_browser.py
           node tests/auth-form/build.mjs "$RUNNER_TEMP/auth-form-pages"
           python tests/auth-form/browser.py "$e" --pages "$RUNNER_TEMP/auth-form-pages"
           python tests/day-close-wire/verdict.py auth-form "$e" "$GITHUB_SHA" --required tests/auth-form/required.json

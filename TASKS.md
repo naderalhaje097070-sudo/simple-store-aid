@@ -5,6 +5,7 @@
 - **Change:** `showToast` in `src/routes/_authenticated/app.tsx` stops the timer before it starts a new one. Two seconds stay two seconds.
 - **Test:** 7 scenarios on the real page with a controlled clock and 6 broken copies, in the existing job `day-close-page`, judged by name. Contract, results and limits: `changes/toast-timer-01/INTAKE.md`.
 - **Unchanged:** the money calculations, permissions, database, dependencies, the money journey and every existing test.
+- **Results, the author's:** old page 2 of 7, tested commit `e2d05647` 7 of 7 and 6 of 6 broken copies in six runs; the unchanged money journey 197 of 197 on a new and on an upgraded local stack.
 - **Not verified:** GitHub CI on this commit. Whether this was the cause of the failed journey in the first attempt of pull request 121 is likely, not proven.
 - **Next:** Gemini's review of the exact head, then the coordinator's order for the push. The task is not complete before a pull request and its CI.
 - **Rollback:** drop the local branch; after a merge, revert it and generate the source manifest again. No data step.

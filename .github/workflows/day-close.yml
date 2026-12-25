@@ -1,10 +1,15 @@
 name: Day close acceptance
 # UI-WIRE-01 and SERVER-DATE-01 on the candidate: the page, the SQL function and their deliberately
 # broken copies. Added beside release-finance.yml, whose nine jobs are unchanged.
-#   page  : the real screen with synthetic reads across midnight, and the unit controls; no database
+#   page  : the real screen with synthetic reads across midnight, and the unit controls; no database.
+#           Also how long a message stays (TOAST-TIMER-01, tests/toast-timer): the page of the money
+#           journey with a stubbed server and a controlled clock, and its broken copies.
 #   stack : a disposable Supabase CLI stack (image supabase/postgres 17.6.1.106), real page, Auth, REST
 #           and SQL. Starts before the dated close, applies it with the CLI, then the fence that closes the old
 #           ways (LEGACY-DAY-CLOSE-01), then runs everything on the full chain.
+#           The same stack then serves the first sign-in (ONBOARD-FIRST-LOGIN-01, tests/first-login): the app
+#           as Vercel gets it and its broken copies. It is here to use this stack, not to start another.
+#           Last before midnight, the long lists (READ-LIMIT-01, tests/read-limit): decided by its own exit code.
 # Each job ends in tests/day-close-wire/verdict.py: a missing, skipped, repeated, unlisted or failed
 # case, a result from another commit or another server version fails the job. Steps that let a test
 # program end with an error do so only because that verdict decides.
@@ -72,6 +77,13 @@ jobs:
           node tests/day-close-wire/broken-unit.mjs "$e/broken-unit.json" || true
           cp "$RUNNER_TEMP/page/day-close-midnight.json" "$e/day-close-midnight.json"
           cp "$b/day-close-midnight.json" "$e/broken-page.json"
+      - name: A message keeps its own two seconds, and copies that must fail
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tests/c5-journey/build.mjs "$RUNNER_TEMP/toast/main"
+          node tests/day-close-wire/broken.mjs "$RUNNER_TEMP/toast/broken" --toast
+          python tests/toast-timer/browser.py "$RUNNER_TEMP/evidence" --pages "$RUNNER_TEMP/toast"
       - name: Every required case ran and passed
         run: python tests/day-close-wire/verdict.py page "$RUNNER_TEMP/evidence" "$EXPECTED_SOURCE"
   stack:
@@ -214,6 +226,13 @@ jobs:
           node tests/release/types-match.cjs "$RUNNER_TEMP/generated-types.ts" "$RUNNER_TEMP/types-match.json"
       - name: The emergency rollback, broken SQL copies and the platform role
         run: '"$RUNNER_TEMP/sql-lab" --only rollback,negative,fence_negative,role'
+      - name: Build the app as Vercel gets it and its broken copies for the first sign-in
+        run: |
+          node tests/first-login/build.mjs /tmp/day-close-pages/first-login "$RUNNER_TEMP/status-private.json"
+          chmod -R a+rX /tmp/day-close-pages/first-login
+      - name: First sign-in, one store, and no store after a failed read
+        # The verdict below decides, not this exit code.
+        run: '"$RUNNER_TEMP/as-tester" tests/first-login/browser.py --pages /tmp/day-close-pages/first-login > "$RUNNER_TEMP/first-login-private.log" 2>&1 || true'
       - name: Long lists, on the same page and stack (READ-LIMIT-01)
         # 999 to 2500 rows behind the row limit of the API, changes and failures during a read, broken copies.
         # Decided by its own exit code, not by the verdict below.
@@ -232,10 +251,13 @@ jobs:
           set -euo pipefail
           e="$RUNNER_TEMP/evidence"; mkdir "$e"; cp "$RUNNER_TEMP/source.txt" "$RUNNER_TEMP/types-match.json" "$e/"
           # Read through the test user, one named file at a time. A missing file stays empty, which the verdict refuses.
-          for f in absent before before-contract after upgrade-contract fence fence-contract rollback rollback-contract negative fence_negative role running; do
+          for f in absent before before-contract after upgrade-contract fence fence-contract rollback rollback-contract negative fence_negative role running first-login; do
             sudo -u dayclose cat "/tmp/day-close/evidence/$f.json" > "$e/$f.json" || true
           done
-          python tests/day-close-wire/verdict.py stack "$e" "$EXPECTED_SOURCE" --server 17.6
+          bad=0
+          python tests/day-close-wire/verdict.py stack "$e" "$EXPECTED_SOURCE" --server 17.6 || bad=1
+          python tests/day-close-wire/verdict.py first-login "$e" "$EXPECTED_SOURCE" --server 17.6 || bad=1
+          exit "$bad"
       - name: Remove the disposable stack
         if: always()
         shell: bash

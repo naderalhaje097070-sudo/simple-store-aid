@@ -446,7 +446,7 @@
   },
   {
    "path": ".github/workflows/day-close.yml",
-   "sha": "6690ce3c00aff496f70c8c48167e5e8794194c81",
+   "sha": "ae47e8c1b16386dcf8d4db990ed76d03a8cf4df0",
    "mode": "100644"
   },
   {
@@ -576,7 +576,7 @@
   },
   {
    "path": ".github/workflows/quality.yml",
-   "sha": "10164bdde2629b6e75d55eac2b508a90fbcd1216",
+   "sha": "9c629dfcc75b2b1e76ba75adb9e896b3f66b6baf",
    "mode": "100644"
   },
   {
@@ -1425,6 +1425,11 @@
    "mode": "100644"
   },
   {
+   "path": "src/lib/store-membership.ts",
+   "sha": "ff7025b58d70efbf209d0645539219babe5ec73d",
+   "mode": "100644"
+  },
+  {
    "path": "src/lib/subscription-webhook.server.ts",
    "sha": "9333457594afe25d90ce2d63bdc4f2c7db000fb3",
    "mode": "100644"
@@ -1471,7 +1476,7 @@
   },
   {
    "path": "src/routes/_authenticated/app.tsx",
-   "sha": "04f3190717a83a14bf9fd262c4fe093dd19bf662",
+   "sha": "17b8755f3067f6a605e351feaf63ae51640844b6",
    "mode": "100644"
   },
   {
@@ -1481,7 +1486,7 @@
   },
   {
    "path": "src/routes/_authenticated/onboarding.tsx",
-   "sha": "bb89aa6d939d5d0316eb6dd4d31c59596896477c",
+   "sha": "5b27da34a147f1e5673712ed9b97635d612ddca8",
    "mode": "100644"
   },
   {
@@ -1491,7 +1496,7 @@
   },
   {
    "path": "src/routes/_authenticated/route.tsx",
-   "sha": "0eb206f28305c00fa0f9722cdfb7185e88673f1c",
+   "sha": "41805511441805f121149c54dce464aafa2ce68f",
    "mode": "100644"
   },
   {
@@ -1501,7 +1506,7 @@
   },
   {
    "path": "src/routes/auth.tsx",
-   "sha": "824dc698fa55047c05b9e33fe98486b2a1ddd589",
+   "sha": "543407520cf1124ba0285db624741418a0213ab7",
    "mode": "100644"
   },
   {
@@ -2110,6 +2115,31 @@
    "mode": "100644"
   },
   {
+   "path": "tests/auth-form/browser.py",
+   "sha": "72d9f902c68269e6ce1686164213330ff144ebd0",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/auth-form/build.mjs",
+   "sha": "508408efda0c536722c893ae22f14c981aae92d7",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/auth-form/required.json",
+   "sha": "f29509eca99f0c9a93312cca25a067fed7c490ea",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/auth-form/serve.mjs",
+   "sha": "899a08027284abe8dd3862f314a673927b3a83c7",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/auth-form/test_browser.py",
+   "sha": "2284e58e7584b7722f2e788cab7ecb1c629fe07e",
+   "mode": "100644"
+  },
+  {
    "path": "tests/auth-signup/browser.py",
    "sha": "9013ef995a7f9280584dbd7223f8ad2472b792c1",
    "mode": "100644"
@@ -2136,7 +2166,7 @@
   },
   {
    "path": "tests/auth-signup/router-stub.tsx",
-   "sha": "03107cb3dd1bd95c9e1152544b0209b434404161",
+   "sha": "19d42de51dd973a5e45dfb5f1c854f783e40a900",
    "mode": "100644"
   },
   {
@@ -2921,7 +2951,7 @@
   },
   {
    "path": "tests/day-close-wire/broken.mjs",
-   "sha": "e1a930eaeda4c595688ad35494c640555e5c6cc9",
+   "sha": "082d5680a1a02b3482f912df9cc5379a75d3f383",
    "mode": "100644"
   },
   {
@@ -2941,7 +2971,7 @@
   },
   {
    "path": "tests/day-close-wire/required.json",
-   "sha": "904f617c42aa46999f351d6077d8029c7749b06f",
+   "sha": "50d4950336eb789dd9dec7ce73eb5fd4ef0ae1a4",
    "mode": "100644"
   },
   {
@@ -2951,7 +2981,7 @@
   },
   {
    "path": "tests/day-close-wire/test_verdict.py",
-   "sha": "0c406619ba059391f8953818cd53819f0556d5c1",
+   "sha": "558e1dc9874a0d0bd9398a165e08065b99376bc8",
    "mode": "100644"
   },
   {
@@ -3003,6 +3033,21 @@
    "path": "tests/financial-rules/run.sh",
    "sha": "47553eedbd86c8d4984b59ac5287220d141931e2",
    "mode": "100755"
+  },
+  {
+   "path": "tests/first-login/browser.py",
+   "sha": "1a8eaaa93d67bc755d592d22a7303d937050ff6b",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/first-login/build.mjs",
+   "sha": "aa1fd79c9677dd816bf40ec5e4959ae34364ddbb",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/first-login/serve.mjs",
+   "sha": "ec99503074e465e6f959ce60d95d7205df06ced3",
+   "mode": "100644"
   },
   {
    "path": "tests/g0-babel/contracts.test.cjs",
@@ -3467,6 +3512,11 @@
   {
    "path": "tests/test_changed_lint.py",
    "sha": "13ee29534b563855730dc99df2d8c648514508d8",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/toast-timer/browser.py",
+   "sha": "c02f3848890b35c236f1e0591971116d0f3604e2",
    "mode": "100644"
   },
   {

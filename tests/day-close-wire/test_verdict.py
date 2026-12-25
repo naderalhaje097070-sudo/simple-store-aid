@@ -234,16 +234,37 @@ class StillConnected(unittest.TestCase):
         self.assertEqual(sorted(self.cases('running.json', 'results')), sorted(n for n, t in found.items() if "'absent'" not in t))
         self.assertEqual(sorted(self.cases('absent.json', 'results')), sorted(n for n, t in found.items() if "'absent'" in t))
 
+    def test_first_login(self):
+        """Its scenarios are compared by the verdict itself: one that is not listed, or not run, fails."""
+        made = re.findall(r'^  ([a-z_]+): \[$', (ROOT / 'tests/first-login/build.mjs').read_text(), re.M)
+        self.assertEqual(sorted(REQUIRED['first-login']['first-login.json']['lists'][1]['cases']), sorted(made))
+        cases = REQUIRED['first-login']['first-login.json']['lists'][0]['cases']
+        for device in ('phone', 'desktop'):
+            self.assertEqual([n for n in cases if n.startswith(f'first sign-in, {device} ')], [f'first sign-in, {device} {i}' for i in range(1, 11)])
+
+    def test_toast_timer(self):
+        """Its scenarios, its broken copies and its step in the job are the ones that are required."""
+        page = (ROOT / 'tests/toast-timer/browser.py').read_text(); wire = (HERE / 'broken.mjs').read_text()
+        self.assertEqual(self.cases('toast-timer.json', 'results'), re.findall(r"^@?scenario\('([^']+)'", page, re.M))
+        copies = wire[wire.index('const TOAST = {'):wire.index('const [target')]
+        self.assertEqual(self.cases('toast-timer.json', 'broken'), re.findall(r'^  ([a-z_]+): \[', copies, re.M))
+        self.assertEqual((page.count("'caught': page_caught("), page.count('lab_problem=not page_failed(e)')), (1, 1))
+        job = (ROOT / '.github/workflows/day-close.yml').read_text().split('\n  stack:\n')[0]
+        for line in ('node tests/c5-journey/build.mjs "$RUNNER_TEMP/toast/main"\n', 'node tests/day-close-wire/broken.mjs "$RUNNER_TEMP/toast/broken" --toast\n',
+                     'python tests/toast-timer/browser.py "$RUNNER_TEMP/evidence" --pages "$RUNNER_TEMP/toast"\n'):
+            self.assertEqual(job.count(line), 1, line)
+
     def test_the_workflow_runs_the_verdict_and_cannot_be_skipped(self):
         text = (ROOT / '.github/workflows/day-close.yml').read_text()
-        for line in ('verdict.py page "$RUNNER_TEMP/evidence" "$EXPECTED_SOURCE"', 'verdict.py stack "$e" "$EXPECTED_SOURCE" --server 17.6',
+        for line in ('verdict.py page "$RUNNER_TEMP/evidence" "$EXPECTED_SOURCE"', 'verdict.py stack "$e" "$EXPECTED_SOURCE" --server 17.6 || bad=1',
+                     'verdict.py first-login "$e" "$EXPECTED_SOURCE" --server 17.6 || bad=1', 'exit "$bad"',
                      'python tests/release/test_upgrade_seed.py', "branches: [main, integration/g0-g1-reconcile-2026-10-18]", 'contents: read'):
             self.assertEqual(text.count(line), 1, line)
         for word in ('continue-on-error', 'paths:', 'paths-ignore', 'secrets.', 'pull_request_target', ': write'):
             self.assertNotIn(word, text)
         # one conditional step only: removing the stack
         self.assertEqual(re.findall(r'^\s+if: (.*)$', text, re.M), ['always()'])
-        for name in REQUIRED['stack']:
+        for name in [*REQUIRED['stack'], *REQUIRED['first-login']]:
             self.assertRegex(text, r'\b' + re.escape(name.removesuffix('.json')) + r'\b')
 
 

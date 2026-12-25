@@ -9,7 +9,72 @@
 
 ---
 
-## VERCEL-ENV-FENCE-01 — a Vercel build and its runtime must belong to the same environment (local branch, awaiting independent review), 2026-12-24
+## TOAST-TIMER-01 — a message keeps its own two seconds (local branch, awaiting independent review), 2026-12-25
+
+- **State before:** integration `dfcbc1941484024ff73fa09f49412d009ce0b6e9`, tree `f3a84afddb3149f7abaa96997a89ff674edca4df`. `main` stays at `249323d`.
+- **Defect:** a message within two seconds of another one was hidden by the first one's timer, in the example after 0.25 s. "تم تسجيل المصروف" could be missed although the expense was saved.
+- **Change:** `showToast` in `src/routes/_authenticated/app.tsx` stops the timer before it starts a new one. Two seconds stay two seconds.
+- **Test:** 7 scenarios on the real page with a controlled clock and 6 broken copies, in the existing job `day-close-page`, judged by name. Contract, results and limits: `changes/toast-timer-01/INTAKE.md`.
+- **Unchanged:** the money calculations, permissions, database, dependencies, the money journey and every existing test.
+- **Results, the author's:** old page 2 of 7, tested commit `e2d05647` 7 of 7 and 6 of 6 broken copies in six runs; the unchanged money journey 197 of 197 on a new and on an upgraded local stack.
+- **Not verified:** GitHub CI on this commit. Whether this was the cause of the failed journey in the first attempt of pull request 121 is likely, not proven.
+- **Next:** Gemini's review of the exact head, then the coordinator's order for the push. The task is not complete before a pull request and its CI.
+- **Rollback:** drop the local branch; after a merge, revert it and generate the source manifest again. No data step.
+
+---
+
+## Record: pull request 121 (ONBOARD-FIRST-LOGIN-01) is merged and closed, 2026-12-25
+
+- **Merge:** head `b70777c46000bf74ebb70750c2b568f873a381b6` into integration `b13410de18d145f3eaecf38ce3ef81240b64bb14`, 15:34:19Z, by the owner's account. Merge commit `dfcbc1941484024ff73fa09f49412d009ce0b6e9`, with the tree of the reviewed head.
+- **Checks before the merge:** 15 of 15. The first attempt had 13: `suite (journey, upgrade)` failed and `suite (collection, upgrade)` hung while installing the Supabase tool. The owner approved one repeat of these two jobs; both passed.
+- **Reviews on that head:** Gemini accepted it; the receipt of a separate Claude session is comment 8070014937 of the pull request. Codex gave none.
+- **Checks after the merge:** 19 of 19 on `dfcbc194`, first attempt: first sign-in 53 of 53, money journey 197 controls in both suites, financial suites 9 of 9, B5 4 of 4.
+- The merge commit holds only a title, so the evidence that `MERGE_DELEGATION.md` (condition 6) asks for stands here.
+- **Still open:** two devices at the same moment can create two stores; Safari and a real phone are untested. Publish and Pilot stay on HOLD.
+
+---
+
+## ONBOARD-FIRST-LOGIN-01 — the first sign-in shows the form, and a failed read never creates a store (updated onto `b13410d`, local branch, awaiting independent review), 2026-12-25
+
+- **State before:** pull request 120 (AUTH-SSR-FORM-01) is merged into integration as `b13410de18d145f3eaecf38ce3ef81240b64bb14`, tree `523ee347cbd1029545bc89c299308aa4ec65c4de`; its 19 GitHub checks passed. This branch is on GitHub at `4748629`, made from the older base `c95e22c`. `main` stays at `249323d`.
+- **Defects:** a new person saw a blank page after the first sign-in until a reload. During an outage an owner was taken for a person without a store and could create a second one.
+- **Change:** one rule reads the store for both screens. "Not known" is separate from "no store", has its own screen with a retry button, and never leads to a create. Contract, limits and results: `changes/onboard-first-login-01/INTAKE.md`.
+- **Update:** integration `b13410d` is merged into the branch, so a push needs no force. No product, test or workflow file was edited for it; the sign-in form repair of pull request 120 is kept as it is.
+- **Test:** 53 browser scenarios and 11 broken copies on the Vercel build and a real local stack, judged by name in the existing job `day-close-stack`. The results of the update are in the INTAKE file.
+- **Unchanged:** migrations, permissions, dependencies, the money calculations, the policy on several stores, Google sign-in, every existing branch.
+- **Not verified:** GitHub CI on this commit, a real Vercel deployment, a real phone. Publish and Pilot stay on HOLD.
+- **Open, server side:** two devices at the same moment can still create two stores.
+- **Next:** an independent review (Gemini) of the local package, then the coordinator's order for the push.
+- **Rollback:** drop the local branch; no data step.
+
+---
+
+## AUTH-SSR-FORM-01-HARNESS-FIX-01 — the sign-in form test cannot pass with a leak (local branch, awaiting independent review), 2026-12-25
+
+- **State before:** pull request 120 is open at `e5551d6`; its 15 GitHub checks passed. The independent review accepts the repair of the form and blocks the merge: a defect of the test tool, six open threads, no recorded security receipt, no Codex receipt.
+- **Defect:** the last look after a scenario could find a typed value, or fail, and the scenario stayed "passed".
+- **Change:** a leak fails the scenario as the page's fault, a look that was not possible fails it as the lab's. Four smaller repairs in the same three files, one new test file, one line in Quality. Contract, results and limits: `changes/auth-ssr-form-01-harness-fix-01/INTAKE.md`.
+- **Unchanged:** `src`, `verdict.py`, the required cases, migrations, permissions, dependencies, every existing branch.
+- **Not verified:** GitHub CI on this commit.
+- **Next:** an independent review of the local package, then the owner decides on the push. The Codex condition is a separate decision of the owner.
+- **Rollback:** drop the branch; no data step.
+
+---
+
+## AUTH-SSR-FORM-01 — what is typed into the sign-in form never leaves in an address (local branch, awaiting independent review), 2026-12-24
+
+- **State before:** VERCEL-ENV-FENCE-01 is merged into integration as `c95e22c` (pull request 119). `main` stays at `249323d`. ONBOARD-FIRST-LOGIN-01 is a separate local branch under independent review; this one does not contain it.
+- **Defect:** submitted before the page's script had loaded, the sign-in form was sent by the browser itself, with the email and the password in the address. A failed sign-in also wrote the whole error to the console.
+- **Change:** the form is disabled until the script runs, and says so; its fields have no name at any time; only the code of an error is logged. A browser test on the Vercel build runs in the existing `quality` job. Contract, results and limits: `changes/auth-ssr-form-01/INTAKE.md`.
+- **Unchanged:** Google sign-in, creating a store, migrations, Auth settings, dependencies, every existing branch.
+- **Not verified:** GitHub CI on this commit, a real Vercel deployment, real password managers, Safari, Firefox, a real phone. Publish and Pilot stay on HOLD.
+- **For the owner:** the file is the same on `main`, so the live site may have the defect. Old addresses in histories and logs are not repaired by this.
+- **Next:** an independent review, then the owner decides on the push.
+- **Rollback:** drop the branch; no data step.
+
+---
+
+## VERCEL-ENV-FENCE-01 — a Vercel build and its runtime must belong to the same environment (as delivered; merged since as `c95e22c`), 2026-12-24
 
 - **State before:** pull request 118 is merged into integration as `8de2d95`. The coordinator relayed an independent PASS of the B5 gate on it (Gemini). `main` stays at `249323d`.
 - **Defect:** the build contract never read `VERCEL_ENV`. A production deployment could be built with the preview target, and a preview build could be started as production.

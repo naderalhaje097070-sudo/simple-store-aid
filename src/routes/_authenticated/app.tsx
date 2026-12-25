@@ -357,11 +357,14 @@ function MongezzApp() {
   const setClosedToday = (_: boolean) => {};
   const [toast, setToast] = useState<string | null>(null);
   const [toastKind, setToastKind] = useState<ToastKind>("success");
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const showToast = (t: string, kind: ToastKind = "success") => {
+    // The timer of the message before must not hide this one.
+    clearTimeout(toastTimer.current);
     setToast(t);
     setToastKind(kind);
-    setTimeout(() => setToast(null), 2000);
+    toastTimer.current = setTimeout(() => setToast(null), 2000);
   };
 
   const go = (s: Screen) => {

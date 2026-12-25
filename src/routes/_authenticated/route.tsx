@@ -1,56 +1,72 @@
-import { createFileRoute, Outlet, redirect, useNavigate } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Outlet,
+  redirect,
+  useChildMatches,
+  useNavigate,
+} from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { readMyStore, readSignedInUser } from "@/lib/store-membership";
 
 export const Route = createFileRoute("/_authenticated")({
   beforeLoad: async () => {
     if (typeof window === "undefined") return;
-    const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) throw redirect({ to: "/auth" });
-    return { user: data.user };
+    // Not known is not signed out: the layout below then says so and offers a new attempt.
+    const user = await readSignedInUser(supabase).catch(() => undefined);
+    if (user === null) throw redirect({ to: "/auth" });
+    return { user };
   },
   component: AuthenticatedLayout,
 });
 
+type Zone = "onboarding" | "admin" | "shop";
+
+function zoneOf(routeId: string | undefined): Zone {
+  if (routeId === "/_authenticated/onboarding") return "onboarding";
+  return routeId === "/_authenticated/platform-admin" ? "admin" : "shop";
+}
+
 function AuthenticatedLayout() {
   const navigate = useNavigate();
-  const [checking, setChecking] = useState(true);
-  const [hasTenant, setHasTenant] = useState<boolean | null>(null);
+  // The screen that is shown, not the address: the address changes before the screen does.
+  const zone = useChildMatches({ select: (matches) => zoneOf(matches[0]?.routeId) });
+  const [read, setRead] = useState<{ zone: Zone; result: "store" | "none" | "failed" } | null>(
+    null,
+  );
+  // A store stays known. "None" and "failed" count only for the screen they were read for, so
+  // leaving the onboarding screen reads again and finds the store that was just created.
+  const store = read && (read.result === "store" || read.zone === zone) ? read.result : "reading";
 
   useEffect(() => {
+    if (store !== "reading") return;
     let active = true;
-    void (async () => {
-      const { data: userRes } = await supabase.auth.getUser();
-      const uid = userRes.user?.id;
-      if (!uid) {
-        navigate({ to: "/auth" });
-        return;
-      }
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("tenant_id")
-        .eq("id", uid)
-        .maybeSingle();
-      if (!active) return;
-      const ok = !!profile?.tenant_id;
-      setHasTenant(ok);
-      setChecking(false);
-      const path = window.location.pathname;
-      const isPlatformAdminRoute = path.startsWith("/platform-admin");
-      // Route-level redirect to onboarding if no tenant and not already there
-      if (!ok && !isPlatformAdminRoute && path !== "/onboarding") {
-        navigate({ to: "/onboarding" });
-      }
-      if (ok && path === "/onboarding") {
-        navigate({ to: "/app" });
-      }
-    })();
+    void readMyStore(supabase).then(
+      (answer) => {
+        if (!active) return;
+        if (answer.kind === "signed_out") void navigate({ to: "/auth" });
+        else setRead({ zone, result: answer.kind });
+      },
+      () => {
+        if (active) setRead({ zone, result: "failed" });
+      },
+    );
     return () => {
       active = false;
     };
-  }, [navigate]);
+  }, [store, zone, navigate]);
 
-  if (checking) {
+  useEffect(() => {
+    if (store === "none" && zone === "shop") void navigate({ to: "/onboarding", replace: true });
+    if (store === "store" && zone === "onboarding") void navigate({ to: "/app", replace: true });
+  }, [store, zone, navigate]);
+
+  if (store === "failed" && zone !== "admin") {
+    return <StoreUnknown onRetry={() => setRead(null)} />;
+  }
+  const shown =
+    zone === "admin" ? store !== "reading" : store === (zone === "onboarding" ? "none" : "store");
+  if (!shown) {
     return (
       <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">
         جاري التحميل…
@@ -58,13 +74,40 @@ function AuthenticatedLayout() {
     );
   }
 
-  if (
-    hasTenant === false &&
-    !window.location.pathname.startsWith("/platform-admin") &&
-    window.location.pathname !== "/onboarding"
-  ) {
-    return null;
-  }
-
   return <Outlet />;
+}
+
+function StoreUnknown({ onRetry }: { onRetry: () => void }) {
+  const signOut = async () => {
+    await supabase.auth.signOut();
+    window.location.href = "/auth";
+  };
+
+  return (
+    <div className="min-h-screen bg-background flex flex-col items-center justify-center px-5 py-10">
+      <div
+        role="alert"
+        className="w-full max-w-sm rounded-2xl bg-card border border-border p-5 shadow-sm space-y-4 text-center"
+      >
+        <h1 className="text-lg font-bold">تعذّر الوصول إلى بيانات محلك</h1>
+        <p className="text-sm text-muted-foreground">
+          لم يتغيّر شيء في حسابك. تحقّق من الاتصال ثم أعد المحاولة.
+        </p>
+        <button
+          type="button"
+          onClick={onRetry}
+          className="w-full h-12 rounded-xl bg-primary text-primary-foreground font-semibold"
+        >
+          إعادة المحاولة
+        </button>
+      </div>
+      <button
+        type="button"
+        onClick={signOut}
+        className="mt-5 text-xs text-muted-foreground underline"
+      >
+        تسجيل خروج
+      </button>
+    </div>
+  );
 }

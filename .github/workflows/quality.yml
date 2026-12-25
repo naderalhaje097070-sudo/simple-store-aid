@@ -82,6 +82,16 @@ jobs:
         run: bun run build
       - name: Verify generation leaves tracked application files intact
         run: git diff --exit-code --
+      - name: Sign-in form before and after its script, and copies that must fail
+        # The build of Vercel with its server page; no database. Every case is required by name.
+        shell: bash
+        run: |
+          set -euo pipefail
+          e="$RUNNER_TEMP/auth-form"; mkdir -p "$e"; git rev-parse HEAD > "$e/source.txt"
+          python tests/auth-form/test_browser.py
+          node tests/auth-form/build.mjs "$RUNNER_TEMP/auth-form-pages"
+          python tests/auth-form/browser.py "$e" --pages "$RUNNER_TEMP/auth-form-pages"
+          python tests/day-close-wire/verdict.py auth-form "$e" "$GITHUB_SHA" --required tests/auth-form/required.json
       - name: Upload quality diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -92,4 +102,5 @@ jobs:
             /tmp/lint.log
             ${{ runner.temp }}/app-financial-read/browser.json
             ${{ runner.temp }}/app-financial-read/replay.json
+            ${{ runner.temp }}/auth-form/auth-form.json
           if-no-files-found: warn

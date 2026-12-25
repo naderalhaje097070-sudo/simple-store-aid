@@ -1,3 +1,23 @@
+## 2026-12-25 — TOAST-TIMER-01: the newest message owns the timer
+
+The owner's approval, relayed in the Claude session; local only.
+- **Decided:** a new message stops the timer of the one before. No queue of messages, no longer time.
+- **Decided:** the test moves the page's own clock instead of waiting longer; the money journey stays as it is.
+- **Decided:** it runs in the existing job `day-close-page` and under its verdict, so the list of required checks does not change.
+- **Not decided here:** the push, the merge, the other short timers of the page.
+
+---
+
+## 2026-12-25 — AUTH-SSR-FORM-01-HARNESS-FIX-01: a look that failed is not a clean look
+
+The owner's approval of the Change Gate 0 card, relayed in the Claude session; local only.
+- **Decided:** a value that was found fails the scenario because of the page, also if something else broke.
+- **Decided:** a look that was not possible fails it because of the lab, and does not count for a broken copy.
+- **Decided:** the builder refuses a folder that is not empty; it does not clean up what it did not write.
+- **Not decided here:** the push, the merge, the Codex condition of `MERGE_DELEGATION.md`.
+
+---
+
 ## 2026-12-24 — READ-LIMIT-01: whole or not at all
 
 The coordinator's direction in the Claude session, on the owner's request; local only.
@@ -6,6 +26,29 @@ The coordinator's direction in the Claude session, on the owner's request; local
 - **Decided:** a list of several pages is compared with the server before it is used. If it kept changing, the page says that it is not complete. It does not show the part.
 - **Decided:** couriers use the same reader, although they were not named in the order. It costs nothing and leaves no list with the old way.
 - **Not decided here:** sums from the server for very large shops, the push, the merge.
+
+---
+
+## 2026-12-24 — AUTH-SSR-FORM-01: closed until the script runs
+
+The coordinator's direction in the Claude session; local only.
+- **Decided:** the form waits for its script. If the script never comes nobody can sign in, and the page says why.
+- **Decided:** two independent protections, disabled fields and fields without a name. Password managers get `autocomplete` hints instead.
+- **Decided:** no `method="post"`: the password would reach the app's server.
+- **Decided:** the console gets the code of an Auth error, not its text.
+- **Decided:** the test runs in the existing `quality` job without a database; its results never contain a typed value.
+- **Not decided here:** the push, the merge, what to do about addresses already in histories and logs.
+
+---
+
+## 2026-12-24 — ONBOARD-FIRST-LOGIN-01: "not known" is its own answer
+
+The coordinator's direction in the Claude session; local only.
+- **Decided:** a read that failed is never read as "no store". It is said to the person, with a retry button.
+- **Decided:** one helper holds the rule for both screens, since two copies had the same defect.
+- **Decided:** a create follows only on fresh answers from the same press.
+- **Decided:** the browser test runs in the existing job `day-close-stack` and under its verdict, not in a new workflow.
+- **Not decided here:** an atomic create on the server, several stores for one owner, the push, the merge.
 
 ---
 

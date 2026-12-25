@@ -4,6 +4,7 @@
 - **Type and risk:** defect in the reads behind every money figure of the page. High impact: a shop sees wrong debts and wrong collections without a warning.
 - **Authority:** the coordinator's order in the Claude session, 2026-12-24, on the owner's request: one task, local only. No push, pull request, merge, deployment, publishing, production, permission or payment action.
 - **Base:** integration `c95e22c4bf9dfca9d1b24054944c81fdfa7bc7d4`, tree `26a58f8bf4c648f6b5fd8c93668a27f581655564`. Branch `local/read-limit-01`.
+- **Now on:** integration `f3014d702daa279c1d9f424fe09273fc5d7bd0e2`, tree `62fa6aa029f569964c4367987191a193e7af3cef`, taken in by a merge on 2026-12-25; see "Update" below. The figures under "Results" were measured before it.
 - **In scope:** the list reads of `src/lib/db.ts` (invoices, payments, expenses, customers, products, couriers), one shared reader, the notice when products or customers cannot be read, "آخر الفواتير" on the home screen, tests, records.
 - **Out of scope:** money formulas, database, migrations, permissions, the row limit of the server, dependencies, AUTH, ONBOARD and BUILD work, `main`, `lovable-sync`.
 
@@ -63,8 +64,56 @@ Measured on the tested commit (see the receipt of the package), local PostgreSQL
 - Two broken copies were not caught by the browser at first. In one, the check after the pages hid the fault, so that copy now has both parts removed. In the other, the scenario stopped for a reason that is not a finding, so it now looks for the "not complete" notice first.
 - The first unit file used `node:test`. When two such files run in one `bun test` (1.2.14), the tests of one of them vanish without an error: 145 instead of 154. The new file uses `bun:test`. **This corrects the cause recorded for VERCEL-ENV-FENCE-01**, which named a top-level `await`. A second `node:test` file would bring it back; nothing guards against that yet.
 
+## Update onto integration `f3014d7`, 2026-12-25
+
+The owner's order, relayed by the coordinator: take in integration after pull request 122 by a merge, without force; keep every step of `day-close.yml`; generate the source manifest again; keep the message timer; run all tests; weaken none.
+
+- **Commits:** merge `ad32982e8389aa96d9298bec1b45fc8bf880084a`, then `a21f193c4c3b0d49c90d34294b28dadc51cbd6a8` (one test file and the manifest), then this record. The second one is the tested commit.
+- **Conflicts:** `day-close.yml`, `DECISIONS.md`, `PROJECT_STATE.md`, `TASKS.md` and the manifest, as expected. No product file. `src/lib/db.ts`, `src/lib/read-all.ts`, `src/features/`, `tests/read-limit/` and `tests/unit/` are byte for byte those of `1c49892`.
+- **`day-close.yml`:** nothing was removed. In the stack job the first sign-in runs first and the long lists after it, both before the wait for midnight. The message step is in the page job.
+- **`app.tsx`:** holds both changes, the timer of TOAST-TIMER-01 (`toastTimer`, `clearTimeout`) and the notice for lists that cannot be read.
+- **The manifest** was printed by `candidate_identity.py --print-manifest`, not edited.
+
+**One test needed a change.** On the merged page the message test failed 0 of 7 before its first step. Its stand-in server sent lists without a row count, and the reader refuses a list without a count: it may be cut. The real API always sends the count when it is asked. The stand-in server in `tests/toast-timer/browser.py` now does the same, and gives the number of lines of each invoice. No scenario, expected time or limit changed. Proof that it still finds the defect: the page from before TOAST-TIMER-01 fails the same five of seven with the same times (250, 250, 1600, 499 and 800 ms), and the six broken copies are still caught.
+
+### Results of the update (the author's, on `a21f193`, isolated and with invented shops)
+
+| Check | Result |
+|---|---|
+| Long lists, page built from `f3014d7` | 0 of 13: the defect |
+| Long lists, page of this branch | 23 of 23 (13 scenarios, 10 broken pages caught), once alone and once inside the day-close job |
+| Unit tests; broken copies at unit level | 154 pass; 10 of 10 caught |
+| Messages (TOAST-TIMER-01) | 13 of 13 |
+| First sign-in (ONBOARD-FIRST-LOGIN-01) | 53 of 53, 11 of 11 broken pages caught, verdict passes |
+| Sign-in form (AUTH-SSR-FORM-01) | 34 of 34, 6 of 6 broken pages caught, verdict passes |
+| Day close in SQL | before 7, after 28, fence 30, rollback 32, broken copies 7 and 25, role 12: all as required |
+| Day close on the real page, across midnight in Tripoli, 2026-12-25 22:00 UTC | 34 of 34, verdict passes |
+| Finance, nine jobs | journey 197 and 197 checks, collection 108, 88 and 111, sale 58, 38 and 59, quantity 69: none missing, none failed. The restore check passes for the three collection jobs |
+| B5, the four jobs that run after a merge | lifecycle fresh 445, lifecycle upgrade 450, ssr 42, billing 207: none failed |
+| Workflow jobs `integrated-quality` and `compatibility`, their own steps | every step that ran exits 0; the install steps were not repeated |
+| Browser containment; audit (Bun 1.4.0, as in the workflow) | 67 scenarios, 0 failures; no finding |
+| Lint | 0 errors, 18 warnings |
+
+Time until the figures were complete with 2500 rows: 1.7 s before, 3.0 and 3.7 s after.
+
+### What failed in this round
+1. **The message test, 0 of 7 on the merge commit.** The only failure that led to a change in the repository; see above.
+2. **Finance jobs 4 to 9, the SQL contracts, first sign-in, long lists and the midnight page in the first run of the lab.** The restore check of finance job 3 removes its database by design, and the script of the lab went on without starting a new one. No test ran in these: the connection was refused. The script was stopped and started again from job 4, with a new database after each restore check. All passed.
+3. **`lifecycle` fresh and upgrade of B5, step 7, exit 2.** The script of the lab passed the proxy variables of its container, and the guard of the project refused them (`SEC_ENV_WRITE_HARNESS_BLOCKED`), as it should. They were left out; nothing in the repository was changed. Both jobs then ran once and passed.
+4. **Release gate, candidate identity, inventory and B5 contract, first run.** The clone's `origin` was a local folder and not the repository on GitHub. With the right address all four pass.
+5. **`bun audit` with Bun 1.2.14** does not exist. It ran with 1.4.0, as in the workflow.
+6. **Browser containment inside the job** found its port taken by the lab. It ran alone.
+
+**Older tests that fail here and on `f3014d7` alike,** with the same cases and the same text. No workflow of a pull request into integration calls them:
+- `c4-sale/history` 2, `c5-collection/history` 2 and `c-source/quantity-bridge` 2: they pin `db.ts` and `app.tsx` to earlier states;
+- `g0-qs/qs-contract` 1 of 15, and `account-lifecycle/test_owner_catalog_probe` 1 of 13.
+
+### Not tested in this round
+GitHub CI on this head; production, its real row limit and whether its answers carry the total; Safari and a real phone (the phone is Chromium at 390 by 844); `edge-runtime` in the local stack; Node 24 of the runners (22 here); more than 2500 rows on the real page.
+
 ## For the reviewer
-- Merging with ONBOARD-FIRST-LOGIN-01, AUTH-SSR-FORM-01 or LOVABLE-BUILD-TARGET-01 conflicts in the record files and in the generated `candidate-63-source.json`, and with ONBOARD also in `day-close.yml`. No product file of this change conflicts with them. Regenerate the manifest after each merge and test the result again.
+- On the update, look first at `git diff f3014d7..HEAD -- tests/toast-timer .github`: is anything there weaker than before?
+- ONBOARD-FIRST-LOGIN-01, AUTH-SSR-FORM-01 and TOAST-TIMER-01 are in now (see "Update"). Merging with LOVABLE-BUILD-TARGET-01 or with pull request 114 still conflicts in the record files and in the generated `candidate-63-source.json`. Regenerate the manifest after each merge and test the result again.
 - `src/lib/db.ts` is on the list of financial files, so the release gate asks for the owner's approval of the exact commit.
 
 ## Before a release
@@ -73,4 +122,5 @@ Measured on the tested commit (see the receipt of the package), local PostgreSQL
 - How many rows the largest real shop has. This was not looked up; production was not contacted.
 
 ## Rollback
-Revert the commits. No data step and no setting to undo.
+- **Before a push:** drop the local branch. GitHub still has `1c49892`.
+- **After a merge into integration:** `git revert -m 1 <merge commit>`, then print the source manifest again with `candidate_identity.py --print-manifest`. No data step and no setting to undo.

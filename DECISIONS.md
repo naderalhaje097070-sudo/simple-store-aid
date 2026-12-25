@@ -1,3 +1,13 @@
+## 2026-12-25 — Pull request 122: the owner's approval, and a Claude session in place of Codex
+
+The owner's words, 21:37 Libya time, relayed by the coordinator and posted in comment 8074902377 of the pull request: «نعم، موافق على دمج PR 122 واعتماد مراجعتك بدل Codex».
+- **Decided:** pull request 122 may be merged, into `integration/g0-g1-reconcile-2026-10-18` only.
+- **Decided:** the review of an independent Claude session, which did not write the code, counts in place of the Codex receipt of `MERGE_DELEGATION.md` (condition 4). Codex had reached its usage limit.
+- **Limit:** both hold for the head `d54f4d718a2140c6b8fcc22803467eac267ab969` only. They are no rule for a later pull request or another head, and `MERGE_DELEGATION.md` is not changed.
+- **Not decided here:** `main`, a deployment, production.
+
+---
+
 ## 2026-12-25 — TOAST-TIMER-01: the newest message owns the timer
 
 The owner's approval, relayed in the Claude session; local only.
@@ -25,6 +35,7 @@ The coordinator's direction in the Claude session, on the owner's request; local
 - **Decided:** a page starts after the last row (`created_at`, `id`), not at a row number, so new rows cannot shift it.
 - **Decided:** a list of several pages is compared with the server before it is used. If it kept changing, the page says that it is not complete. It does not show the part.
 - **Decided:** couriers use the same reader, although they were not named in the order. It costs nothing and leaves no list with the old way.
+- **Decided on the update, 2026-12-25:** the branch takes integration in by a merge, without force. The stand-in server of the message test now counts its rows as the real API does; the reader is not made to accept a list without a count.
 - **Not decided here:** sums from the server for very large shops, the push, the merge.
 
 ---

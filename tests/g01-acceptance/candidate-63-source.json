@@ -576,7 +576,7 @@
   },
   {
    "path": ".github/workflows/quality.yml",
-   "sha": "0730862c39917c9fde932a2f7e633933a645c3f5",
+   "sha": "d1fb469d4b06062e19bd8d067276b922640512dd",
    "mode": "100644"
   },
   {
@@ -1496,7 +1496,7 @@
   },
   {
    "path": "src/routes/auth.tsx",
-   "sha": "824dc698fa55047c05b9e33fe98486b2a1ddd589",
+   "sha": "543407520cf1124ba0285db624741418a0213ab7",
    "mode": "100644"
   },
   {
@@ -2105,6 +2105,31 @@
    "mode": "100644"
   },
   {
+   "path": "tests/auth-form/browser.py",
+   "sha": "72d9f902c68269e6ce1686164213330ff144ebd0",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/auth-form/build.mjs",
+   "sha": "508408efda0c536722c893ae22f14c981aae92d7",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/auth-form/required.json",
+   "sha": "f29509eca99f0c9a93312cca25a067fed7c490ea",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/auth-form/serve.mjs",
+   "sha": "899a08027284abe8dd3862f314a673927b3a83c7",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/auth-form/test_browser.py",
+   "sha": "2284e58e7584b7722f2e788cab7ecb1c629fe07e",
+   "mode": "100644"
+  },
+  {
    "path": "tests/auth-signup/browser.py",
    "sha": "9013ef995a7f9280584dbd7223f8ad2472b792c1",
    "mode": "100644"
@@ -2131,7 +2156,7 @@
   },
   {
    "path": "tests/auth-signup/router-stub.tsx",
-   "sha": "03107cb3dd1bd95c9e1152544b0209b434404161",
+   "sha": "19d42de51dd973a5e45dfb5f1c854f783e40a900",
    "mode": "100644"
   },
   {

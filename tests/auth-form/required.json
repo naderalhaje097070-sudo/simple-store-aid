@@ -1,0 +1,65 @@
+{
+  "auth-form": {
+    "auth-form.json": {
+      "facts": {
+        "auth": "answered in the browser"
+      },
+      "lists": [
+        {
+          "key": "results",
+          "name": "name",
+          "passed": "passed",
+          "cases": [
+            "before the script, Enter, phone",
+            "before the script, Enter, desktop",
+            "before the script, click, phone",
+            "before the script, click, desktop",
+            "before the script, filled by the browser, phone",
+            "before the script, filled by the browser, desktop",
+            "before the script, fields enabled from outside, phone",
+            "before the script, fields enabled from outside, desktop",
+            "scripts blocked, phone",
+            "scripts blocked, desktop",
+            "JavaScript off, phone",
+            "JavaScript off, desktop",
+            "typed early, then signed in once the script is there, phone",
+            "typed early, then signed in once the script is there, desktop",
+            "ready: no field has a name, password managers get a hint, phone",
+            "ready: no field has a name, password managers get a hint, desktop",
+            "wrong password, Enter, phone",
+            "wrong password, Enter, desktop",
+            "right password, Enter, phone",
+            "right password, Enter, desktop",
+            "wrong password, click, phone",
+            "wrong password, click, desktop",
+            "right password, click, phone",
+            "right password, click, desktop",
+            "pressed again and again while Auth is slow: one request, phone",
+            "pressed again and again while Auth is slow: one request, desktop",
+            "connection lost: said so, nothing found, phone",
+            "connection lost: said so, nothing found, desktop",
+            "sign-up, Enter, phone",
+            "sign-up, Enter, desktop",
+            "sign-up, click, phone",
+            "sign-up, click, desktop",
+            "sign-up refused with the email in the answer, phone",
+            "sign-up refused with the email in the answer, desktop"
+          ]
+        },
+        {
+          "key": "broken",
+          "name": "broken",
+          "passed": "caught",
+          "cases": [
+            "fields_have_names",
+            "does_not_wait_for_the_script",
+            "neither_waits_nor_drops_names",
+            "sent_to_the_app_in_a_body",
+            "logs_the_whole_error",
+            "says_nothing_without_javascript"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useHydrated, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -49,6 +49,10 @@ function AuthPage() {
   const navigate = useNavigate();
   const { next } = Route.useSearch();
   const postAuthTarget = next ?? "/app";
+  // The server sends this form before its script. Submitted then, a form goes out by the browser
+  // itself, with every named field in the address. So until the script runs the fields are disabled,
+  // and none of them ever has a name.
+  const interactive = useHydrated();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -107,7 +111,8 @@ function AuthPage() {
       navigate({ to: postAuthTarget });
     } catch (caught: unknown) {
       const { message: msg, code } = parseAuthFailure(caught);
-      console.error("auth error:", caught);
+      // Code only: the message can repeat the email.
+      console.error("auth error:", code || "no code");
       if (code === "email_not_confirmed" || msg.includes("Email not confirmed")) {
         setNeedsConfirm(true);
         setError("بريدك لم يُؤكَّد بعد — افتح رسالة التفعيل ثم حاول الدخول.");
@@ -218,84 +223,97 @@ function AuthPage() {
             </button>
           </div>
 
-          <form onSubmit={onSubmit} className="space-y-3">
-            {mode === "signup" && (
+          <noscript>
+            <p className="text-xs text-destructive bg-destructive/10 rounded-lg px-3 py-2 mb-3">
+              يحتاج تسجيل الدخول إلى JavaScript. فعّله في المتصفح ثم حدّث الصفحة.
+            </p>
+          </noscript>
+          <form onSubmit={onSubmit}>
+            <fieldset disabled={!interactive} className="space-y-3">
+              {mode === "signup" && (
+                <div>
+                  <label htmlFor="auth-name" className="block text-xs text-muted-foreground mb-1">
+                    اسمك
+                  </label>
+                  <input
+                    id="auth-name"
+                    autoComplete="name"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    className="w-full h-11 rounded-xl border border-input bg-background px-3 text-sm"
+                    placeholder="مثال: أبو محمد"
+                  />
+                </div>
+              )}
               <div>
-                <label htmlFor="auth-name" className="block text-xs text-muted-foreground mb-1">
-                  اسمك
+                <label htmlFor="auth-email" className="block text-xs text-muted-foreground mb-1">
+                  البريد الإلكتروني
                 </label>
                 <input
-                  id="auth-name"
-                  name="name"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
+                  id="auth-email"
+                  type="email"
+                  autoComplete="username"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                   className="w-full h-11 rounded-xl border border-input bg-background px-3 text-sm"
-                  placeholder="مثال: أبو محمد"
+                  dir="ltr"
+                  placeholder="name@example.com"
                 />
               </div>
-            )}
-            <div>
-              <label htmlFor="auth-email" className="block text-xs text-muted-foreground mb-1">
-                البريد الإلكتروني
-              </label>
-              <input
-                id="auth-email"
-                name="email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full h-11 rounded-xl border border-input bg-background px-3 text-sm"
-                dir="ltr"
-                placeholder="name@example.com"
-              />
-            </div>
-            <div>
-              <label htmlFor="auth-password" className="block text-xs text-muted-foreground mb-1">
-                كلمة المرور
-              </label>
-              <input
-                id="auth-password"
-                name="password"
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full h-11 rounded-xl border border-input bg-background px-3 text-sm"
-                dir="ltr"
-                placeholder="••••••"
-              />
-            </div>
+              <div>
+                <label htmlFor="auth-password" className="block text-xs text-muted-foreground mb-1">
+                  كلمة المرور
+                </label>
+                <input
+                  id="auth-password"
+                  type="password"
+                  autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full h-11 rounded-xl border border-input bg-background px-3 text-sm"
+                  dir="ltr"
+                  placeholder="••••••"
+                />
+              </div>
 
-            {info && (
-              <div className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
-                {info}
-              </div>
-            )}
-            {error && (
-              <div className="text-xs text-destructive bg-destructive/10 rounded-lg px-3 py-2">
-                {error}
-              </div>
-            )}
-            {needsConfirm && (
+              {info && (
+                <div className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+                  {info}
+                </div>
+              )}
+              {error && (
+                <div className="text-xs text-destructive bg-destructive/10 rounded-lg px-3 py-2">
+                  {error}
+                </div>
+              )}
+              {needsConfirm && (
+                <button
+                  type="button"
+                  onClick={onResendConfirm}
+                  disabled={resending}
+                  className="w-full text-xs underline text-primary disabled:opacity-60"
+                >
+                  {resending ? "..." : "إعادة إرسال رسالة التفعيل"}
+                </button>
+              )}
+
               <button
-                type="button"
-                onClick={onResendConfirm}
-                disabled={resending}
-                className="w-full text-xs underline text-primary disabled:opacity-60"
+                type="submit"
+                disabled={loading}
+                className="w-full h-11 rounded-xl bg-primary text-primary-foreground font-semibold disabled:opacity-60"
               >
-                {resending ? "..." : "إعادة إرسال رسالة التفعيل"}
+                {!interactive
+                  ? "جاري تجهيز الصفحة…"
+                  : loading
+                    ? "..."
+                    : mode === "signin"
+                      ? "دخول"
+                      : "إنشاء حساب"}
               </button>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full h-11 rounded-xl bg-primary text-primary-foreground font-semibold disabled:opacity-60"
-            >
-              {loading ? "..." : mode === "signin" ? "دخول" : "إنشاء حساب"}
-            </button>
+            </fieldset>
           </form>
 
           <div className="flex items-center gap-3 my-4">
@@ -318,6 +336,14 @@ function AuthPage() {
             دليل التطبيق
           </Link>
         </p>
+        {!interactive && (
+          <p
+            className="text-center text-xs text-muted-foreground mt-3 animate-fade-in"
+            style={{ animationDelay: "3s", animationFillMode: "both" }}
+          >
+            إذا طال التجهيز، تحقّق من الاتصال ثم حدّث الصفحة.
+          </p>
+        )}
       </div>
     </div>
   );

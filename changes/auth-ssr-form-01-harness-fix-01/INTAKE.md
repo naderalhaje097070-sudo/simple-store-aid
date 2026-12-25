@@ -43,3 +43,22 @@ It runs in the Quality step before the form is built. `tests/day-close-wire/test
 
 ## Rollback
 Before a push: drop the branch. After it: revert the commits. No data step, and the application is the same with or without them.
+
+## Results (2026-12-25, isolated, synthetic data; the author's, not an independent acceptance)
+Tested commit: `10056758cc3ab9f7da6bf1c9c29a4b8d07d73c79`. The commit that adds this section changes this file only.
+
+| Check | Old tool (`e5551d6`) | Tested commit |
+|---|---|---|
+| `test_browser.py`, the same file | 21 of 24 fail; the 3 controls pass | 24 of 24 pass |
+| A password found by the last look | scenario passed, verdict accepts | scenario failed, `lab_problem` false, verdict refuses |
+| The page crashed or was closed before the last look | scenario passed, verdict accepts | scenario failed, `lab_problem` true, verdict refuses |
+| The real form, as in CI | 34 of 34, 6 of 6 copies caught | the same names, three runs in a row; 0 leaks, 0 looks that were not possible |
+| The form of the base `c95e22c` | 18 scenarios refused, 16 with a leak | the same 18 and 16 |
+
+- The form ran as a restricted user that could reach only loopback, and each of the three results passed the verdict of the workflow.
+- **No real leak was found.** The earlier passes of the form were not false: the results of the old tool that were kept show no found value and no failed look in a passed scenario. The detailed result of the GitHub run could not be downloaded; its log shows no found value.
+- **Also passed:** unit 140, typecheck, lint of the changed files (0 errors), format, server boundary, the Quality build, the financial read page, `tests/auth-signup` 56, changed-file lint, release gate and its 55 tests, identity 46, integrated 29, G1 17, B5 contract 22, sale identity 18, verdict 22, refusals 14, upgrade seed 2.
+
+Failed first: the first run of the new test gave 9 of 24 on the new tool. Fourteen because the new method had the name of an attribute that the tool already used for the screen size; one because the message of the page server showed a line of code in place of the error. Both were mistakes of this change, not leaks. The second run passed.
+
+Not run: GitHub CI on this commit, the nine finance jobs, the day-close stack, B5 with its database, the form against a local Supabase stack. This change touches none of their files except the source manifest.

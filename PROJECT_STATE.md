@@ -7,7 +7,8 @@
 - **Unchanged:** money formulas, database, migrations, permissions, the limit of the server, dependencies, every scenario, expected value and time limit of the existing tests.
 - **Results, the author's:** tested commit `a21f193c4c3b0d49c90d34294b28dadc51cbd6a8`. Long lists: 0 of 13 without the change, 23 of 23 with it, twice. Unit 154 of 154. First sign-in 64 of 64, messages 13 of 13, sign-in form 40 of 40. Day close: the SQL contracts, the fence, the rollback and 34 of 34 on the real page across midnight in Tripoli (2026-12-25 22:00 UTC). Finance: nine of nine jobs. B5: four of four. What failed on the way, and the older tests that fail on integration too, are in `changes/read-limit-01/INTAKE.md`.
 - **Not verified:** GitHub CI on this commit, production and its real row limit, Safari and a real phone. Publish and Pilot stay on HOLD.
-- **Next:** Gemini's review of the exact head, then the coordinator's order for the push.
+- **Verdict by name, 2026-12-26:** Gemini accepted `36dead67` locally with one medium finding: CI decided the long lists by an exit code. Commit `b7844b0aacfe7a9ebceeef5fb60bf2a0dc9d6d87` adds the 13 scenarios and 10 broken pages to `required.json` and to the last step of `day-close-stack`. No product file changed. 23 of 23 again, and a run with a missing case is now refused.
+- **Next:** a review of the new exact head, then the coordinator's order for the push.
 - **Rollback:** drop the local branch; after a merge, revert it and generate the source manifest again. No data step.
 
 ---

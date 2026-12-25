@@ -31,6 +31,7 @@ There is one reader, `src/lib/read-all.ts`; every list uses it.
 - **Each list is of one moment, the lists together are not.** Invoices and payments are separate reads, as before. If another device sells between the two, one list may show the sale a moment before the other, until the next read. The saved day close is computed by the server in one transaction and is not affected.
 - **Expenses and payments have no `updated_at`.** Nobody can change a payment from outside the server's functions, and none of them does. An owner could change an expense by a direct API call; the page has no such button. Such a change during a read of more than one page is not noticed until the next read.
 - **Cost.** A shop above the limit pays one request per page and one for the check, for each list, after every sale. This is right for some thousands of rows. For tens of thousands the figures should come from the server as sums. That is a separate task with a database change.
+- **More than 100 changes during one read** (Gemini, low, accepted as it is). The check compares the number of rows and the 100 last changed ones. If more than 100 rows change while a list of several pages is read and the number stays the same, a change to a row that was already read can go unnoticed until the next read.
 - **A list that never holds still** is refused after three reads. The page tries again by itself (React Query, three more times), and the button remains.
 - **Not changed:** the MCP tools state their own limits; the last 30 day closes are a limit by design; the lists of the admin page come from functions and were not examined.
 
@@ -110,6 +111,35 @@ Time until the figures were complete with 2500 rows: 1.7 s before, 3.0 and 3.7 s
 
 ### Not tested in this round
 GitHub CI on this head; production, its real row limit and whether its answers carry the total; Safari and a real phone (the phone is Chromium at 390 by 844); `edge-runtime` in the local stack; Node 24 of the runners (22 here); more than 2500 rows on the real page.
+
+## Verdict by name, 2026-12-26
+
+Gemini accepted `36dead67af64a259561d4b576f5709223ffb7ebe` locally with one medium finding: the long-lists step of `day-close.yml` was decided by its exit code alone. A run in which a scenario or a broken page is missing also exits with 0. The coordinator ordered this repair only, before a push.
+
+- **Commit:** `b7844b0aacfe7a9ebceeef5fb60bf2a0dc9d6d87`, tree `125a943006c6a907e6d09974826c9095a487aac9`, on top of the reviewed head. It is the tested commit; the record after it changes no test and no product file.
+- **`required.json`:** a new part `read-limit` names the 13 scenarios and the 10 broken pages, and the field with the server version. The other parts are unchanged.
+- **`day-close.yml`:** the last step of `day-close-stack` also hands over `read-limit.json` and calls `verdict.py read-limit … --server 17.6`, with the same source commit as the other results. The long-lists step still stops the job by its own exit code. Nothing was removed.
+- **`verdict.py`:** only its usage line. Its rules already covered this.
+- **`test_verdict.py`:** three new tests; the 24 before are unchanged. They refuse each missing, skipped, failed or uncaught case, another server and another commit. They also compare the list with `browser.py`, `broken.mjs` and the workflow.
+- **The manifest** was printed by `candidate_identity.py --print-manifest`, not edited.
+
+| Check | `36dead67` | `b7844b0a` |
+|---|---|---|
+| The last step of the job, taken from each workflow, over complete results | exit 0 | exit 0 |
+| The same with one of the 23 cases missing, one at a time | exit 0, 23 of 23 times | exit 1, 23 of 23 times |
+| The same with a case skipped, failed, uncaught, twice or unlisted; another server or none; no file or an empty one | exit 0, 9 of 9 | exit 1, 9 of 9 |
+| Results of another commit, or no commit given | exit 1 | exit 1 |
+| A real run of one scenario only (it exits with 0) | not refused | refused |
+| Self-test of the verdict after a scenario, a size or a broken page is deleted, or the step runs fewer | passes, 5 of 5 | fails, 5 of 5; also without the verdict line or the hand-over |
+| Long lists on a new local stack, PostgreSQL 17.6, 65 migrations | | 23 of 23, verdict passes |
+
+In the third row a failed or an uncaught case would have stopped the job one step earlier, by the exit code. The other cases would have passed the whole job if the run ended with 0.
+
+- **Also passed on `b7844b0a`:** the page job with its verdict (21, 21, 15, 7 and 6 by name), the checks of Quality, unit 154, unit-level broken copies 10 of 10, candidate identity 46, integrated identity 29, release gate and its 55 tests, G1 17, refusals of the SQL lab 14.
+- **Failed first, all in the lab:** the first stack did not start, because the registry refused an image that these tests do not use; the first long-lists run then had no stack to read. The first copies for the self-test lacked `docs/`, so all of them failed, the unchanged one too. The stack was started without the unused services, the copies were completed, and both ran again.
+- **Not repeated:** the SQL contracts, the fence, the rollback, first sign-in, the wait for a real midnight, finance and B5. No product file, migration or test of theirs changed since `a21f193`.
+- **Not run:** GitHub CI on this head.
+- **Rollback of this repair:** `git revert b7844b0aacfe7a9ebceeef5fb60bf2a0dc9d6d87`. The step then decides by its exit code again.
 
 ## For the reviewer
 - On the update, look first at `git diff f3014d7..HEAD -- tests/toast-timer .github`: is anything there weaker than before?

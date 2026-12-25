@@ -14,4 +14,5 @@ export const createFileRoute = () => (options: Record<string, unknown>) => ({
 export const useNavigate = () => (target: unknown) => {
   window.authNavigations.push(target);
 };
+export const useHydrated = () => true; // this bundle has no server page
 export const Link = ({ children }: { children: ReactNode }) => <a>{children}</a>;

@@ -446,7 +446,7 @@
   },
   {
    "path": ".github/workflows/day-close.yml",
-   "sha": "2b858b46badfadae2c3efbf099d874a7d19d407e",
+   "sha": "f3708355b8ffc8ec1d9201dee26369804db0c2d9",
    "mode": "100644"
   },
   {
@@ -1466,7 +1466,7 @@
   },
   {
    "path": "src/routes/_authenticated/app.tsx",
-   "sha": "89a8230079971010b7ccd3896540622b2527fc6b",
+   "sha": "70109a99adf12bb27dc8b1df2cd622de0c5af13d",
    "mode": "100644"
   },
   {
@@ -2941,7 +2941,7 @@
   },
   {
    "path": "tests/day-close-wire/broken.mjs",
-   "sha": "e1a930eaeda4c595688ad35494c640555e5c6cc9",
+   "sha": "082d5680a1a02b3482f912df9cc5379a75d3f383",
    "mode": "100644"
   },
   {
@@ -2961,7 +2961,7 @@
   },
   {
    "path": "tests/day-close-wire/required.json",
-   "sha": "b34afe864932301b48ae979041c1b44f57d4fbc9",
+   "sha": "50d4950336eb789dd9dec7ce73eb5fd4ef0ae1a4",
    "mode": "100644"
   },
   {
@@ -2971,7 +2971,7 @@
   },
   {
    "path": "tests/day-close-wire/test_verdict.py",
-   "sha": "773303ab63101dac6c5376464a79cab49576d71a",
+   "sha": "558e1dc9874a0d0bd9398a165e08065b99376bc8",
    "mode": "100644"
   },
   {
@@ -3492,6 +3492,11 @@
   {
    "path": "tests/test_changed_lint.py",
    "sha": "13ee29534b563855730dc99df2d8c648514508d8",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/toast-timer/browser.py",
+   "sha": "c02f3848890b35c236f1e0591971116d0f3604e2",
    "mode": "100644"
   },
   {

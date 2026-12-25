@@ -1,3 +1,13 @@
+## 2026-12-25 — TOAST-TIMER-01: the newest message owns the timer
+
+The owner's approval, relayed in the Claude session; local only.
+- **Decided:** a new message stops the timer of the one before. No queue of messages, no longer time.
+- **Decided:** the test moves the page's own clock instead of waiting longer; the money journey stays as it is.
+- **Decided:** it runs in the existing job `day-close-page` and under its verdict, so the list of required checks does not change.
+- **Not decided here:** the push, the merge, the other short timers of the page.
+
+---
+
 ## 2026-12-25 — AUTH-SSR-FORM-01-HARNESS-FIX-01: a look that failed is not a clean look
 
 The owner's approval of the Change Gate 0 card, relayed in the Claude session; local only.

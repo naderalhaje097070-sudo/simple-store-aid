@@ -1,7 +1,9 @@
 name: Day close acceptance
 # UI-WIRE-01 and SERVER-DATE-01 on the candidate: the page, the SQL function and their deliberately
 # broken copies. Added beside release-finance.yml, whose nine jobs are unchanged.
-#   page  : the real screen with synthetic reads across midnight, and the unit controls; no database
+#   page  : the real screen with synthetic reads across midnight, and the unit controls; no database.
+#           Also how long a message stays (TOAST-TIMER-01, tests/toast-timer): the page of the money
+#           journey with a stubbed server and a controlled clock, and its broken copies.
 #   stack : a disposable Supabase CLI stack (image supabase/postgres 17.6.1.106), real page, Auth, REST
 #           and SQL. Starts before the dated close, applies it with the CLI, then the fence that closes the old
 #           ways (LEGACY-DAY-CLOSE-01), then runs everything on the full chain.
@@ -74,6 +76,13 @@ jobs:
           node tests/day-close-wire/broken-unit.mjs "$e/broken-unit.json" || true
           cp "$RUNNER_TEMP/page/day-close-midnight.json" "$e/day-close-midnight.json"
           cp "$b/day-close-midnight.json" "$e/broken-page.json"
+      - name: A message keeps its own two seconds, and copies that must fail
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tests/c5-journey/build.mjs "$RUNNER_TEMP/toast/main"
+          node tests/day-close-wire/broken.mjs "$RUNNER_TEMP/toast/broken" --toast
+          python tests/toast-timer/browser.py "$RUNNER_TEMP/evidence" --pages "$RUNNER_TEMP/toast"
       - name: Every required case ran and passed
         run: python tests/day-close-wire/verdict.py page "$RUNNER_TEMP/evidence" "$EXPECTED_SOURCE"
   stack:

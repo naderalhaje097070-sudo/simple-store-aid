@@ -9,7 +9,7 @@ name: Day close acceptance
 #           ways (LEGACY-DAY-CLOSE-01), then runs everything on the full chain.
 #           The same stack then serves the first sign-in (ONBOARD-FIRST-LOGIN-01, tests/first-login): the app
 #           as Vercel gets it and its broken copies. It is here to use this stack, not to start another.
-#           Last before midnight, the long lists (READ-LIMIT-01, tests/read-limit): decided by its own exit code.
+#           Last before midnight, the long lists (READ-LIMIT-01, tests/read-limit): the verdict decides as well.
 # Each job ends in tests/day-close-wire/verdict.py: a missing, skipped, repeated, unlisted or failed
 # case, a result from another commit or another server version fails the job. Steps that let a test
 # program end with an error do so only because that verdict decides.
@@ -235,7 +235,7 @@ jobs:
         run: '"$RUNNER_TEMP/as-tester" tests/first-login/browser.py --pages /tmp/day-close-pages/first-login > "$RUNNER_TEMP/first-login-private.log" 2>&1 || true'
       - name: Long lists, on the same page and stack (READ-LIMIT-01)
         # 999 to 2500 rows behind the row limit of the API, changes and failures during a read, broken copies.
-        # Decided by its own exit code, not by the verdict below.
+        # An error stops the job here. The verdict below also refuses a case that is missing or was not run.
         shell: bash
         run: |
           set -euo pipefail
@@ -251,12 +251,13 @@ jobs:
           set -euo pipefail
           e="$RUNNER_TEMP/evidence"; mkdir "$e"; cp "$RUNNER_TEMP/source.txt" "$RUNNER_TEMP/types-match.json" "$e/"
           # Read through the test user, one named file at a time. A missing file stays empty, which the verdict refuses.
-          for f in absent before before-contract after upgrade-contract fence fence-contract rollback rollback-contract negative fence_negative role running first-login; do
+          for f in absent before before-contract after upgrade-contract fence fence-contract rollback rollback-contract negative fence_negative role running first-login read-limit; do
             sudo -u dayclose cat "/tmp/day-close/evidence/$f.json" > "$e/$f.json" || true
           done
           bad=0
           python tests/day-close-wire/verdict.py stack "$e" "$EXPECTED_SOURCE" --server 17.6 || bad=1
           python tests/day-close-wire/verdict.py first-login "$e" "$EXPECTED_SOURCE" --server 17.6 || bad=1
+          python tests/day-close-wire/verdict.py read-limit "$e" "$EXPECTED_SOURCE" --server 17.6 || bad=1
           exit "$bad"
       - name: Remove the disposable stack
         if: always()

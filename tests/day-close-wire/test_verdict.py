@@ -242,6 +242,18 @@ class StillConnected(unittest.TestCase):
         for device in ('phone', 'desktop'):
             self.assertEqual([n for n in cases if n.startswith(f'first sign-in, {device} ')], [f'first sign-in, {device} {i}' for i in range(1, 11)])
 
+    def test_toast_timer(self):
+        """Its scenarios, its broken copies and its step in the job are the ones that are required."""
+        page = (ROOT / 'tests/toast-timer/browser.py').read_text(); wire = (HERE / 'broken.mjs').read_text()
+        self.assertEqual(self.cases('toast-timer.json', 'results'), re.findall(r"^@?scenario\('([^']+)'", page, re.M))
+        copies = wire[wire.index('const TOAST = {'):wire.index('const [target')]
+        self.assertEqual(self.cases('toast-timer.json', 'broken'), re.findall(r'^  ([a-z_]+): \[', copies, re.M))
+        self.assertEqual((page.count("'caught': page_caught("), page.count('lab_problem=not page_failed(e)')), (1, 1))
+        job = (ROOT / '.github/workflows/day-close.yml').read_text().split('\n  stack:\n')[0]
+        for line in ('node tests/c5-journey/build.mjs "$RUNNER_TEMP/toast/main"\n', 'node tests/day-close-wire/broken.mjs "$RUNNER_TEMP/toast/broken" --toast\n',
+                     'python tests/toast-timer/browser.py "$RUNNER_TEMP/evidence" --pages "$RUNNER_TEMP/toast"\n'):
+            self.assertEqual(job.count(line), 1, line)
+
     def test_the_workflow_runs_the_verdict_and_cannot_be_skipped(self):
         text = (ROOT / '.github/workflows/day-close.yml').read_text()
         for line in ('verdict.py page "$RUNNER_TEMP/evidence" "$EXPECTED_SOURCE"', 'verdict.py stack "$e" "$EXPECTED_SOURCE" --server 17.6 || bad=1',

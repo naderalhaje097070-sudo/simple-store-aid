@@ -1,3 +1,28 @@
+## TOAST-TIMER-01 — a message keeps its own two seconds (local branch, awaiting independent review), 2026-12-25
+
+- **State before:** integration `dfcbc1941484024ff73fa09f49412d009ce0b6e9`, tree `f3a84afddb3149f7abaa96997a89ff674edca4df`. `main` stays at `249323d`.
+- **Defect:** a message within two seconds of another one was hidden by the first one's timer, in the example after 0.25 s. "تم تسجيل المصروف" could be missed although the expense was saved.
+- **Change:** `showToast` in `src/routes/_authenticated/app.tsx` stops the timer before it starts a new one. Two seconds stay two seconds.
+- **Test:** 7 scenarios on the real page with a controlled clock and 6 broken copies, in the existing job `day-close-page`, judged by name. Contract, results and limits: `changes/toast-timer-01/INTAKE.md`.
+- **Unchanged:** the money calculations, permissions, database, dependencies, the money journey and every existing test.
+- **Results, the author's:** old page 2 of 7, tested commit `e2d05647` 7 of 7 and 6 of 6 broken copies in six runs; the unchanged money journey 197 of 197 on a new and on an upgraded local stack.
+- **Not verified:** GitHub CI on this commit. Whether this was the cause of the failed journey in the first attempt of pull request 121 is likely, not proven.
+- **Next:** Gemini's review of the exact head, then the coordinator's order for the push. The task is not complete before a pull request and its CI.
+- **Rollback:** drop the local branch; after a merge, revert it and generate the source manifest again. No data step.
+
+---
+
+## Record: pull request 121 (ONBOARD-FIRST-LOGIN-01) is merged and closed, 2026-12-25
+
+- **Merge:** head `b70777c46000bf74ebb70750c2b568f873a381b6` into integration `b13410de18d145f3eaecf38ce3ef81240b64bb14`, 15:34:19Z, by the owner's account. Merge commit `dfcbc1941484024ff73fa09f49412d009ce0b6e9`, with the tree of the reviewed head.
+- **Checks before the merge:** 15 of 15. The first attempt had 13: `suite (journey, upgrade)` failed and `suite (collection, upgrade)` hung while installing the Supabase tool. The owner approved one repeat of these two jobs; both passed.
+- **Reviews on that head:** Gemini accepted it; the receipt of a separate Claude session is comment 8070014937 of the pull request. Codex gave none.
+- **Checks after the merge:** 19 of 19 on `dfcbc194`, first attempt: first sign-in 53 of 53, money journey 197 controls in both suites, financial suites 9 of 9, B5 4 of 4.
+- The merge commit holds only a title, so the evidence that `MERGE_DELEGATION.md` (condition 6) asks for stands here.
+- **Still open:** two devices at the same moment can create two stores; Safari and a real phone are untested. Publish and Pilot stay on HOLD.
+
+---
+
 ## ONBOARD-FIRST-LOGIN-01 — the first sign-in shows the form, and a failed read never creates a store (updated onto `b13410d`, local branch, awaiting independent review), 2026-12-25
 
 - **State before:** pull request 120 (AUTH-SSR-FORM-01) is merged into integration as `b13410de18d145f3eaecf38ce3ef81240b64bb14`, tree `523ee347cbd1029545bc89c299308aa4ec65c4de`; its 19 GitHub checks passed. This branch is on GitHub at `4748629`, made from the older base `c95e22c`. `main` stays at `249323d`.

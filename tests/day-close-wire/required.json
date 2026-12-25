@@ -95,6 +95,40 @@
      ]
     }
    ]
+  },
+  "toast-timer.json": {
+   "facts": {
+    "clock": "controlled"
+   },
+   "lists": [
+    {
+     "key": "results",
+     "name": "name",
+     "passed": "passed",
+     "cases": [
+      "a return, then an expense 1.8 s later: its message keeps its own two seconds, phone",
+      "a return, then an expense 1.8 s later: its message keeps its own two seconds, desktop",
+      "a message 0.4 s after another one replaces it and keeps its own two seconds",
+      "three messages in a row: only the last one decides when it goes",
+      "the same message twice: two seconds from the second one",
+      "unchanged: one message alone goes after two seconds",
+      "unchanged: a message after the first one is gone keeps two seconds"
+     ]
+    },
+    {
+     "key": "broken",
+     "name": "broken",
+     "passed": "caught",
+     "cases": [
+      "the_timer_before_hides_the_next_message",
+      "forgets_its_timer_when_drawn_again",
+      "only_the_first_message_starts_a_timer",
+      "never_hides_a_message",
+      "hides_after_one_and_a_half_seconds",
+      "hides_after_three_seconds"
+     ]
+    }
+   ]
   }
  },
  "stack": {

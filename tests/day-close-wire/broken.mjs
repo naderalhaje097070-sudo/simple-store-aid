@@ -1,7 +1,7 @@
 /**
  * Broken copies of the page for browser.py --broken: each removes one protection from a
  * temporary copy of the source and is built like the real page. The source is not changed.
- * usage: node tests/day-close-wire/broken.mjs OUT [NAME... | --midnight | --late]
+ * usage: node tests/day-close-wire/broken.mjs OUT [NAME... | --midnight | --late | --toast]
  * --late is not broken: every function reply reaches the page 400 ms after the harness has
  * recorded it. journey.py must still pass on it, so the journey may not race the page.
  */
@@ -191,15 +191,59 @@ const LATE = {
   ],
 };
 
+/** For tests/toast-timer/browser.py: the messages at the bottom of the page. */
+const CLEAR = "    clearTimeout(toastTimer.current);\n";
+const START = "    toastTimer.current = setTimeout(() => setToast(null), 2000);";
+const AFTER_ANOTHER = [
+  "a return, then an expense 1.8 s later: its message keeps its own two seconds, phone",
+  "a return, then an expense 1.8 s later: its message keeps its own two seconds, desktop",
+  "a message 0.4 s after another one replaces it and keeps its own two seconds",
+  "three messages in a row: only the last one decides when it goes",
+  "the same message twice: two seconds from the second one",
+];
+const ALONE = "unchanged: one message alone goes after two seconds";
+const LATER = "unchanged: a message after the first one is gone keeps two seconds";
+const TOAST = {
+  // What the page did before TOAST-TIMER-01.
+  the_timer_before_hides_the_next_message: [[[APP, CLEAR, ""]], AFTER_ANOTHER],
+  forgets_its_timer_when_drawn_again: [
+    [
+      [
+        APP,
+        "const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);",
+        "const toastTimer: { current?: ReturnType<typeof setTimeout> } = {};",
+      ],
+    ],
+    AFTER_ANOTHER,
+  ],
+  only_the_first_message_starts_a_timer: [
+    [
+      [APP, CLEAR, ""],
+      [APP, START, START.replace(" = ", " ??= ")],
+    ],
+    [...AFTER_ANOTHER, LATER],
+  ],
+  never_hides_a_message: [[[APP, START, ""]], [...AFTER_ANOTHER, ALONE, LATER]],
+  hides_after_one_and_a_half_seconds: [
+    [[APP, START, START.replace("2000", "1500")]],
+    [...AFTER_ANOTHER, ALONE, LATER],
+  ],
+  hides_after_three_seconds: [
+    [[APP, START, START.replace("2000", "3000")]],
+    [...AFTER_ANOTHER, ALONE, LATER],
+  ],
+};
+
 const [target, ...rest] = process.argv.slice(2);
 const midnight = rest[0] === "--midnight";
 const late = rest[0] === "--late";
-const only = midnight || late ? [] : rest;
+const toast = rest[0] === "--toast";
+const only = midnight || late || toast ? [] : rest;
 if (!target)
   throw new Error(
-    "usage: node tests/day-close-wire/broken.mjs OUT [NAME... | --midnight | --late]",
+    "usage: node tests/day-close-wire/broken.mjs OUT [NAME... | --midnight | --late | --toast]",
   );
-const set = midnight ? MIDNIGHT : late ? LATE : BROKEN;
+const set = midnight ? MIDNIGHT : late ? LATE : toast ? TOAST : BROKEN;
 const builder = midnight ? "tests/app-financial-read" : "tests/c5-journey";
 const out = path.resolve(target);
 const root = process.cwd();

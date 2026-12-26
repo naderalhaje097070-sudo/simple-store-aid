@@ -278,6 +278,51 @@ def _(t):
     eq(p.figure('− تكلفة البضاعة المخصّصة للتقدير'), 20 * 6 + 600, 'cost of the goods')
 
 
+def long_sale(shop, paid):
+    """One invoice of today with 1200 lines, each sold for 1 with a cost of a half. Unpaid, it is a debt of the old customer."""
+    return shop.ask(f"""select public.create_sale_with_items_idempotent(gen_random_uuid(),{'null' if paid else repr(shop.customer)},'direct',null,{paid},'cash',
+      (select jsonb_agg(jsonb_build_object('productId',id,'qty',1)) from (select id from public.products where tenant_id='{shop.id}' and price=1 limit 1200) x),null)""") and C.q(
+        f"select order_id from public.order_items where tenant_id='{shop.id}' group by order_id having count(*)=1200 order by max(created_at) desc limit 1")
+
+
+def profit(p):
+    """The expected profit of today on its page: sales, cost of the goods, gross profit. None where there is no figure."""
+    p.section('الربح التقديري')
+    return p.figure('المبيعات'), p.figure('تكلفة البضاعة المباعة'), p.figure('الربح الإجمالي')
+
+
+def gone(t, when):
+    s = Shop(1300); order, done = long_sale(s, 0), []   # today without the long invoice: 20 cash sales of 10 with a cost of 6
+    p = Phone(t, s); p.on('order_items', lambda: None if done else done.append(s.ask(f"select public.delete_order_with_restore_stock('{order}')")), when)
+    p.open(); eq((len(done), C.q(f"select count(*) from public.orders where id='{order}'")), (1, '0'), 'deleted during the read')
+    eq(profit(p), (None, None, None), 'sales, cost and gross profit with an invoice that is gone')
+    p.page.get_by_role('button', name='إعادة تحميل البيانات المالية', exact=True).first.click(); p.done()
+    p.open(); eq(profit(p), (200, 120, 80), 'sales, cost and gross profit after a retry'); p.open().shows(s.truth())
+
+
+@scenario('a long invoice is deleted before its lines are read: no profit from it, then a retry is whole')
+def _(t):
+    gone(t, lambda url: 'or=' not in url)
+
+
+@scenario('a long invoice is deleted between two pages of its lines: no profit from it, then a retry is whole')
+def _(t):
+    gone(t, lambda url: 'or=' in url)
+
+
+@scenario('two shops with a long invoice each: a deletion in one changes nothing in the other')
+def _(t):
+    a, b = Shop(1300), Shop(1300); mine, other, done = long_sale(a, 0), long_sale(b, 0), []
+    p = Phone(t, a); p.on('order_items', lambda: None if done else done.append(b.ask(f"select public.delete_order_with_restore_stock('{other}')")), lambda url: True)
+    p.open(); eq(len(done), 1, 'deletions in the other shop'); p.shows(a.truth()); p.open()
+    eq(profit(p), (1400, 720, 680), 'the shop that kept its invoice'); eq(any(other in u for u in p.asked), False, 'the other invoice was asked for')
+    q = Phone(t, b).open(); q.shows(b.truth()); q.open(); eq(profit(q), (200, 120, 80), 'the shop that deleted its own')
+    for table, column in (('orders', 'id'), ('order_items', 'order_id')):
+        eq(b.ask(f"select count(*) from public.{table} where {column}='{mine}'"), '0', f'{table} of the other shop')
+    r = C.by(b.owner, f"select public.delete_order_with_restore_stock('{mine}')").result(); eq(r['ok'], False, 'deleting the invoice of the other shop')
+    eq(C.q(f"select count(*) from public.order_items where order_id='{mine}'"), '1200', 'lines left')
+
+
 def play(browser, name, page):
     t, r, t0 = Run(browser, page), {'name': name}, time.time()
     try:

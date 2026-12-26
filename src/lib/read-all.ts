@@ -87,3 +87,29 @@ export async function readAll<
   }
   throw new IncompleteReadError("The list kept changing while it was read");
 }
+
+type Invoice = { id: string; updated_at: string; lines: { count: number }[] };
+
+/**
+ * Reads the lines of an invoice whose own answer was cut. A removed invoice has no lines, and that
+ * is a whole list too, so they are its lines only if it is still there, unchanged and as long.
+ */
+export async function readLines<Line>(
+  invoice: Invoice,
+  /** Reads the lines as a list. */
+  read: () => Promise<Line[]>,
+  /** Asks for the invoice again, by its id. */
+  again: () => PromiseLike<{ data: Invoice[] | null; error: unknown }>,
+): Promise<Line[]> {
+  const lines = await read();
+  const { data, error } = await again();
+  if (error) throw error;
+  const now = data?.find((row) => row.id === invoice.id);
+  if (
+    now?.updated_at !== invoice.updated_at ||
+    now.lines[0]?.count !== lines.length ||
+    invoice.lines[0]?.count !== lines.length
+  )
+    throw new IncompleteReadError("The invoice changed while its lines were read");
+  return lines;
+}

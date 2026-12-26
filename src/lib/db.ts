@@ -29,7 +29,7 @@ import {
 } from "@/lib/sale-operation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { readAll } from "@/lib/read-all";
+import { readAll, readLines } from "@/lib/read-all";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/integrations/supabase/types";
 
@@ -562,18 +562,28 @@ export function useInvoices(tenantId: string | null | undefined) {
       // The row limit also cuts the lines inside an invoice; those are then read as a list.
       for (const r of rows)
         if (r.order_items.length !== r.lines[0]?.count)
-          r.order_items = await readAll({
-            query: () =>
+          r.order_items = await readLines(
+            r,
+            () =>
+              readAll({
+                query: () =>
+                  supabase
+                    .from("order_items")
+                    .select("id,created_at,product_id,name,qty,unit_price,unit_cost", {
+                      count: "exact",
+                    })
+                    .eq("order_id", r.id),
+                newestFirst: false,
+                changed: "created_at",
+                signal,
+              }),
+            () =>
               supabase
-                .from("order_items")
-                .select("id,created_at,product_id,name,qty,unit_price,unit_cost", {
-                  count: "exact",
-                })
-                .eq("order_id", r.id),
-            newestFirst: false,
-            changed: "created_at",
-            signal,
-          });
+                .from("orders")
+                .select("id,updated_at,lines:order_items(count)")
+                .eq("id", r.id)
+                .abortSignal(signal),
+          );
       return rows.map((r) => ({
         id: r.id,
         number: String(r.tenant_number ?? r.number),

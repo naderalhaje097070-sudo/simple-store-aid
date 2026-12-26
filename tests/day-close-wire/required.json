@@ -655,7 +655,10 @@
       "a later page of a money list fails: no figure from the part that was read, then a retry is whole",
       "a later page of products or customers fails: said on the screen, not an empty list, then a retry is whole",
       "invoices that change during every read are not shown as a figure",
-      "an invoice with more lines than the limit: its whole cost is in the profit"
+      "an invoice with more lines than the limit: its whole cost is in the profit",
+      "a long invoice is deleted before its lines are read: no profit from it, then a retry is whole",
+      "a long invoice is deleted between two pages of its lines: no profit from it, then a retry is whole",
+      "two shops with a long invoice each: a deletion in one changes nothing in the other"
      ]
     },
     {
@@ -665,6 +668,7 @@
      "cases": [
       "a_failed_list_looks_empty",
       "a_failed_page_ends_the_list",
+      "a_removed_invoice_keeps_its_total",
       "long_invoices_stay_cut",
       "no_check_after_the_pages",
       "only_the_first_page",

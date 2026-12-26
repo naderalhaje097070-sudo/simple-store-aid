@@ -4,7 +4,7 @@
 import { test } from "bun:test";
 import assert from "node:assert/strict";
 import { createClient } from "@supabase/supabase-js";
-import { IncompleteReadError, readAll } from "../../src/lib/read-all";
+import { IncompleteReadError, readAll, readLines } from "../../src/lib/read-all";
 
 type Row = { id: string; created_at: string; updated_at: string; paid: number };
 type Request = { url: URL; number: number };
@@ -235,4 +235,150 @@ test("a read that was given up sends no further request", async () => {
   });
   await assert.rejects(read({ signal: stop.signal }));
   assert.equal(state.requests.length, 2);
+});
+
+/** Two shops with one invoice each behind a limit of 10, read as db.ts reads the lines of a cut invoice. */
+function invoices(
+  change: (state: Invoices, url: URL, number: number) => Response | void = () => {},
+) {
+  const lines = (n: number, count: number) =>
+    Array.from({ length: count }, (_, i) => ({ ...row(n * 100 + i), order_id: uuid(n) }));
+  const state: Invoices = {
+    orders: [1, 2].map((n) => ({ id: uuid(n), updated_at: at(n) })),
+    lines: [...lines(1, 25), ...lines(2, 13)],
+    requests: [],
+  };
+  const client = createClient("http://127.0.0.1:9", "synthetic", {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async (input) => {
+        const url = new URL(String(input));
+        state.requests.push(url);
+        const early = change(state, url, state.requests.length);
+        if (early) return early;
+        const q = url.searchParams;
+        const only = (key: string) => q.get(key)?.replace("eq.", "");
+        if (url.pathname.endsWith("/orders"))
+          return Response.json(
+            state.orders
+              .filter((r) => r.id === only("id"))
+              .map((r) => ({
+                ...r,
+                lines: [{ count: state.lines.filter((l) => l.order_id === r.id).length }],
+              })),
+          );
+        const last = q.get("or")?.match(/created_at\.gt\."([^"]+)"/)?.[1] ?? "";
+        const found = state.lines.filter(
+          (l) => l.order_id === only("order_id") && l.created_at > last,
+        );
+        const page = (q.has("limit") ? [...found].reverse() : found).slice(0, 10);
+        return Response.json(page, {
+          headers: {
+            "content-range": `${page.length ? `0-${page.length - 1}` : "*"}/${found.length}`,
+          },
+        });
+      },
+    },
+  });
+  const read = (n: number, count: number) => {
+    const signal = new AbortController().signal;
+    return readLines(
+      { id: uuid(n), updated_at: at(n), lines: [{ count }] },
+      () =>
+        readAll({
+          query: () =>
+            client
+              .from("order_items")
+              .select("id,created_at,order_id", { count: "exact" })
+              .eq("order_id", uuid(n)) as never,
+          newestFirst: false,
+          changed: "created_at" as const,
+          signal,
+        }) as Promise<{ id: string; created_at: string; order_id: string }[]>,
+      () =>
+        client
+          .from("orders")
+          .select("id,updated_at,lines:order_items(count)")
+          .eq("id", uuid(n))
+          .abortSignal(signal) as never,
+    );
+  };
+  return { state, read };
+}
+type Invoices = {
+  orders: { id: string; updated_at: string }[];
+  lines: { id: string; created_at: string; order_id: string }[];
+  requests: URL[];
+};
+const isLook = (url: URL) => url.pathname.endsWith("/orders");
+const remove = (state: Invoices, n: number) => {
+  state.orders = state.orders.filter((r) => r.id !== uuid(n));
+  state.lines = state.lines.filter((l) => l.order_id !== uuid(n));
+};
+
+test("the lines of a long invoice that stays as it is are read whole, with one more look at it", async () => {
+  const { state, read } = invoices();
+  const lines = await read(1, 25);
+  assert.equal(new Set(ids(lines as never)).size, 25);
+  assert.equal(state.requests.filter(isLook).length, 1);
+  assert.equal((await read(2, 13)).length, 13);
+});
+
+test("an invoice that is removed at any point of the read of its lines is refused, never without a cost", async () => {
+  // Three pages and their check, then the look at the invoice.
+  for (const moment of [1, 2, 3, 4, 5]) {
+    const { state, read } = invoices((now, _, number) => {
+      if (number === moment) remove(now, 1);
+    });
+    await assert.rejects(read(1, 25), IncompleteReadError, `removed before request ${moment}`);
+    assert.ok(state.requests.length >= moment);
+  }
+});
+
+test("no lines, fewer or more lines than the invoice had are refused", async () => {
+  for (const had of [0, 24, 26]) await assert.rejects(invoices().read(1, had), IncompleteReadError);
+  for (const left of [0, 24])
+    await assert.rejects(
+      invoices((now, url) => {
+        // The invoice stays as it was; only its lines are fewer.
+        if (!isLook(url))
+          now.lines = now.lines.filter((l) => l.order_id === uuid(1)).slice(0, left);
+      }).read(1, 25),
+      IncompleteReadError,
+    );
+});
+
+test("lines that change after they were read are noticed by the look at the invoice", async () => {
+  const { read } = invoices((now, url) => {
+    if (isLook(url)) now.lines = now.lines.slice(1);
+  });
+  await assert.rejects(read(1, 25), IncompleteReadError);
+});
+
+test("an invoice that is changed while its lines are read is refused", async () => {
+  const { read } = invoices((now, _, number) => {
+    if (number === 2) now.orders = now.orders.map((r) => ({ ...r, updated_at: at(999) }));
+  });
+  await assert.rejects(read(1, 25), IncompleteReadError);
+});
+
+test("a failed look at the invoice, or one without an answer, fails the read", async () => {
+  await assert.rejects(invoices((_, url) => (isLook(url) ? failure() : undefined)).read(1, 25), {
+    message: "synthetic failure",
+  });
+  for (const answer of [[], null, [{ id: uuid(2), updated_at: at(1), lines: [{ count: 25 }] }]])
+    await assert.rejects(
+      invoices((_, url) => (isLook(url) ? Response.json(answer) : undefined)).read(1, 25),
+      IncompleteReadError,
+    );
+});
+
+test("what happens to the invoice of another shop changes nothing here", async () => {
+  const { state, read } = invoices((now, _, number) => {
+    if (number === 2) remove(now, 2);
+  });
+  const lines = await read(1, 25);
+  assert.equal(lines.length, 25);
+  assert.ok(lines.every((l) => l.order_id === uuid(1)));
+  assert.ok(state.requests.every((url) => !url.search.includes(uuid(2))));
 });

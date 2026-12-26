@@ -38,6 +38,12 @@ const NEVER_STILL =
 const FAILED_PAGE = "a failed page fails the whole read, whichever page it is";
 const NO_COUNT = "without a count, or with rows announced and none given, there is no list";
 const GIVEN_UP = "a read that was given up sends no further request";
+const REMOVED_INVOICE =
+  "an invoice that is removed at any point of the read of its lines is refused, never without a cost";
+const OTHER_NUMBER = "no lines, fewer or more lines than the invoice had are refused";
+const LATER_LINES = "lines that change after they were read are noticed by the look at the invoice";
+const CHANGED_INVOICE = "an invoice that is changed while its lines are read is refused";
+const NO_LOOK = "a failed look at the invoice, or one without an answer, fails the read";
 
 const LONG = "1001 rows in every list: phone, database and saved report agree";
 const SMALL = "a small shop: one request for each list, and the newest invoices on the home screen";
@@ -49,6 +55,10 @@ const MONEY_PAGE =
 const LIST_PAGE =
   "a later page of products or customers fails: said on the screen, not an empty list, then a retry is whole";
 const RESTLESS = "invoices that change during every read are not shown as a figure";
+const GONE_BEFORE =
+  "a long invoice is deleted before its lines are read: no profit from it, then a retry is whole";
+const GONE_BETWEEN =
+  "a long invoice is deleted between two pages of its lines: no profit from it, then a retry is whole";
 const LINES = "an invoice with more lines than the limit: its whole cost is in the profit";
 
 /** name: { edits: [file, old, new], unit: tests that must fail, page: scenarios that must fail } */
@@ -129,6 +139,47 @@ const BROKEN = {
   long_invoices_stay_cut: {
     edits: [[DB, "if (r.order_items.length !== r.lines[0]?.count)", "if (r.lines.length > 1)"]],
     page: [LINES],
+  },
+  a_removed_invoice_keeps_its_total: {
+    edits: [
+      [
+        READER,
+        "  const { data, error } = await again();\n",
+        "  if (lines) return lines;\n  const { data, error } = await again();\n",
+      ],
+    ],
+    unit: [REMOVED_INVOICE, OTHER_NUMBER, LATER_LINES, CHANGED_INVOICE, NO_LOOK],
+    page: [GONE_BEFORE, GONE_BETWEEN],
+  },
+  only_the_number_of_lines_is_checked: {
+    edits: [
+      [READER, "    now?.updated_at !== invoice.updated_at ||\n    now.lines", "    now?.lines"],
+    ],
+    unit: [CHANGED_INVOICE],
+  },
+  only_a_change_of_the_invoice_is_checked: {
+    edits: [
+      [
+        READER,
+        "    now.lines[0]?.count !== lines.length ||\n    invoice.lines[0]?.count !== lines.length\n",
+        "    false\n",
+      ],
+    ],
+    unit: [OTHER_NUMBER, LATER_LINES],
+  },
+  the_invoice_is_not_compared_with_before: {
+    edits: [[READER, " ||\n    invoice.lines[0]?.count !== lines.length", ""]],
+    unit: [OTHER_NUMBER],
+  },
+  a_failed_look_is_ignored: {
+    edits: [
+      [
+        READER,
+        "await again();\n  if (error) throw error;",
+        "await again();\n  if (error) return lines;",
+      ],
+    ],
+    unit: [NO_LOOK],
   },
   the_last_of_the_list_is_called_newest: {
     edits: [[HOME, "invoices.slice(0, 3)", "invoices.slice(-3).reverse()"]],

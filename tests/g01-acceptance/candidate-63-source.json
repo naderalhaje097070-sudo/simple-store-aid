@@ -1341,7 +1341,7 @@
   },
   {
    "path": "src/lib/db.ts",
-   "sha": "17d6e1a648738d683de2264f0b673cc13f21a584",
+   "sha": "a80d6aef3bd6d1bb2f202498067b50b30d8a5c80",
    "mode": "100644"
   },
   {
@@ -1416,7 +1416,7 @@
   },
   {
    "path": "src/lib/read-all.ts",
-   "sha": "8c9450aaef3063095decee03917c345824de3005",
+   "sha": "6cc86127ffe3a127d6143db0e0d7621be60477c6",
    "mode": "100644"
   },
   {
@@ -2971,7 +2971,7 @@
   },
   {
    "path": "tests/day-close-wire/required.json",
-   "sha": "baac98907b2bb0b931f9ba5d8c2a17de1a479233",
+   "sha": "4962a3731b084890e4fbdf828fba0153aa0c2394",
    "mode": "100644"
   },
   {
@@ -3291,12 +3291,12 @@
   },
   {
    "path": "tests/read-limit/broken.mjs",
-   "sha": "c705bf0d561a893afa4270a9d4027d1615bad206",
+   "sha": "ee204d1ee16d7c4b2c1b905cd15fdfbf8bfa662b",
    "mode": "100644"
   },
   {
    "path": "tests/read-limit/browser.py",
-   "sha": "d417477cdc5f860b63e0ef929b7bec24c202f26f",
+   "sha": "ad1602ab7cd212b034b29f0b188adc6dfdb7f9ff",
    "mode": "100644"
   },
   {
@@ -3576,7 +3576,7 @@
   },
   {
    "path": "tests/unit/read-all.test.ts",
-   "sha": "1fafd60bdf4803cdcfb9a5e1ebdc0b9aa4b058b4",
+   "sha": "e520db2802b96dbc6dae27c13e4da9411bb6b45d",
    "mode": "100644"
   },
   {

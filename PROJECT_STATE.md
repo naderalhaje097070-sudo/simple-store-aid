@@ -1,3 +1,31 @@
+## READ-LIMIT-01 — a long list is read whole, or it is not shown as a number (updated onto `f3014d7`, local branch, awaiting independent review), 2026-12-25
+
+- **State before:** integration `f3014d702daa279c1d9f424fe09273fc5d7bd0e2`. This branch is on GitHub at `1c49892`, made from the older base `c95e22c`. `main` stays at `249323d`.
+- **Defect:** the page read each list with one request. Above the row limit of the API (1000 by default) the oldest invoices, customers and products and the newest payments and expenses vanished without a warning. With 2500 rows a phone showed 0 collected and 0 debts instead of 400 and 300.
+- **Change:** one shared reader, `src/lib/read-all.ts`, reads every list page by page in a fixed order and checks it against the server. A list that cannot be read whole is an error on the screen, never a figure. "آخر الفواتير" shows the newest three; it showed the oldest. A failed read of products, customers or couriers is said on the screen. Contract, limits and results: `changes/read-limit-01/INTAKE.md`.
+- **Update:** integration is merged into the branch, so a push needs no force. No product file conflicted. The timer of TOAST-TIMER-01 is kept, and so are all the steps of `day-close.yml`. One test file changed: the stand-in server of the message test counts its rows as the real API does.
+- **Unchanged:** money formulas, database, migrations, permissions, the limit of the server, dependencies, every scenario, expected value and time limit of the existing tests.
+- **Results, the author's:** tested commit `a21f193c4c3b0d49c90d34294b28dadc51cbd6a8`. Long lists: 0 of 13 without the change, 23 of 23 with it, twice. Unit 154 of 154. First sign-in 64 of 64, messages 13 of 13, sign-in form 40 of 40. Day close: the SQL contracts, the fence, the rollback and 34 of 34 on the real page across midnight in Tripoli (2026-12-25 22:00 UTC). Finance: nine of nine jobs. B5: four of four. What failed on the way, and the older tests that fail on integration too, are in `changes/read-limit-01/INTAKE.md`.
+- **Not verified:** GitHub CI on this commit, production and its real row limit, Safari and a real phone. Publish and Pilot stay on HOLD.
+- **Verdict by name, 2026-12-26:** Gemini accepted `36dead67` locally with one medium finding: CI decided the long lists by an exit code. Commit `b7844b0aacfe7a9ebceeef5fb60bf2a0dc9d6d87` adds the 13 scenarios and 10 broken pages to `required.json` and to the last step of `day-close-stack`. No product file changed. 23 of 23 again, and a run with a missing case is now refused.
+- **Pull request 123, 2026-12-26:** opened for testing only with `186030a1`. Gemini reports 15 of 15 jobs passed and rejects the head for a merge: an unpaid invoice with more than 1000 lines that is deleted during the read was shown as profit without a cost.
+- **Repair, local only (the owner, 2026-12-26 10:32):** commit `9d89237343bb98ca47555da29fa59a2f0bec0ee5` refuses such a read and lets it be repeated. 27 of 27 long lists, unit 161, money journey 197. Card: `changes/read-limit-01-lines-fix-01/INTAKE.md`.
+- **Next:** a review of the repair, then the owner's word for a push.
+- **Rollback:** drop the local branch; after a merge, revert it and generate the source manifest again. No data step.
+
+---
+
+## Record: pull request 122 (TOAST-TIMER-01) is merged and closed, 2026-12-25
+
+- **Merge:** head `d54f4d718a2140c6b8fcc22803467eac267ab969` into integration `dfcbc1941484024ff73fa09f49412d009ce0b6e9`, 19:45:02Z, by the owner's account. Merge commit `f3014d702daa279c1d9f424fe09273fc5d7bd0e2`, tree `62fa6aa029f569964c4367987191a193e7af3cef`, which is the tree of the reviewed head.
+- **Checks before the merge:** 15 of 15. In the first attempt `day-close-stack` failed: `first sign-in, phone 9`, 52 of 53. One repeat of that job passed with 53 of 53.
+- **Cause of that failure:** not proven. The recorded text is the same as when one read of the signed-in person or of the store gets one error, on this head and on its base alike. GitHub kept no record of the requests. The follow-up is in task 7 of `TASKS.md`.
+- **Reviews on that head:** Gemini and an independent Claude session, the second in place of Codex by the owner's decision for this head only (`DECISIONS.md`).
+- **Checks after the merge:** 19 of 19 on `f3014d70`, first attempt, the last one at 20:30:35Z.
+- **Still open:** Safari and a real phone are untested. Publish and Pilot stay on HOLD.
+
+---
+
 ## TOAST-TIMER-01 — a message keeps its own two seconds (local branch, awaiting independent review), 2026-12-25
 
 - **State before:** integration `dfcbc1941484024ff73fa09f49412d009ce0b6e9`, tree `f3a84afddb3149f7abaa96997a89ff674edca4df`. `main` stays at `249323d`.

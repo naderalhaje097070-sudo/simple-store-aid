@@ -78,8 +78,8 @@ class Shop:
     def answer(self, route):
         r = route.request; path = urlsplit(r.url).path; name = path.split('/')[-1]
         cors = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*'}
-        def reply(data, status=200):
-            route.fulfill(status=status, headers=cors, content_type='application/json', body=json.dumps(data))
+        def reply(data, status=200, headers=None):
+            route.fulfill(status=status, headers={**cors, **(headers or {})}, content_type='application/json', body=json.dumps(data))
         if r.url.startswith((self.origin, 'data:', 'blob:')):
             return route.continue_()
         if not r.url.startswith(API + '/'):
@@ -102,9 +102,12 @@ class Shop:
                 'expenses': [{'id': f'{i}0000000-0000-4000-8000-000000000008', 'type': e['type'], 'amount': e['amount'], 'method': e['method'], 'note': None, 'created_at': NOW}
                              for i, e in enumerate(self.expenses, 1)],
                 'orders': [{'id': o, 'number': i, 'tenant_number': i, 'total': 50, 'paid': 0, 'customer_id': CUSTOMER, 'status': 'debt', 'delivery': 'direct' if s == 'returned' else 'courier',
-                            'courier_id': None if s == 'returned' else COURIER, 'courier_state': s, 'collected_by_courier': 50 if s == 'delivered_full' else 0, 'created_at': NOW, 'order_items': []}
+                            'courier_id': None if s == 'returned' else COURIER, 'courier_state': s, 'collected_by_courier': 50 if s == 'delivered_full' else 0, 'created_at': NOW, 'updated_at': NOW, 'order_items': [], 'lines': [{'count': 0}]}
                            for i, (o, s) in enumerate(self.state.items(), 1)]}.get(name, [])
-        reply((rows[0] if rows else None) if 'vnd.pgrst.object' in (r.headers.get('accept') or '') else rows)
+        # Like the real API: a list that is asked to be counted says how many rows there are (tests/read-limit has the real one).
+        counted = 'count=exact' in (r.headers.get('prefer') or '')
+        total = {'access-control-expose-headers': 'Content-Range', 'content-range': f'0-{len(rows) - 1}/{len(rows)}' if rows else '*/0'} if counted else {}
+        reply((rows[0] if rows else None) if 'vnd.pgrst.object' in (r.headers.get('accept') or '') else rows, headers=total)
 
     # The clock.  React and the network work while it stands still; timers do not.
     def now(self):

@@ -116,6 +116,35 @@ class Verdict(unittest.TestCase):
         for source, stamp in ((SHA, OTHER), (SHA, None), (SHA, ''), ('', ''), ('main', 'main')):
             self.assertFalse(judge('page', complete('page'), source=source, stamp=stamp)['passed'], (source, stamp))
 
+    def test_long_lists_need_every_case_on_this_server_from_this_commit(self):
+        """READ-LIMIT-01: its own exit code says nothing about a case that never ran."""
+        name, key = 'read-limit.json', 'read-limit'
+        for lost in ('results', 'broken'):
+            files = complete(key); files[name][lost] = []
+            self.refused(key, files, 'did not run: ')
+            files = complete(key); del files[name][lost]
+            self.refused(key, files, 'no usable result')
+            for i, want in enumerate(REQUIRED[key][name]['lists'][lost == 'broken']['cases']):
+                files = complete(key); files[name][lost][i] = {**files[name][lost][i], 'skipped': True}; del files[name][lost][i]['passed' if lost == 'results' else 'caught']
+                with self.subTest(skipped=want):
+                    self.refused(key, files, 'failed: ' + want)
+        for server in ('17.12', '15.8', '', None):
+            files = complete(key); files[name]['server'] = server
+            self.refused(key, files, 'ran on server')
+        files = complete(key); del files[name]['server']
+        self.refused(key, files, 'no usable result')
+        for source, stamp in ((SHA, OTHER), (OTHER, SHA), (SHA, None), (SHA, '')):
+            self.refused(key, complete(key), 'not from the tested commit', source=source, stamp=stamp)
+
+    def test_long_lists_command_exits_with_the_verdict(self):
+        with tempfile.TemporaryDirectory() as d:
+            file = Path(d) / 'read-limit.json'; (Path(d) / 'source.txt').write_text(SHA)
+            run = [sys.executable, str(HERE / 'verdict.py'), 'read-limit', d, SHA, '--server', '17.6']
+            good = complete('read-limit')['read-limit.json']; one = {**good, 'results': good['results'][:1], 'broken': [], 'passed': 1, 'total': 1}
+            for data, code in ((good, 0), (one, 1), ({**good, 'server': '17.12'}, 1), (good, 0)):
+                file.write_text(json.dumps(data)); self.assertEqual(subprocess.run(run, capture_output=True).returncode, code)
+            file.unlink(); self.assertEqual(subprocess.run(run, capture_output=True).returncode, 1)
+
     def test_requiring_nothing_is_refused(self):
         self.refused('page', {}, 'nothing is required', required={'page': {}})
 
@@ -253,6 +282,25 @@ class StillConnected(unittest.TestCase):
         for line in ('node tests/c5-journey/build.mjs "$RUNNER_TEMP/toast/main"\n', 'node tests/day-close-wire/broken.mjs "$RUNNER_TEMP/toast/broken" --toast\n',
                      'python tests/toast-timer/browser.py "$RUNNER_TEMP/evidence" --pages "$RUNNER_TEMP/toast"\n'):
             self.assertEqual(job.count(line), 1, line)
+
+    def test_long_lists(self):
+        """Its scenarios, its broken pages and its step in the job are the ones that are required."""
+        page = (ROOT / 'tests/read-limit/browser.py').read_text(); copies = (ROOT / 'tests/read-limit/broken.mjs').read_text()
+        sizes = re.search(r'^for rows in \(([\d, ]+)\):\n    size\(rows\)$', page, re.M)[1].split(', ')
+        by_size = re.findall(r"^    @scenario\(f'\{n\}( [^'{}]+)'\)$", page, re.M); self.assertEqual(len(by_size), 1)
+        named = re.findall(r"^(?:@scenario|during)\('([^']+)'", page, re.M)
+        self.assertEqual(self.cases('read-limit.json', 'results'), [n + by_size[0] for n in sizes] + named)
+        self.assertEqual(len(re.findall(r'@scenario\(', page)), 1 + 1 + len(re.findall(r'^@scenario\(', page, re.M)))   # by size, by change, by name: no other way
+        plan = dict(re.findall(r'^  ([a-z_]+): \{\n(.*?)^  \},$', copies[copies.index('const BROKEN = {'):copies.index('const [target')], re.M | re.S))
+        self.assertEqual(self.cases('read-limit.json', 'broken'), sorted(n for n, body in plan.items() if re.search(r'^    page: \[\w', body, re.M)))
+        self.assertEqual(page.count("'caught': page_caught("), 1); self.assertEqual(page.count('lab_problem=not page_failed(e)'), 1)
+        job = (ROOT / '.github/workflows/day-close.yml').read_text().split('\n  stack:\n')[1]
+        for line in ('node tests/read-limit/broken.mjs /tmp/day-close-pages/read-limit\n',
+                     '"$RUNNER_TEMP/as-tester" tests/read-limit/browser.py --bundle /tmp/day-close-pages/main --broken /tmp/day-close-pages/read-limit 2> "$RUNNER_TEMP/read-limit-private.log" \\\n',
+                     'verdict.py read-limit "$e" "$EXPECTED_SOURCE" --server 17.6 || bad=1\n'):
+            self.assertEqual(job.count(line), 1, line)
+        copied = re.search(r'^          for f in (.+); do$', job, re.M)[1].split()   # results the job hands to the verdict
+        self.assertEqual(sorted(copied), sorted(n.removesuffix('.json') for k in ('stack', 'first-login', 'read-limit') for n in REQUIRED[k] if n != 'types-match.json'))
 
     def test_the_workflow_runs_the_verdict_and_cannot_be_skipped(self):
         text = (ROOT / '.github/workflows/day-close.yml').read_text()

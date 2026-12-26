@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One verdict over the day-close results: what must have run is written down in required.json.
 
-usage: verdict.py page|stack EVIDENCE_DIR SOURCE_SHA [--server PREFIX] [--required FILE]
+usage: verdict.py page|stack|first-login|read-limit EVIDENCE_DIR SOURCE_SHA [--server PREFIX] [--required FILE]
 Fails if a result file is missing, unreadable or from another commit, if a required case is
 absent, repeated, skipped or not passed, or if an unlisted case appears. Counts are not enough:
 a deleted test would lower both sides. Prints names, true/false and a short cleaned error only.

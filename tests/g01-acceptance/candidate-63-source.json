@@ -446,7 +446,7 @@
   },
   {
    "path": ".github/workflows/day-close.yml",
-   "sha": "f3708355b8ffc8ec1d9201dee26369804db0c2d9",
+   "sha": "c1d8726abbf63f98671cd165b275037c07288939",
    "mode": "100644"
   },
   {
@@ -576,7 +576,7 @@
   },
   {
    "path": ".github/workflows/quality.yml",
-   "sha": "d1fb469d4b06062e19bd8d067276b922640512dd",
+   "sha": "9c629dfcc75b2b1e76ba75adb9e896b3f66b6baf",
    "mode": "100644"
   },
   {
@@ -1126,7 +1126,7 @@
   },
   {
    "path": "src/features/home/HomeScreen.tsx",
-   "sha": "9f37278a10607613843c89e0ea8939c5c0da13c7",
+   "sha": "9f66f8b4e683c28f10624442493cef1bf1546478",
    "mode": "100644"
   },
   {
@@ -1207,6 +1207,11 @@
   {
    "path": "src/features/shared/FinancialReadBoundary.tsx",
    "sha": "380c76602ab39604fb739dfb73b4974466d4afa1",
+   "mode": "100644"
+  },
+  {
+   "path": "src/features/shared/ListReadNotice.tsx",
+   "sha": "e674931bb36283f0f4147df04c3acf1f11373804",
    "mode": "100644"
   },
   {
@@ -1336,7 +1341,7 @@
   },
   {
    "path": "src/lib/db.ts",
-   "sha": "c74d7ef134bc35396fabd1365fa1e4bd3445aefa",
+   "sha": "a80d6aef3bd6d1bb2f202498067b50b30d8a5c80",
    "mode": "100644"
   },
   {
@@ -1410,6 +1415,11 @@
    "mode": "100644"
   },
   {
+   "path": "src/lib/read-all.ts",
+   "sha": "6cc86127ffe3a127d6143db0e0d7621be60477c6",
+   "mode": "100644"
+  },
+  {
    "path": "src/lib/sale-operation.ts",
    "sha": "b59b186cac80b59aa714dee6a2e2bf63e8647e35",
    "mode": "100644"
@@ -1466,7 +1476,7 @@
   },
   {
    "path": "src/routes/_authenticated/app.tsx",
-   "sha": "70109a99adf12bb27dc8b1df2cd622de0c5af13d",
+   "sha": "17b8755f3067f6a605e351feaf63ae51640844b6",
    "mode": "100644"
   },
   {
@@ -2961,7 +2971,7 @@
   },
   {
    "path": "tests/day-close-wire/required.json",
-   "sha": "50d4950336eb789dd9dec7ce73eb5fd4ef0ae1a4",
+   "sha": "4962a3731b084890e4fbdf828fba0153aa0c2394",
    "mode": "100644"
   },
   {
@@ -2971,12 +2981,12 @@
   },
   {
    "path": "tests/day-close-wire/test_verdict.py",
-   "sha": "558e1dc9874a0d0bd9398a165e08065b99376bc8",
+   "sha": "aec77f169214a985e28a586897caf907615a0dd7",
    "mode": "100644"
   },
   {
    "path": "tests/day-close-wire/verdict.py",
-   "sha": "6156391c7994c8b9a7396aa77afe67fdcf4b4c39",
+   "sha": "0d551b116e9c9ee17fbdd09c1c7a0a3a5342a093",
    "mode": "100644"
   },
   {
@@ -3280,6 +3290,16 @@
    "mode": "100644"
   },
   {
+   "path": "tests/read-limit/broken.mjs",
+   "sha": "ee204d1ee16d7c4b2c1b905cd15fdfbf8bfa662b",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/read-limit/browser.py",
+   "sha": "ad1602ab7cd212b034b29f0b188adc6dfdb7f9ff",
+   "mode": "100644"
+  },
+  {
    "path": "tests/release/collect_evidence.sh",
    "sha": "90f64511ff3f4534a1e39ef2b72e29582a101362",
    "mode": "100755"
@@ -3496,7 +3516,7 @@
   },
   {
    "path": "tests/toast-timer/browser.py",
-   "sha": "c02f3848890b35c236f1e0591971116d0f3604e2",
+   "sha": "35e2629f34193db075ed2d19d608f074e5727d95",
    "mode": "100644"
   },
   {
@@ -3552,6 +3572,11 @@
   {
    "path": "tests/unit/mcp-request-boundary.test.ts",
    "sha": "224282f9d5946c52e8b437aea6ab5563e4945274",
+   "mode": "100644"
+  },
+  {
+   "path": "tests/unit/read-all.test.ts",
+   "sha": "e520db2802b96dbc6dae27c13e4da9411bb6b45d",
    "mode": "100644"
   },
   {

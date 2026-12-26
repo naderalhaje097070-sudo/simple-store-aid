@@ -24,7 +24,7 @@ There is one reader, `src/lib/read-all.ts`; every list uses it.
 4. A list that fits in one page costs one request, as before. One request is one snapshot.
 5. After several pages, one more light request compares the list with the server: the number of rows, and the 100 last changed rows. If they differ, the list is read again, at most three times.
 6. If a page fails, the server gives no count, or the list never holds still, the read fails as a whole. The existing notices then say that the figures are not available or not complete. A part is never returned.
-7. If the lines of an invoice are cut, they are read whole in the same way.
+7. If the lines of an invoice are cut, they are read whole in the same way. They count only if the invoice is then still there, unchanged and as long (added on 2026-12-26, `changes/read-limit-01-lines-fix-01/INTAKE.md`).
 8. A failed read of products, customers or couriers is now said on the screen. Before, it looked like an empty list.
 
 ## Known limits

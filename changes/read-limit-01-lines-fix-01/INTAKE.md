@@ -29,5 +29,46 @@ Otherwise the read of the invoices fails as a whole with `IncompleteReadError`, 
 - Two shops: a deletion in one changes nothing in the other, and neither can read or delete the invoice of the other.
 - New broken copies are caught. All 13 scenarios and 10 broken pages of before stay required and pass.
 
+## Results (2026-12-26, isolated, invented shops; the author's, not an independent acceptance)
+Tested commit: `9d89237343bb98ca47555da29fa59a2f0bec0ee5`, tree `c6571beca6d06e647193ca0b7a46a7bbf5a259e8`. The commit after it holds records only.
+
+A shop with sales of 200, a cost of 120 and a gross profit of 80 today, and one unpaid invoice of 1200 lines, total 1200, that is deleted during the read. Real page, local PostgreSQL 17.6 and PostgREST with `max_rows = 1000`:
+
+| Deleted | `186030a1`: sales, cost, gross profit | `9d892373` |
+|---|---|---|
+| Before its lines are read | **1400, 120, 1280** | no figure; after a retry 200, 120, 80 |
+| Between two pages of its lines | **1400, 120, 1280** | no figure; after a retry 200, 120, 80 |
+
+| Check | Result |
+|---|---|
+| Long lists on the page of `186030a1`, the three new scenarios | 1 of 3. The two above fail; two shops pass, as they should |
+| Long lists on this commit | 27 of 27: 16 scenarios (13 before) and 11 broken pages (10 before); the verdict passes with server 17.6 |
+| The last step of `day-close-stack` with one case missing or bent | complete: exit 0; 39 of 39 others refused, each of the 27 names among them |
+| Self-test of the verdict | 27 of 27; 7 of 7 bent links between tests, list and workflow noticed |
+| Unit | 161 of 161 (154 before and 7 new) |
+| Broken copies at unit level | 15 of 15 caught (10 before) |
+| Money journey on a new local stack, not changed | 197 of 197 controls, realized profit 135 as expected |
+| Sale: contracts and four browser tests without a database; profit report | pass |
+| Job `day-close-page` with its verdict | 21, 21, 15, 7 and 6 by name, passes |
+| Quality checks, build, typecheck, lint of changed files, release gate and its 55 tests, candidate identity 46, integrated identity 29, G1 17 | pass |
+
+- **Unchanged:** every formula, `src/domain/finance`, `app.tsx`, the workflows, and every scenario, expected value and time limit of before. The three lines of `required.json` for the new cases and the new broken page are additions.
+- **Two shops:** the shop that kept its invoice shows 1400, 720, 680 while the other deletes its own. It never asks for the other invoice. The other owner reads 0 rows of it and is refused when deleting it.
+
+### What failed on the way
+- The two new scenarios on the old head: the defect. At first they were one scenario, which stopped at the first moment; they were separated so that each shows it.
+- Nothing else failed. The earlier failures stay recorded in `changes/read-limit-01/INTAKE.md`.
+
+### Limits
+- An invoice that is changed, not deleted, during this read is refused as well and read again. This is stricter than before and only for cut invoices.
+- The test page does not repeat a failed read by itself; the app does (React Query, up to three times). That was read in the source, not measured.
+- If the invoice is deleted after the last look, the page shows it whole, with its cost, until the next read. This holds for every list.
+
+### Not run
+GitHub CI on this commit; `day-close-stack` as a whole (the SQL contracts, first sign-in, a real midnight), the other finance jobs, B5; production and its real row limit; Safari and a real phone. No file of these suites changed.
+
+### For the reviewer
+The order was local only: nothing was pushed, and the thread on the pull request was neither answered nor resolved. Pull request 123 still shows `186030a1`.
+
 ## Rollback
-Revert the commit and print the source manifest again. No data step.
+`git revert 9d89237343bb98ca47555da29fa59a2f0bec0ee5`, then print the source manifest again with `candidate_identity.py --print-manifest`. No data step. Before a push it is enough to drop the local branch.
